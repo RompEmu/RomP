@@ -1,0 +1,145 @@
+import { Locale, Theme } from "../theme.slint";
+import { GameCard, TvShelf } from "../shared.slint";
+
+export component TvCover inherits Rectangle {
+    in property <GameCard> game;
+    callback clicked();
+    border-radius: Theme.radius;
+    clip: true;
+    background: Theme.surface-muted;
+    if root.game.has-cover: Image {
+        source: root.game.cover;
+        width: parent.width;
+        height: parent.height;
+        image-fit: contain;
+    }
+    if !root.game.has-cover: Text {
+        text: root.game.title;
+        wrap: word-wrap;
+        color: Theme.text-muted;
+        font-size: Theme.font-body-large;
+        width: parent.width - 16px;
+        x: 8px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if root.game.downloaded: Rectangle {
+        x: Locale.rtl ? 8px : parent.width - self.width - 8px;
+        y: 8px;
+        width: 22px;
+        height: 22px;
+        border-radius: 11px;
+        background: Theme.success;
+        Text { text: "✓"; color: Theme.text-strong; font-weight: 700; }
+    }
+    if root.game.focused: Rectangle {
+        border-radius: Theme.radius;
+        border-width: 3px;
+        border-color: Theme.accent;
+    }
+    accessible-role: button;
+    accessible-label: root.game.title;
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+export component TvHome inherits Rectangle {
+    in property <[TvShelf]> shelves;
+    in property <int> focus-row;
+    in property <string> hero-title;
+    in property <string> hero-detail;
+    in property <image> hero-art;
+    in property <bool> has-hero-art;
+    callback shelf-clicked(int, int);
+    property <length> tile: 150px;
+    property <length> gap: 18px;
+    property <length> cover-height: self.tile / 0.75;
+    property <length> row-height: self.cover-height + 64px;
+
+    Image {
+        source: root.hero-art;
+        width: parent.width * 0.7;
+        height: parent.height * 0.75;
+        x: Locale.rtl ? 0 : parent.width - self.width;
+        image-fit: cover;
+        opacity: root.has-hero-art ? 0.5 : 0;
+        animate opacity { duration: 200ms; }
+    }
+    Rectangle {
+        background: Locale.rtl
+            ? @linear-gradient(270deg, Theme.background 30%, Theme.background.transparentize(1) 75%)
+            : @linear-gradient(90deg, Theme.background 30%, Theme.background.transparentize(1) 75%);
+    }
+    Rectangle { background: @linear-gradient(0deg, Theme.background 45%, Theme.background.transparentize(1) 80%); }
+
+    VerticalLayout {
+        padding-left: 48px;
+        padding-right: 48px;
+        padding-top: 20px;
+        spacing: 4px;
+        Text {
+            text: root.hero-title;
+            font-size: Theme.font-display;
+            font-weight: 800;
+            color: Theme.text-strong;
+            overflow: elide;
+            horizontal-alignment: Locale.start;
+        }
+        Text {
+            text: root.hero-detail;
+            font-size: Theme.font-subtitle;
+            color: Theme.text-secondary;
+            overflow: elide;
+            horizontal-alignment: Locale.start;
+        }
+        Flickable {
+            interactive: false;
+            content-height: root.shelves.length * root.row-height;
+            content-y: -max(0, root.focus-row) * root.row-height;
+            animate content-y { duration: 180ms; easing: ease-out; }
+            for shelf[row] in root.shelves: Rectangle {
+                y: row * root.row-height;
+                height: root.row-height;
+                Text {
+                    y: 14px;
+                    width: parent.width;
+                    text: shelf.title;
+                    font-size: Theme.font-title;
+                    font-weight: 600;
+                    color: row == root.focus-row ? Theme.text-strong : Theme.text-secondary;
+                    horizontal-alignment: Locale.start;
+                }
+                Flickable {
+                    y: 46px;
+                    height: root.cover-height + 12px;
+                    interactive: false;
+                    content-width: (shelf.cards.length + 1) * (root.tile + root.gap);
+                    property <length> offset: shelf.scroll * (root.tile + root.gap);
+                    content-x: Locale.rtl ? self.offset - self.content-width + self.width : -self.offset;
+                    animate content-x { duration: 160ms; easing: ease-out; }
+                    for card[i] in shelf.cards: TvCover {
+                        property <length> at: i * (root.tile + root.gap) + 6px;
+                        x: Locale.rtl ? parent.content-width - self.at - self.width : self.at;
+                        y: card.focused ? 0 : 6px;
+                        width: root.tile;
+                        height: root.cover-height;
+                        game: card;
+                        clicked => { root.shelf-clicked(row, i); }
+                    }
+                    if shelf.more: Rectangle {
+                        property <length> at: shelf.cards.length * (root.tile + root.gap) + 6px;
+                        x: Locale.rtl ? parent.content-width - self.at - self.width : self.at;
+                        y: 6px;
+                        width: root.tile;
+                        height: root.cover-height;
+                        border-radius: Theme.radius;
+                        background: Theme.surface-raised;
+                        border-width: shelf.see-all-focused ? 3px : 0;
+                        border-color: Theme.accent;
+                        Text { text: @tr("See all"); color: Theme.text; font-size: Theme.font-subtitle; font-weight: 600; }
+                        TouchArea { clicked => { root.shelf-clicked(row, shelf.cards.length); } }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,133 @@
+import { Locale, Theme } from "../theme.slint";
+import { NotificationRow, PadBadge, PadHint } from "../shared.slint";
+
+component BarItem inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> has-icon;
+    in property <bool> selected;
+    in property <bool> focused;
+    in property <int> badge;
+    callback clicked();
+    height: 40px;
+    width: self.has-icon ? 40px : label.preferred-width + 28px;
+    border-radius: 20px;
+    background: root.focused ? Theme.accent : transparent;
+    label := Text {
+        text: root.has-icon ? "" : root.text;
+        font-size: Theme.font-subtitle;
+        font-weight: root.selected || root.focused ? 700 : 500;
+        color: root.focused ? Theme.accent-foreground : root.selected ? Theme.text-strong : Theme.text-muted;
+    }
+    if root.has-icon: Image {
+        source: root.icon;
+        width: 22px;
+        height: 22px;
+        colorize: root.focused ? Theme.accent-foreground : Theme.text-secondary;
+    }
+    if root.selected && !root.focused: Rectangle {
+        y: parent.height - 4px;
+        height: 3px;
+        width: parent.width - 28px;
+        border-radius: 2px;
+        background: Theme.accent;
+    }
+    if root.badge > 0: Rectangle {
+        x: parent.width - 16px;
+        y: 2px;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: Theme.danger;
+        Text { text: root.badge; font-size: Theme.font-caption; font-weight: 700; color: Theme.text-strong; }
+    }
+    accessible-role: button;
+    accessible-label: root.text;
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+export component TvShell inherits FocusScope {
+    in property <int> tab;
+    in property <bool> bar-focused;
+    in property <int> bar-item;
+    in property <int> unread;
+    in property <string> clock;
+    in property <bool> offline;
+    in property <string> activity;
+    in property <[PadHint]> hints;
+    in property <bool> notifications-open;
+    in property <[NotificationRow]> notifications;
+    callback bar-clicked(int);
+    callback close-notifications();
+    callback key(string) -> bool;
+    init => { self.focus(); }
+    key-pressed(event) => {
+        if root.key(event.text) { return accept; }
+        return reject;
+    }
+
+    Rectangle { background: Theme.background; }
+    VerticalLayout {
+        HorizontalLayout {
+            padding-left: 40px;
+            padding-right: 40px;
+            padding-top: 20px;
+            spacing: 8px;
+            height: 72px;
+            Text { text: "RomP"; font-size: Theme.font-heading; font-weight: 800; color: Theme.text-strong; vertical-alignment: center; }
+            Rectangle { width: 16px; }
+            BarItem { text: @tr("Home"); selected: root.tab == 0; focused: root.bar-focused && root.bar-item == 0; clicked => { root.bar-clicked(0); } }
+            BarItem { text: @tr("Consoles"); selected: root.tab == 1; focused: root.bar-focused && root.bar-item == 1; clicked => { root.bar-clicked(1); } }
+            BarItem { text: @tr("Collections"); selected: root.tab == 2; focused: root.bar-focused && root.bar-item == 2; clicked => { root.bar-clicked(2); } }
+            Rectangle { horizontal-stretch: 1; }
+            if root.activity != "": Text { text: root.activity; color: Theme.text-secondary; vertical-alignment: center; }
+            BarItem { text: @tr("Notifications"); has-icon: true; icon: @image-url("../icons/bell.svg"); badge: root.unread; focused: root.bar-focused && root.bar-item == 3; clicked => { root.bar-clicked(3); } }
+            BarItem { text: @tr("Settings"); has-icon: true; icon: @image-url("../icons/settings.svg"); focused: root.bar-focused && root.bar-item == 4; clicked => { root.bar-clicked(4); } }
+            BarItem { text: @tr("Power"); has-icon: true; icon: @image-url("../icons/power.svg"); focused: root.bar-focused && root.bar-item == 5; clicked => { root.bar-clicked(5); } }
+            Text { text: root.clock; font-size: Theme.font-subtitle; color: Theme.text-secondary; vertical-alignment: center; }
+        }
+        if root.offline: Text {
+            text: @tr("Showing downloaded games: RomM can't be reached");
+            color: Theme.warning;
+            horizontal-alignment: center;
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            @children
+        }
+    }
+    HorizontalLayout {
+        y: parent.height - self.height - 18px;
+        x: Locale.rtl ? 40px : parent.width - self.width - 40px;
+        height: 24px;
+        spacing: 22px;
+        for hint in root.hints: HorizontalLayout {
+            spacing: 6px;
+            for key in hint.keys: PadBadge { key: key; }
+            Text { text: hint.action; color: Theme.text-secondary; vertical-alignment: center; }
+        }
+    }
+    if root.notifications-open: Rectangle {
+        background: Theme.scrim;
+        TouchArea { clicked => { root.close-notifications(); } }
+        Rectangle {
+            x: Locale.rtl ? 0 : parent.width - self.width;
+            width: min(480px, parent.width);
+            background: Theme.surface-raised;
+            TouchArea { }
+            VerticalLayout {
+                padding: 24px;
+                spacing: 14px;
+                Text { text: @tr("Notifications"); font-size: Theme.font-title; font-weight: 700; color: Theme.text-strong; horizontal-alignment: Locale.start; }
+                if root.notifications.length == 0: Text { text: @tr("Nothing new."); color: Theme.text-muted; horizontal-alignment: Locale.start; }
+                for n in root.notifications: VerticalLayout {
+                    spacing: 2px;
+                    Text { text: n.title; font-weight: 600; color: Theme.text; wrap: word-wrap; horizontal-alignment: Locale.start; }
+                    if n.body != "": Text { text: n.body; color: Theme.text-secondary; wrap: word-wrap; horizontal-alignment: Locale.start; }
+                    Text { text: n.when; color: Theme.text-muted; font-size: Theme.font-small; horizontal-alignment: Locale.start; }
+                }
+                Rectangle { vertical-stretch: 1; }
+            }
+        }
+    }
+}

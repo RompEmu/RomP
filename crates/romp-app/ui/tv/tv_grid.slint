@@ -1,0 +1,125 @@
+import { Locale, Theme } from "../theme.slint";
+import { GameRow, TvTile } from "../shared.slint";
+import { TvCover } from "tv_home.slint";
+
+export component TvGrid inherits Rectangle {
+    in property <string> title;
+    in property <[GameRow]> rows;
+    in property <int> focus-row;
+    in property <string> empty-text;
+    callback columns-changed(int);
+    callback open-game(int);
+    property <length> tile: 160px;
+    property <length> gap: 22px;
+    property <length> row-height: self.tile / 0.75 + 52px;
+    property <int> columns: max(1, floor((self.width - 96px + root.gap) / (root.tile + root.gap)));
+    changed columns => { root.columns-changed(self.columns); }
+    init => { root.columns-changed(self.columns); }
+
+    VerticalLayout {
+        padding-left: 48px;
+        padding-right: 48px;
+        padding-top: 20px;
+        spacing: 12px;
+        Text { text: root.title; font-size: Theme.font-heading; font-weight: 700; color: Theme.text-strong; horizontal-alignment: Locale.start; }
+        if root.rows.length == 0: Text {
+            vertical-stretch: 1;
+            text: root.empty-text;
+            color: Theme.text-muted;
+            font-size: Theme.font-subtitle;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        if root.rows.length > 0: Flickable {
+            interactive: false;
+            content-height: root.rows.length * root.row-height;
+            content-y: -max(0, root.focus-row - 1) * root.row-height;
+            animate content-y { duration: 180ms; easing: ease-out; }
+            for row[r] in root.rows: Rectangle {
+                y: r * root.row-height;
+                height: root.row-height;
+                for game[i] in row.cards: VerticalLayout {
+                    property <length> at: i * (root.tile + root.gap);
+                    x: Locale.rtl ? parent.width - self.at - root.tile : self.at;
+                    y: 6px;
+                    width: root.tile;
+                    spacing: 8px;
+                    TvCover {
+                        height: root.tile / 0.75;
+                        game: game;
+                        clicked => { root.open-game(game.id); }
+                    }
+                    Text {
+                        text: game.title;
+                        overflow: elide;
+                        color: game.focused ? Theme.text-strong : Theme.text-secondary;
+                        font-weight: game.focused ? 600 : 400;
+                        horizontal-alignment: Locale.start;
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component TvTiles inherits Rectangle {
+    in property <string> title;
+    in property <[TvTile]> tiles;
+    in property <int> focus-row;
+    in property <string> empty-text;
+    callback tile-clicked(string);
+    out property <int> columns: 5;
+    property <length> gap: 22px;
+    property <length> tile-width: (self.width - 96px - (self.columns - 1) * self.gap) / self.columns;
+    property <length> row-height: self.tile-width * 0.62 + self.gap;
+
+    VerticalLayout {
+        padding-left: 48px;
+        padding-right: 48px;
+        padding-top: 20px;
+        spacing: 12px;
+        Text { text: root.title; font-size: Theme.font-heading; font-weight: 700; color: Theme.text-strong; horizontal-alignment: Locale.start; }
+        if root.tiles.length == 0: Text {
+            vertical-stretch: 1;
+            text: root.empty-text;
+            color: Theme.text-muted;
+            font-size: Theme.font-subtitle;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        if root.tiles.length > 0: Flickable {
+            interactive: false;
+            content-height: ceil(root.tiles.length / root.columns) * root.row-height;
+            content-y: -max(0, root.focus-row - 1) * root.row-height;
+            animate content-y { duration: 180ms; easing: ease-out; }
+            for tile[i] in root.tiles: Rectangle {
+                property <length> at: mod(i, root.columns) * (root.tile-width + root.gap);
+                x: Locale.rtl ? parent.width - self.at - self.width : self.at;
+                y: floor(i / root.columns) * root.row-height + 6px;
+                width: root.tile-width;
+                height: root.tile-width * 0.62;
+                border-radius: Theme.radius-large;
+                background: tile.focused ? Theme.surface-selected : Theme.surface-raised;
+                border-width: tile.focused ? 3px : 0;
+                border-color: Theme.accent;
+                if tile.has-image: Image {
+                    y: parent.height * 0.12;
+                    height: parent.height * 0.45;
+                    width: parent.width * 0.6;
+                    source: tile.image;
+                    image-fit: contain;
+                }
+                VerticalLayout {
+                    alignment: end;
+                    padding: 14px;
+                    spacing: 2px;
+                    Text { text: tile.name; font-size: Theme.font-subtitle; font-weight: 700; color: Theme.text-strong; overflow: elide; horizontal-alignment: Locale.start; }
+                    Text { text: tile.detail; color: Theme.text-muted; overflow: elide; horizontal-alignment: Locale.start; }
+                }
+                accessible-role: button;
+                accessible-label: tile.name;
+                TouchArea { clicked => { root.tile-clicked(tile.key); } }
+            }
+        }
+    }
+}

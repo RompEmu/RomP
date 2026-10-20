@@ -1,0 +1,197 @@
+import { Locale, Theme } from "../theme.slint";
+import { Fact, Shot } from "../shared.slint";
+import { SlotCard, SlotPicture } from "../slots.slint";
+import { AchievementItem, AchievementRow } from "../achievements.slint";
+
+export component TvButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> focused;
+    in property <bool> primary;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 48px;
+    width: max(120px, label.preferred-width + 40px);
+    border-radius: Theme.radius;
+    background: !root.enabled ? Theme.surface : root.focused ? Theme.accent : root.primary ? Theme.surface-selected : Theme.surface-raised;
+    border-width: root.focused ? 2px : 0;
+    border-color: Theme.text-strong;
+    label := Text {
+        text: root.text;
+        font-size: Theme.font-subtitle;
+        font-weight: 600;
+        color: !root.enabled ? Theme.text-subtle : root.focused ? Theme.accent-foreground : Theme.text;
+    }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+}
+
+// Button ids, shared with Rust: 0 the main action, 1 start over, 2 save states, 3 achievements, 4 more.
+export component TvGame inherits Rectangle {
+    in property <string> title;
+    in property <string> category;
+    in property <string> subtitle;
+    in property <string> stats;
+    in property <string> summary;
+    in property <[Fact]> facts;
+    in property <image> cover;
+    in property <bool> has-cover;
+    in property <[Shot]> shots;
+    in property <string> status;
+    in property <bool> favorite;
+    in property <string> main-label;
+    in property <bool> main-enabled;
+    in property <[int]> buttons;
+    in property <int> focus-index;
+    in property <int> panel;
+    in property <int> panel-focus;
+    in property <[SlotCard]> slots;
+    in property <[AchievementRow]> achievements;
+    in property <string> achievements-summary;
+    in property <[string]> more-items;
+    callback button-clicked(int);
+    callback panel-clicked(int);
+
+    Image {
+        source: root.shots.length > 0 && root.shots[0].loaded ? root.shots[0].image : root.cover;
+        width: parent.width * 0.65;
+        height: parent.height;
+        x: Locale.rtl ? 0 : parent.width - self.width;
+        image-fit: ImageFit.cover;
+        opacity: 0.35;
+    }
+    Rectangle {
+        background: Locale.rtl
+            ? @linear-gradient(270deg, Theme.background 38%, Theme.background.transparentize(1) 85%)
+            : @linear-gradient(90deg, Theme.background 38%, Theme.background.transparentize(1) 85%);
+    }
+
+    HorizontalLayout {
+        padding: 48px;
+        padding-top: 36px;
+        spacing: 40px;
+        Rectangle {
+            width: 260px;
+            height: 347px;
+            border-radius: Theme.radius-large;
+            clip: true;
+            background: Theme.surface-muted;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: Theme.shadow;
+            if root.has-cover: Image { source: root.cover; width: parent.width; height: parent.height; image-fit: contain; }
+        }
+        VerticalLayout {
+            spacing: 10px;
+            alignment: start;
+            Text { text: root.category; color: Theme.text-muted; font-size: Theme.font-small; font-weight: 600; horizontal-alignment: Locale.start; }
+            HorizontalLayout {
+                spacing: 12px;
+                Text { text: root.title; font-size: 36px; font-weight: 800; color: Theme.text-strong; wrap: word-wrap; horizontal-alignment: Locale.start; }
+                if root.favorite: Text { text: "♥"; color: Theme.favorite; font-size: 28px; vertical-alignment: center; horizontal-stretch: 0; }
+            }
+            Text { text: root.subtitle; color: Theme.text-secondary; font-size: Theme.font-subtitle; horizontal-alignment: Locale.start; }
+            if root.stats != "": Text { text: root.stats; color: Theme.text-muted; horizontal-alignment: Locale.start; }
+            HorizontalLayout {
+                padding-top: 14px;
+                spacing: 12px;
+                alignment: Locale.rtl ? LayoutAlignment.end : LayoutAlignment.start;
+                for id[i] in root.buttons: TvButton {
+                    text: id == 0 ? root.main-label
+                        : id == 1 ? @tr("Start over")
+                        : id == 2 ? @tr("Save states")
+                        : id == 3 ? @tr("Achievements")
+                        : "⋯";
+                    primary: id == 0;
+                    enabled: id != 0 || root.main-enabled;
+                    focused: i == root.focus-index && root.panel == 0;
+                    clicked => { root.button-clicked(id); }
+                }
+            }
+            if root.status != "": Text { text: root.status; color: Theme.warning; wrap: word-wrap; horizontal-alignment: Locale.start; }
+            if root.panel == 0: VerticalLayout {
+                spacing: 10px;
+                padding-top: 10px;
+                Text {
+                    text: root.summary;
+                    color: Theme.text-secondary;
+                    font-size: Theme.font-body-large;
+                    wrap: word-wrap;
+                    overflow: elide;
+                    max-height: 110px;
+                    horizontal-alignment: Locale.start;
+                }
+                HorizontalLayout {
+                    spacing: 24px;
+                    alignment: Locale.rtl ? LayoutAlignment.end : LayoutAlignment.start;
+                    for fact in root.facts: VerticalLayout {
+                        Text { text: fact.label; color: Theme.text-muted; font-size: Theme.font-small; horizontal-alignment: Locale.start; }
+                        Text { text: fact.value; color: Theme.text; horizontal-alignment: Locale.start; }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 12px;
+                    padding-top: 8px;
+                    alignment: Locale.rtl ? LayoutAlignment.end : LayoutAlignment.start;
+                    for shot[i] in root.shots: Rectangle {
+                        visible: i < 4;
+                        width: i < 4 ? 200px : 0;
+                        height: 150px;
+                        border-radius: Theme.radius;
+                        clip: true;
+                        background: Theme.surface-muted;
+                        if shot.loaded: Image { source: shot.image; width: parent.width; height: parent.height; image-fit: ImageFit.cover; }
+                    }
+                }
+            }
+            if root.panel == 1: HorizontalLayout {
+                spacing: 16px;
+                padding-top: 12px;
+                alignment: Locale.rtl ? LayoutAlignment.end : LayoutAlignment.start;
+                for slot[i] in root.slots: VerticalLayout {
+                    spacing: 6px;
+                    width: 200px;
+                    Rectangle {
+                        height: 150px;
+                        border-radius: Theme.radius;
+                        border-width: i == root.panel-focus ? 3px : 0;
+                        border-color: Theme.accent;
+                        SlotPicture { width: parent.width; height: parent.height; card: slot; }
+                        TouchArea { clicked => { root.panel-clicked(i); } }
+                    }
+                    Text { text: slot.label; font-weight: 600; color: i == root.panel-focus ? Theme.text-strong : Theme.text; horizontal-alignment: Locale.start; }
+                    Text { text: slot.detail; color: Theme.text-muted; font-size: Theme.font-small; horizontal-alignment: Locale.start; }
+                }
+            }
+            if root.panel == 2: VerticalLayout {
+                spacing: 8px;
+                padding-top: 12px;
+                Text { text: root.achievements-summary; color: Theme.text-secondary; horizontal-alignment: Locale.start; }
+                Flickable {
+                    interactive: false;
+                    height: 300px;
+                    content-height: root.achievements.length * 64px;
+                    content-y: -max(0, root.panel-focus - 2) * 64px;
+                    animate content-y { duration: 150ms; }
+                    for row[i] in root.achievements: Rectangle {
+                        y: i * 64px;
+                        height: 60px;
+                        border-radius: Theme.radius;
+                        background: i == root.panel-focus ? Theme.surface-selected : transparent;
+                        AchievementItem { x: 8px; width: parent.width - 16px; entry: row; }
+                    }
+                }
+            }
+            if root.panel == 3: VerticalLayout {
+                spacing: 8px;
+                padding-top: 12px;
+                alignment: start;
+                for item[i] in root.more-items: TvButton {
+                    text: item;
+                    focused: i == root.panel-focus;
+                    clicked => { root.panel-clicked(i); }
+                }
+            }
+        }
+    }
+}
