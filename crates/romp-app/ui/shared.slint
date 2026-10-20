@@ -1,0 +1,32 @@
+import { Locale, Theme } from "theme.slint";
+
+export struct NotificationRow { id: int, title: string, body: string, level: string, when: string, unread: bool }
+export struct PadKey { text: string, shape: string }
+export struct PadHint { keys: [PadKey], action: string }
+export struct GameCard { id: int, title: string, platform: string, cover: image, has-cover: bool, downloaded: bool, in-library: bool, focused: bool, favorite: bool, versions: int, aspect: float }
+export struct GameRow { cards: [GameCard], shelf: float }
+
+export component PadBadge inherits Rectangle {
+    in property <PadKey> key;
+    height: 20px;
+    width: max(20px, badge-text.preferred-width + 10px);
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    background: Theme.hover;
+    badge-text := Text { horizontal-alignment: Locale.start;
+        text: root.key.shape == "" ? root.key.text : "";
+        font-size: Theme.font-caption;
+        font-weight: 600;
+        color: Theme.text-secondary;
+    }
+    if root.key.shape != "": Image {
+        width: 12px;
+        height: 12px;
+        colorize: Theme.text-secondary;
+        source: root.key.shape == "cross" ? @image-url("icons/pad-cross.svg")
+            : root.key.shape == "circle" ? @image-url("icons/pad-circle.svg")
+            : root.key.shape == "square" ? @image-url("icons/pad-square.svg")
+            : @image-url("icons/pad-triangle.svg");
+    }
+}
