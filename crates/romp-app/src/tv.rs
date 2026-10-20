@@ -111,6 +111,40 @@ pub fn find(shelves: &[Shelf], id: i64, near: (usize, usize)) -> Option<(usize, 
     })
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MainAction {
+    Resume,
+    Play,
+    Download,
+    Downloading,
+    Unavailable,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct PageState {
+    pub downloaded: bool,
+    pub busy: bool,
+    pub playable: bool,
+    pub can_download: bool,
+    pub resumable: bool,
+}
+
+pub fn main_action(s: PageState) -> MainAction {
+    if s.downloaded {
+        if s.resumable {
+            MainAction::Resume
+        } else {
+            MainAction::Play
+        }
+    } else if s.busy {
+        MainAction::Downloading
+    } else if s.playable && s.can_download {
+        MainAction::Download
+    } else {
+        MainAction::Unavailable
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -214,6 +248,43 @@ mod tests {
         assert_eq!(ShelfKind::Added.key(), "all");
         assert_eq!(ShelfKind::Console(7).key(), "p:7");
         assert_eq!(ShelfKind::Collection("abc".into()).key(), "abc");
+    }
+
+    #[test]
+    fn the_page_leads_with_what_the_game_needs_next() {
+        let base = PageState {
+            downloaded: true,
+            busy: false,
+            playable: true,
+            can_download: true,
+            resumable: false,
+        };
+        assert_eq!(main_action(base), MainAction::Play);
+        let resumable = PageState {
+            resumable: true,
+            ..base
+        };
+        assert_eq!(main_action(resumable), MainAction::Resume);
+        let remote = PageState {
+            downloaded: false,
+            ..base
+        };
+        assert_eq!(main_action(remote), MainAction::Download);
+        let busy = PageState {
+            busy: true,
+            ..remote
+        };
+        assert_eq!(main_action(busy), MainAction::Downloading);
+        let offline = PageState {
+            can_download: false,
+            ..remote
+        };
+        assert_eq!(main_action(offline), MainAction::Unavailable);
+        let unplayable = PageState {
+            playable: false,
+            ..remote
+        };
+        assert_eq!(main_action(unplayable), MainAction::Unavailable);
     }
 
     #[test]

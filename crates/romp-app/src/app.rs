@@ -196,6 +196,7 @@ struct Controller {
     update_working: Cell<bool>,
     update_failed: RefCell<Option<String>>,
     restart_into: RefCell<Option<std::path::PathBuf>>,
+    fresh_start: Cell<bool>,
 }
 
 thread_local! {
@@ -344,6 +345,7 @@ pub fn run(tv: bool) -> anyhow::Result<Option<std::path::PathBuf>> {
         update_working: Cell::new(false),
         update_failed: RefCell::new(None),
         restart_into: RefCell::new(None),
+        fresh_start: Cell::new(false),
     });
     ui.set_rows(ModelRc::from(controller.library.borrow().rows.clone()));
     CONTROLLER.with(|c| *c.borrow_mut() = Some(controller.clone()));
@@ -547,6 +549,7 @@ impl Controller {
         ui.on_cancel_download(|| with_controller(|c| c.cancel_download()));
         ui.on_play_game(|| with_controller(|c| c.play_game()));
         ui.on_play_game_installing(|| with_controller(|c| c.play_game_installing()));
+        ui.on_tv_start_over(|| with_controller(|c| c.start_over()));
         ui.on_delete_game(|| with_controller(|c| c.delete_game()));
         ui.on_keep_local_save(|| with_controller(|c| c.keep_save(crate::saves::Keep::Local)));
         ui.on_keep_server_save(|| with_controller(|c| c.keep_save(crate::saves::Keep::Server)));
