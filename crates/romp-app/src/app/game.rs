@@ -495,6 +495,7 @@ impl Controller {
         ui.set_game_facts(ModelRc::new(VecModel::from(facts)));
         ui.set_game_downloaded(downloaded_path(&detail).is_some());
         ui.set_game_in_library(in_library);
+        ui.set_game_resumable(self.resumable(&detail));
         ui.set_game_busy(busy);
         if busy {
             ui.set_game_progress(self.download_fraction.get());
@@ -516,6 +517,19 @@ impl Controller {
         } else if self.offline.get() && downloaded_path(&detail).is_none() {
             ui.set_game_status(tr!("Connect to your server to download this game.").into());
         }
+    }
+
+    fn resumable(&self, detail: &GameDetail) -> bool {
+        let reliable = core_for_platform(&detail.platform_slug).is_some_and(|core| {
+            crate::cores::saves_states(core.id) && crate::cores::resumes_reliably(core.id)
+        });
+        let save_dir = paths::game_save_dir(&paths::data_dir(), &self.server(), detail.id);
+        reliable && self.prefs.get().resume && save_dir.join(crate::saves::AUTO_STATE).exists()
+    }
+
+    pub(super) fn start_over(&self) {
+        self.fresh_start.set(true);
+        self.play_game();
     }
 
     fn load_game_cover(&self, detail: &GameDetail) {
@@ -1422,8 +1436,10 @@ impl Controller {
         let hardcore = achievements.as_ref().is_some_and(|a| a.hardcore);
         let requested = self.requested_slot.take().filter(|_| !hardcore && states);
         self.played_slot.set(requested);
+        let fresh = self.fresh_start.take();
         let load_slot = requested.or_else(|| {
-            (reliable
+            (!fresh
+                && reliable
                 && prefs.resume
                 && !hardcore
                 && states_dir.join(crate::saves::AUTO_STATE).exists())

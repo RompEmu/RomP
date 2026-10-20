@@ -177,6 +177,7 @@ struct Controller {
     restore_view: RefCell<Option<LastView>>,
     pending_top: Cell<Option<(i64, Instant)>>,
     update_dismissed: Cell<bool>,
+    fresh_start: Cell<bool>,
 }
 
 thread_local! {
@@ -312,6 +313,7 @@ pub fn run(tv: bool) -> anyhow::Result<()> {
         restore_view: RefCell::new(last_view),
         pending_top: Cell::new(None),
         update_dismissed: Cell::new(false),
+        fresh_start: Cell::new(false),
     });
     ui.set_rows(ModelRc::from(controller.library.borrow().rows.clone()));
     CONTROLLER.with(|c| *c.borrow_mut() = Some(controller.clone()));
@@ -473,6 +475,7 @@ impl Controller {
         ui.on_cancel_download(|| with_controller(|c| c.cancel_download()));
         ui.on_play_game(|| with_controller(|c| c.play_game()));
         ui.on_play_game_installing(|| with_controller(|c| c.play_game_installing()));
+        ui.on_tv_start_over(|| with_controller(|c| c.start_over()));
         ui.on_delete_game(|| with_controller(|c| c.delete_game()));
         ui.on_keep_local_save(|| with_controller(|c| c.keep_save(crate::saves::Keep::Local)));
         ui.on_keep_server_save(|| with_controller(|c| c.keep_save(crate::saves::Keep::Server)));
