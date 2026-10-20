@@ -61,9 +61,130 @@ impl Repeater {
     }
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShelfMove {
+    Moved,
+    TopBar,
+    Stayed,
+}
+
+/// Which shelf has focus, and the column each shelf was left at, so coming back lands there.
+#[cfg_attr(not(test), allow(dead_code))]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ShelfFocus {
+    pub row: Option<usize>,
+    columns: Vec<usize>,
+}
+
+#[cfg_attr(not(test), allow(dead_code))]
+impl ShelfFocus {
+    pub fn column(&self, row: usize) -> usize {
+        self.columns.get(row).copied().unwrap_or(0)
+    }
+
+    pub fn set(&mut self, row: usize, column: usize) {
+        if self.columns.len() <= row {
+            self.columns.resize(row + 1, 0);
+        }
+        self.columns[row] = column;
+        self.row = Some(row);
+    }
+
+    pub fn current(&self) -> Option<(usize, usize)> {
+        self.row.map(|row| (row, self.column(row)))
+    }
+
+    fn clamped(&self, row: usize, lens: &[usize]) -> usize {
+        self.column(row).min(lens[row].saturating_sub(1))
+    }
+
+    pub fn step(&mut self, dir: Dir, lens: &[usize]) -> ShelfMove {
+        if lens.is_empty() {
+            return ShelfMove::Stayed;
+        }
+        let Some(row) = self.row else {
+            if dir != Dir::Down {
+                return ShelfMove::Stayed;
+            }
+            let column = self.clamped(0, lens);
+            self.set(0, column);
+            return ShelfMove::Moved;
+        };
+        let row = row.min(lens.len() - 1);
+        let column = self.clamped(row, lens);
+        match dir {
+            Dir::Up if row == 0 => {
+                self.row = None;
+                ShelfMove::TopBar
+            }
+            Dir::Up | Dir::Down => {
+                let next = if dir == Dir::Up { row - 1 } else { row + 1 };
+                if next >= lens.len() {
+                    return ShelfMove::Stayed;
+                }
+                let column = self.clamped(next, lens);
+                self.set(next, column);
+                ShelfMove::Moved
+            }
+            Dir::Left if column > 0 => {
+                self.set(row, column - 1);
+                ShelfMove::Moved
+            }
+            Dir::Right if column + 1 < lens[row] => {
+                self.set(row, column + 1);
+                ShelfMove::Moved
+            }
+            _ => ShelfMove::Stayed,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shelves_remember_their_column() {
+        let lens = [5, 8, 3];
+        let mut f = ShelfFocus::default();
+        assert_eq!(f.step(Dir::Down, &lens), ShelfMove::Moved);
+        assert_eq!(f.current(), Some((0, 0)));
+        f.step(Dir::Right, &lens);
+        f.step(Dir::Right, &lens);
+        f.step(Dir::Down, &lens);
+        assert_eq!(f.current(), Some((1, 0)));
+        f.step(Dir::Right, &lens);
+        f.step(Dir::Up, &lens);
+        assert_eq!(f.current(), Some((0, 2)));
+        f.step(Dir::Down, &lens);
+        assert_eq!(f.current(), Some((1, 1)));
+    }
+
+    #[test]
+    fn shelves_stop_at_their_ends_and_clamp_short_rows() {
+        let lens = [2, 1];
+        let mut f = ShelfFocus::default();
+        f.set(0, 1);
+        assert_eq!(f.step(Dir::Right, &lens), ShelfMove::Stayed);
+        f.step(Dir::Down, &lens);
+        assert_eq!(f.current(), Some((1, 0)));
+        assert_eq!(f.step(Dir::Down, &lens), ShelfMove::Stayed);
+        f.set(0, 1);
+        f.step(Dir::Down, &lens);
+        f.step(Dir::Up, &lens);
+        assert_eq!(f.current(), Some((0, 1)));
+    }
+
+    #[test]
+    fn up_from_the_first_shelf_reaches_the_top_bar() {
+        let mut f = ShelfFocus::default();
+        f.set(0, 3);
+        assert_eq!(f.step(Dir::Up, &[5]), ShelfMove::TopBar);
+        assert_eq!(f.row, None);
+        f.step(Dir::Down, &[5]);
+        assert_eq!(f.current(), Some((0, 3)));
+    }
 
     #[test]
     fn grid_moves_by_rows_and_columns_and_stays_inside() {
