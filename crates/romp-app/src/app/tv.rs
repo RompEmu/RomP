@@ -1,0 +1,713 @@
+use super::{on_ui, with_controller, Controller, SCREEN_GAME, SCREEN_LIBRARY, SCREEN_SETTINGS};
+use crate::restore::{Observed, Placement};
+use crate::store::{CollectionKind, GameFilter, Scope, SortOrder};
+use crate::tv::{self, MainAction, PageState, Sources};
+use crate::{GameCard, TvShelf, TvTile};
+use slint::{ComponentHandle, Image, Model, ModelRc, Timer, TimerMode, VecModel};
+use std::rc::Rc;
+use std::time::{Duration, SystemTime};
+use tr::tr;
+
+pub(super) const TILE_COLUMNS: usize = 5;
+const HERO_DELAY: Duration = Duration::from_millis(250);
+/// Keeps the focused tile this many tiles from the start of its shelf while scrolling.
+const SCROLL_LEAD: usize = 4;
+
+pub(super) const BUTTON_MAIN: i32 = 0;
+pub(super) const BUTTON_START_OVER: i32 = 1;
+pub(super) const BUTTON_SLOTS: i32 = 2;
+pub(super) const BUTTON_ACHIEVEMENTS: i32 = 3;
+pub(super) const BUTTON_MORE: i32 = 4;
+
+#[derive(Default)]
+pub(super) struct TvState {
+    pub shelves: Vec<tv::Shelf>,
+    pub focus: crate::navigation::ShelfFocus,
+    pub cards: Vec<Rc<VecModel<GameCard>>>,
+    pub model: Rc<VecModel<TvShelf>>,
+    pub tiles: Vec<String>,
+    pub tile_names: Vec<String>,
+    pub tile_focus: usize,
+    pub tiles_model: Rc<VecModel<TvTile>>,
+    pub covers: std::collections::HashMap<i64, Image>,
+    pub desktop: Option<Placement>,
+    pub clock: Option<Timer>,
+    pub hero: Option<Timer>,
+}
+
+impl Controller {
+    pub(super) fn enter_tv(&self) {
+        let Some(ui) = self.ui() else { return };
+        if self.tv.replace(true) {
+            return;
+        }
+        self.tv_state.borrow_mut().desktop = Placement::update(None, &Observed::of(ui.window()));
+        crate::scale::set_factor(self.prefs.get().tv_scale_factor());
+        ui.window().set_fullscreen(true);
+        {
+            let state = self.tv_state.borrow();
+            ui.set_tv_shelves(ModelRc::from(state.model.clone()));
+            ui.set_tv_tiles(ModelRc::from(state.tiles_model.clone()));
+        }
+        ui.set_tv(true);
+        ui.set_tv_tab(0);
+        ui.set_tv_grid_open(false);
+        ui.set_tv_row(-1);
+        ui.set_tv_bar_item(0);
+        if ui.get_screen() == SCREEN_SETTINGS {
+            self.back_to_library();
+        }
+        self.start_tv_clock();
+        self.refresh_tv();
+        if !self.tv_state.borrow().shelves.is_empty() {
+            self.tv_move_home(crate::navigation::Dir::Down);
+        }
+    }
+
+    pub(super) fn leave_tv(&self) {
+        let Some(ui) = self.ui() else { return };
+        if !self.tv.replace(false) {
+            return;
+        }
+        ui.set_tv(false);
+        ui.set_tv_power_open(false);
+        ui.window().set_fullscreen(false);
+        crate::scale::set_factor(self.prefs.get().scale_factor());
+        let mut state = self.tv_state.borrow_mut();
+        state.clock = None;
+        state.hero = None;
+        if let Some(placement) = state.desktop.take() {
+            placement.apply(ui.window());
+        }
+    }
+
+    pub(super) fn refresh_tv(&self) {
+        if !self.tv.get() {
+            return;
+        }
+        let downloaded_only = self.library.borrow().filter.downloaded_only || self.offline.get();
+        let show_collections = self.has_scope("collections.read");
+        let sources = {
+            let store = self.shared.store.lock().unwrap();
+            let list = |scope: Scope, sort: SortOrder| {
+                store.games(&GameFilter {
+                    scope,
+                    search: String::new(),
+                    downloaded_only,
+                    sort,
+                })
+            };
+            Sources {
+                played: list(Scope::Recent, SortOrder::LastPlayed),
+                added: list(Scope::All, SortOrder::Added),
+                consoles: store
+                    .platforms(downloaded_only)
+                    .into_iter()
+                    .map(|p| {
+                        let games = list(Scope::Platform(p.id), SortOrder::Name);
+                        (p, games)
+                    })
+                    .collect(),
+                collections: if show_collections {
+                    store
+                        .collections(downloaded_only)
+                        .into_iter()
+                        .filter(|c| tv::on_home(c.kind))
+                        .map(|c| {
+                            let games = list(Scope::Collection(c.key.clone()), SortOrder::Name);
+                            (c, games)
+                        })
+                        .collect()
+                } else {
+                    Vec::new()
+                },
+            }
+        };
+        let shelves = tv::shelves(sources);
+        {
+            let mut state = self.tv_state.borrow_mut();
+            let focused = focused_game(&state);
+            if let (Some(id), Some(near)) = (focused, state.focus.current()) {
+                match tv::find(&shelves, id, near) {
+                    Some((row, col)) => state.focus.set(row, col),
+                    None if shelves.is_empty() => state.focus = Default::default(),
+                    None => state.focus.set(near.0.min(shelves.len() - 1), 0),
+                }
+            }
+            state.shelves = shelves;
+        }
+        self.rebuild_tv_shelves();
+        self.show_tv_tiles();
+        self.tv_focus_changed();
+    }
+
+    fn rebuild_tv_shelves(&self) {
+        let mut state = self.tv_state.borrow_mut();
+        let current = state.focus.current();
+        let cards: Vec<Rc<VecModel<GameCard>>> = state
+            .shelves
+            .iter()
+            .enumerate()
+            .map(|(row, shelf)| {
+                Rc::new(VecModel::from(
+                    shelf
+                        .games
+                        .iter()
+                        .enumerate()
+                        .map(|(i, g)| {
+                            let cover = state.covers.get(&g.id).cloned();
+                            GameCard {
+                                id: g.id as i32,
+                                title: g.title.clone().into(),
+                                platform: g.platform.clone().into(),
+                                has_cover: cover.is_some(),
+                                cover: cover.unwrap_or_default(),
+                                downloaded: g.downloaded,
+                                focused: current == Some((row, i)),
+                                favorite: g.favorite,
+                                aspect: crate::details::box_aspect(&g.platform_slug),
+                            }
+                        })
+                        .collect::<Vec<_>>(),
+                ))
+            })
+            .collect();
+        let rows: Vec<TvShelf> = state
+            .shelves
+            .iter()
+            .zip(&cards)
+            .enumerate()
+            .map(|(row, (shelf, cards))| shelf_row(shelf, cards, &state.focus, row))
+            .collect();
+        state.model.set_vec(rows);
+        state.cards = cards;
+    }
+
+    /// Updates focus marks, scroll and the hero after focus moved, without rebuilding the shelves.
+    pub(super) fn tv_focus_changed(&self) {
+        let Some(ui) = self.ui() else { return };
+        {
+            let state = self.tv_state.borrow();
+            let current = state.focus.current();
+            for (row, (shelf, cards)) in state.shelves.iter().zip(&state.cards).enumerate() {
+                for i in 0..cards.row_count() {
+                    let Some(mut card) = cards.row_data(i) else {
+                        continue;
+                    };
+                    let focused = current == Some((row, i));
+                    if card.focused != focused {
+                        card.focused = focused;
+                        cards.set_row_data(i, card);
+                    }
+                }
+                let wanted = shelf_row(shelf, cards, &state.focus, row);
+                if state.model.row_data(row).is_none_or(|r| {
+                    r.scroll != wanted.scroll || r.see_all_focused != wanted.see_all_focused
+                }) {
+                    state.model.set_row_data(row, wanted);
+                }
+            }
+            ui.set_tv_row(current.map_or(-1, |(row, _)| row as i32));
+        }
+        self.tv_request_covers();
+        self.schedule_tv_hero();
+    }
+
+    fn tv_request_covers(&self) {
+        let wanted: Vec<(i64, String)> = {
+            let state = self.tv_state.borrow();
+            let row = state.focus.row.unwrap_or(0);
+            state
+                .shelves
+                .iter()
+                .skip(row.saturating_sub(1))
+                .take(4)
+                .flat_map(|s| s.games.iter())
+                .filter(|g| !state.covers.contains_key(&g.id))
+                .filter_map(|g| Some((g.id, g.cover.clone()?)))
+                .collect()
+        };
+        let client = self.client.borrow().clone();
+        for (id, cover) in wanted {
+            let cached = self.shared.covers.path_for(id, &cover);
+            if cached.exists() {
+                if let Ok(image) = Image::load_from_path(&cached) {
+                    self.set_tv_cover(id, image);
+                }
+                continue;
+            }
+            let Some(client) = client.clone() else {
+                continue;
+            };
+            if !self.library.borrow_mut().loading.insert(id) {
+                continue;
+            }
+            let covers = self.shared.covers.clone();
+            let downloads = self.shared.downloads.clone();
+            self.shared.rt.spawn(async move {
+                let _permit = downloads.acquire_owned().await;
+                let result = covers.ensure(&client, id, &cover).await;
+                on_ui(move |c| {
+                    c.library.borrow_mut().loading.remove(&id);
+                    match result {
+                        Ok(path) => {
+                            if let Ok(image) = Image::load_from_path(&path) {
+                                c.set_tv_cover(id, image);
+                            }
+                        }
+                        Err(e) => tracing::debug!("cover {id}: {e}"),
+                    }
+                });
+            });
+        }
+    }
+
+    fn set_tv_cover(&self, id: i64, image: Image) {
+        let mut state = self.tv_state.borrow_mut();
+        state.covers.insert(id, image.clone());
+        for cards in &state.cards {
+            for i in 0..cards.row_count() {
+                if let Some(mut card) = cards.row_data(i).filter(|c| i64::from(c.id) == id) {
+                    card.cover = image.clone();
+                    card.has_cover = true;
+                    cards.set_row_data(i, card);
+                }
+            }
+        }
+    }
+
+    fn schedule_tv_hero(&self) {
+        let Some(id) = focused_game(&self.tv_state.borrow()) else {
+            if let Some(ui) = self.ui() {
+                ui.set_tv_hero_title("".into());
+                ui.set_tv_hero_detail("".into());
+                ui.set_tv_has_hero_art(false);
+            }
+            return;
+        };
+        if let Some(ui) = self.ui() {
+            ui.set_tv_has_hero_art(false);
+        }
+        let timer = Timer::default();
+        timer.start(TimerMode::SingleShot, HERO_DELAY, move || {
+            with_controller(|c| c.show_tv_hero(id));
+        });
+        self.tv_state.borrow_mut().hero = Some(timer);
+    }
+
+    fn show_tv_hero(&self, id: i64) {
+        let Some(ui) = self.ui() else { return };
+        let Some(detail) = self.shared.store.lock().unwrap().game(id) else {
+            return;
+        };
+        let stats = crate::play_stats::describe(&self.known_play_stats(id), SystemTime::now());
+        let detail_line = [crate::details::subtitle(&detail), stats]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ");
+        ui.set_tv_hero_title(detail.title.clone().into());
+        ui.set_tv_hero_detail(detail_line.into());
+        let covers = &self.shared.covers;
+        let cached = detail
+            .screenshots
+            .first()
+            .and_then(|url| covers.cached_screenshot(id, url))
+            .or_else(|| {
+                detail
+                    .cover_large
+                    .as_deref()
+                    .and_then(|c| covers.cached_large(id, c))
+            });
+        if let Some(image) = cached.and_then(|p| Image::load_from_path(&p).ok()) {
+            ui.set_tv_hero_art(image);
+            ui.set_tv_has_hero_art(true);
+            return;
+        }
+        let (Some(client), Some(url)) = (
+            self.client.borrow().clone().filter(|_| !self.offline.get()),
+            detail.screenshots.first().cloned(),
+        ) else {
+            return;
+        };
+        let covers = self.shared.covers.clone();
+        self.shared.rt.spawn(async move {
+            let Ok(path) = covers.ensure_screenshot(&client, id, &url).await else {
+                return;
+            };
+            on_ui(move |c| {
+                if focused_game(&c.tv_state.borrow()) != Some(id) {
+                    return;
+                }
+                if let (Some(ui), Ok(image)) = (c.ui(), Image::load_from_path(&path)) {
+                    ui.set_tv_hero_art(image);
+                    ui.set_tv_has_hero_art(true);
+                }
+            });
+        });
+    }
+
+    pub(super) fn show_tv_tiles(&self) {
+        let Some(ui) = self.ui() else { return };
+        let tab = ui.get_tv_tab();
+        let downloaded_only = self.library.borrow().filter.downloaded_only || self.offline.get();
+        let entries: Vec<(String, String, String, Option<Image>)> = {
+            let store = self.shared.store.lock().unwrap();
+            if tab == 1 {
+                store
+                    .platforms(downloaded_only)
+                    .into_iter()
+                    .map(|p| {
+                        let icon = self
+                            .shared
+                            .covers
+                            .cached_icon(&p.slug)
+                            .and_then(|path| Image::load_from_path(&path).ok());
+                        let count = tr!("{n} game" | "{n} games" % p.count);
+                        (format!("p:{}", p.id), p.name, count, icon)
+                    })
+                    .collect()
+            } else if self.has_scope("collections.read") {
+                store
+                    .collections(downloaded_only)
+                    .into_iter()
+                    .map(|c| {
+                        let name = if c.kind == CollectionKind::Favorites {
+                            tr!("Favorites")
+                        } else {
+                            c.name
+                        };
+                        let count = tr!("{n} game" | "{n} games" % c.count);
+                        (c.key, name, count, None)
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            }
+        };
+        let mut state = self.tv_state.borrow_mut();
+        state.tile_focus = state.tile_focus.min(entries.len().saturating_sub(1));
+        let focus = state.tile_focus;
+        state.tiles = entries.iter().map(|e| e.0.clone()).collect();
+        state.tile_names = entries.iter().map(|e| e.1.clone()).collect();
+        let tiles: Vec<TvTile> = entries
+            .into_iter()
+            .enumerate()
+            .map(|(i, (key, name, detail, image))| TvTile {
+                key: key.into(),
+                name: name.into(),
+                detail: detail.into(),
+                has_image: image.is_some(),
+                image: image.unwrap_or_default(),
+                focused: i == focus,
+            })
+            .collect();
+        state.tiles_model.set_vec(tiles);
+        ui.set_tv_tiles_row((focus / TILE_COLUMNS) as i32);
+    }
+
+    pub(super) fn focus_tv_tile(&self, index: usize) {
+        let Some(ui) = self.ui() else { return };
+        let mut state = self.tv_state.borrow_mut();
+        let previous = state.tile_focus;
+        state.tile_focus = index;
+        for (i, focused) in [(previous, false), (index, true)] {
+            if let Some(mut tile) = state.tiles_model.row_data(i) {
+                tile.focused = focused;
+                state.tiles_model.set_row_data(i, tile);
+            }
+        }
+        ui.set_tv_tiles_row((index / TILE_COLUMNS) as i32);
+    }
+
+    fn start_tv_clock(&self) {
+        let tick = || {
+            with_controller(|c| {
+                if let Some(ui) = c.ui() {
+                    ui.set_tv_clock(clock_text().into());
+                }
+            });
+        };
+        tick();
+        let timer = Timer::default();
+        timer.start(TimerMode::Repeated, Duration::from_secs(10), tick);
+        self.tv_state.borrow_mut().clock = Some(timer);
+    }
+
+    pub(super) fn tv_move_home(&self, dir: crate::navigation::Dir) {
+        let lens: Vec<usize> = self
+            .tv_state
+            .borrow()
+            .shelves
+            .iter()
+            .map(|s| s.games.len() + usize::from(s.more))
+            .collect();
+        let moved = self.tv_state.borrow_mut().focus.step(dir, &lens);
+        if moved == crate::navigation::ShelfMove::TopBar {
+            if let Some(ui) = self.ui() {
+                ui.set_tv_bar_item(ui.get_tv_tab());
+            }
+        }
+        if moved != crate::navigation::ShelfMove::Stayed {
+            self.tv_focus_changed();
+        }
+    }
+
+    pub(super) fn open_power(&self) {
+        let Some(ui) = self.ui() else { return };
+        let item = |label: String, danger: bool| crate::TvPowerItem {
+            label: label.into(),
+            danger,
+        };
+        ui.set_tv_power_items(ModelRc::new(VecModel::from(vec![
+            item(tr!("Exit to desktop"), false),
+            item(tr!("Quit RomP"), false),
+            item(tr!("Sleep"), false),
+            item(tr!("Restart"), true),
+            item(tr!("Shut down"), true),
+        ])));
+        ui.set_tv_power_focus(0);
+        ui.set_tv_power_confirm(-1);
+        ui.set_tv_power_error("".into());
+        ui.set_tv_power_open(true);
+    }
+
+    pub(super) fn close_power(&self) {
+        if let Some(ui) = self.ui() {
+            ui.set_tv_power_open(false);
+            ui.set_tv_power_confirm(-1);
+        }
+    }
+
+    pub(super) fn tv_shelf_clicked(&self, row: usize, index: usize) {
+        let (kind, title, id) = {
+            let state = self.tv_state.borrow();
+            let Some(shelf) = state.shelves.get(row) else {
+                return;
+            };
+            (
+                shelf.kind.clone(),
+                shelf.title.clone(),
+                shelf.games.get(index).map(|g| g.id),
+            )
+        };
+        self.tv_state.borrow_mut().focus.set(row, index);
+        self.tv_focus_changed();
+        match id {
+            Some(id) => self.open_game(id),
+            None => self.open_tv_grid(&kind.key(), title),
+        }
+    }
+
+    pub(super) fn tv_tile_clicked(&self, key: &str) {
+        let name = {
+            let state = self.tv_state.borrow();
+            let Some(i) = state.tiles.iter().position(|k| k == key) else {
+                return;
+            };
+            state.tile_names[i].clone()
+        };
+        self.open_tv_grid(key, name);
+    }
+
+    pub(super) fn open_tv_grid(&self, key: &str, title: String) {
+        let Some(ui) = self.ui() else { return };
+        self.nav_card.set(None);
+        self.select(key.to_string());
+        ui.set_tv_grid_title(title.into());
+        ui.set_tv_grid_open(true);
+        ui.set_tv_row(0);
+        self.focus_card(Some(0));
+        self.tv_grid_covers();
+    }
+
+    pub(super) fn close_tv_grid(&self) {
+        if let Some(ui) = self.ui() {
+            ui.set_tv_grid_open(false);
+        }
+        self.tv_focus_changed();
+    }
+
+    pub(super) fn tv_grid_covers(&self) {
+        let (row, rows) = {
+            let lib = self.library.borrow();
+            let columns = lib.columns.max(1);
+            (
+                self.nav_card.get().unwrap_or(0) / columns,
+                crate::grid::row_count(lib.games.len(), columns),
+            )
+        };
+        for r in row.saturating_sub(1)..(row + 4).min(rows) {
+            self.row_shown(r);
+        }
+    }
+
+    pub(super) fn tv_tab_clicked(&self, tab: i32) {
+        let Some(ui) = self.ui() else { return };
+        ui.set_tv_tab(tab);
+        ui.set_tv_grid_open(false);
+        ui.set_tv_bar_item(tab);
+        if tab == 0 {
+            self.tv_focus_changed();
+        } else {
+            self.show_tv_tiles();
+        }
+    }
+
+    pub(super) fn tv_bar_clicked(&self, item: i32) {
+        match item {
+            0..=2 => self.tv_tab_clicked(item),
+            3 => self.open_notifications(),
+            4 => self.open_settings(),
+            _ => self.open_power(),
+        }
+    }
+
+    pub(super) fn tv_back_from_game(&self) {
+        let Some(ui) = self.ui() else { return };
+        self.clear_conflict();
+        ui.set_screen(SCREEN_LIBRARY);
+        if !ui.get_tv_grid_open() {
+            self.refresh_tv();
+        }
+    }
+
+    /// The TV game page's buttons, in order, and what the first one says.
+    pub(super) fn show_tv_game(&self) {
+        let Some(ui) = self.ui() else { return };
+        if !self.tv.get() || ui.get_screen() != SCREEN_GAME {
+            return;
+        }
+        let state = PageState {
+            downloaded: ui.get_game_downloaded(),
+            busy: ui.get_game_busy(),
+            playable: ui.get_game_playable(),
+            can_download: ui.get_game_can_download(),
+            resumable: ui.get_game_resumable(),
+        };
+        let action = tv::main_action(state);
+        let label = match action {
+            MainAction::Resume => tr!("Resume"),
+            MainAction::Play => tr!("Play"),
+            MainAction::Download => tr!("Download"),
+            MainAction::Downloading => {
+                tr!(
+                    "Downloading… {}%",
+                    (ui.get_game_progress() * 100.0).round() as i32
+                )
+            }
+            MainAction::Unavailable => tr!("Not available"),
+        };
+        ui.set_tv_game_main(label.into());
+        ui.set_tv_game_main_enabled(action != MainAction::Unavailable);
+        let mut buttons = vec![BUTTON_MAIN];
+        if action == MainAction::Resume {
+            buttons.push(BUTTON_START_OVER);
+        }
+        if state.downloaded && ui.get_game_save_slots().row_count() > 0 {
+            buttons.push(BUTTON_SLOTS);
+        }
+        if ui.get_game_achievements().row_count() > 0 {
+            buttons.push(BUTTON_ACHIEVEMENTS);
+        }
+        buttons.push(BUTTON_MORE);
+        let focus = (ui.get_tv_game_focus() as usize).min(buttons.len() - 1);
+        ui.set_tv_game_focus(focus as i32);
+        ui.set_tv_game_buttons(ModelRc::new(VecModel::from(buttons)));
+        let mut more = Vec::new();
+        if state.downloaded {
+            more.push(slint::SharedString::from(tr!("Remove download")));
+        }
+        more.push(if ui.get_game_favorite() {
+            tr!("Remove from favorites").into()
+        } else {
+            tr!("Add to favorites").into()
+        });
+        ui.set_tv_game_more(ModelRc::new(VecModel::from(more)));
+    }
+}
+
+impl Controller {
+    pub(super) fn tv_game_button(&self, id: i32) {
+        let Some(ui) = self.ui() else { return };
+        match id {
+            BUTTON_MAIN => {
+                if ui.get_game_downloaded() {
+                    self.play_game();
+                } else if ui.get_game_busy() {
+                    self.cancel_download();
+                } else if ui.get_tv_game_main_enabled() {
+                    self.download_game();
+                }
+            }
+            BUTTON_START_OVER => self.start_over(),
+            BUTTON_SLOTS | BUTTON_ACHIEVEMENTS | BUTTON_MORE => {
+                ui.set_tv_game_panel(id - 1);
+                ui.set_tv_game_panel_focus(0);
+            }
+            _ => {}
+        }
+    }
+
+    pub(super) fn tv_game_panel_clicked(&self, index: usize) {
+        let Some(ui) = self.ui() else { return };
+        match ui.get_tv_game_panel() {
+            1 => {
+                if let Some(slot) = ui.get_game_save_slots().row_data(index) {
+                    self.play_slot(slot.slot);
+                }
+            }
+            3 => {
+                let remove = ui.get_game_downloaded() && index == 0;
+                ui.set_tv_game_panel(0);
+                if remove {
+                    self.delete_game();
+                } else {
+                    self.toggle_favorite();
+                }
+                self.show_tv_game();
+            }
+            _ => {}
+        }
+    }
+}
+
+fn focused_game(state: &TvState) -> Option<i64> {
+    let (row, col) = state.focus.current()?;
+    state.shelves.get(row)?.games.get(col).map(|g| g.id)
+}
+
+fn shelf_row(
+    shelf: &tv::Shelf,
+    cards: &Rc<VecModel<GameCard>>,
+    focus: &crate::navigation::ShelfFocus,
+    row: usize,
+) -> TvShelf {
+    let column = focus.column(row);
+    TvShelf {
+        title: shelf.title.clone().into(),
+        cards: ModelRc::from(cards.clone()),
+        more: shelf.more,
+        scroll: column.saturating_sub(SCROLL_LEAD) as i32,
+        see_all_focused: focus.current() == Some((row, shelf.games.len())),
+    }
+}
+
+#[cfg(unix)]
+fn clock_text() -> String {
+    let now = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs()) as libc::time_t;
+    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    if unsafe { libc::localtime_r(&now, &mut tm) }.is_null() {
+        return String::new();
+    }
+    format!("{:02}:{:02}", tm.tm_hour, tm.tm_min)
+}
+
+#[cfg(windows)]
+fn clock_text() -> String {
+    let mut time = unsafe { std::mem::zeroed() };
+    unsafe { windows_sys::Win32::System::SystemInformation::GetLocalTime(&mut time) };
+    format!("{:02}:{:02}", time.wHour, time.wMinute)
+}
