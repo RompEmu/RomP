@@ -55,12 +55,15 @@ export component TvShell inherits FocusScope {
     in property <bool> offline;
     in property <string> activity;
     in property <[PadHint]> hints;
+    in property <int> screen;
     in property <bool> notifications-open;
     in property <[NotificationRow]> notifications;
     callback bar-clicked(int);
     callback close-notifications();
     callback key(string) -> bool;
     init => { self.focus(); }
+    changed screen => { self.focus(); }
+    changed notifications-open => { self.focus(); }
     key-pressed(event) => {
         if root.key(event.text) { return accept; }
         return reject;

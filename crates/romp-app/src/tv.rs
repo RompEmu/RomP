@@ -109,6 +109,12 @@ pub fn find(shelves: &[Shelf], id: i64, near: (usize, usize)) -> Option<(usize, 
     })
 }
 
+/// The monitor TV mode was last on, if it's still connected.
+pub fn monitor_to_use(saved: Option<&str>, names: &[String]) -> Option<usize> {
+    let saved = saved?;
+    names.iter().position(|n| n == saved)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MainAction {
     Resume,
@@ -283,6 +289,14 @@ mod tests {
             ..remote
         };
         assert_eq!(main_action(unplayable), MainAction::Unavailable);
+    }
+
+    #[test]
+    fn tv_mode_returns_to_the_monitor_it_was_on() {
+        let names = ["Built-in".to_string(), "LG TV".to_string()];
+        assert_eq!(monitor_to_use(Some("LG TV"), &names), Some(1));
+        assert_eq!(monitor_to_use(Some("Gone"), &names), None);
+        assert_eq!(monitor_to_use(None, &names), None);
     }
 
     #[test]

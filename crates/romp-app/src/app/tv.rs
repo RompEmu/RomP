@@ -3,6 +3,7 @@ use crate::restore::{Observed, Placement, WINDOW_KEY};
 use crate::store::{CollectionKind, GameFilter, Scope, SortOrder};
 use crate::tv::{self, MainAction, PageState, Sources};
 use crate::{GameCard, TvShelf, TvTile};
+use slint::winit_030::WinitWindowAccessor;
 use slint::{ComponentHandle, Image, Model, ModelRc, Timer, TimerMode, VecModel};
 use std::rc::Rc;
 use std::time::{Duration, SystemTime};
@@ -10,6 +11,7 @@ use tr::tr;
 
 pub(super) const TILE_COLUMNS: usize = 5;
 const HERO_DELAY: Duration = Duration::from_millis(250);
+const TV_MONITOR_KEY: &str = "tv_monitor";
 /// Keeps the focused tile this many tiles from the start of its shelf while scrolling.
 const SCROLL_LEAD: usize = 4;
 
@@ -18,6 +20,7 @@ pub(super) const BUTTON_START_OVER: i32 = 1;
 pub(super) const BUTTON_SLOTS: i32 = 2;
 pub(super) const BUTTON_ACHIEVEMENTS: i32 = 3;
 pub(super) const BUTTON_MORE: i32 = 4;
+pub(super) const PANEL_CONFLICT: i32 = 4;
 
 #[derive(Default)]
 pub(super) struct TvState {
@@ -34,12 +37,13 @@ pub(super) struct TvState {
     pub clock: Option<Timer>,
     pub hero: Option<Timer>,
     pub guide_held: bool,
+    pub pointer_hidden: bool,
 }
 
 impl Controller {
     pub(super) fn enter_tv(&self) {
         let Some(ui) = self.ui() else { return };
-        if self.tv.replace(true) {
+        if self.running.borrow().is_some() || self.tv.replace(true) {
             return;
         }
         let saved =
@@ -50,7 +54,9 @@ impl Controller {
             saved()
         };
         crate::scale::set_factor(self.prefs.get().tv_scale_factor());
+        self.move_to_tv_monitor(&ui);
         ui.window().set_fullscreen(true);
+        crate::mouse::pointer_moved();
         {
             let state = self.tv_state.borrow();
             ui.set_tv_shelves(ModelRc::from(state.model.clone()));
@@ -60,15 +66,17 @@ impl Controller {
         ui.set_tv_tab(0);
         ui.set_tv_grid_open(false);
         ui.set_tv_row(-1);
+        ui.set_tv_in_bar(false);
         ui.set_tv_bar_item(0);
         if ui.get_screen() == SCREEN_SETTINGS {
             self.back_to_library();
         }
         self.start_tv_clock();
         self.refresh_tv();
-        if !self.tv_state.borrow().shelves.is_empty() {
+        if self.tv_state.borrow().focus.current().is_none() {
             self.tv_move_home(crate::navigation::Dir::Down);
         }
+        self.show_tv_game();
     }
 
     pub(super) fn leave_tv(&self) {
@@ -78,6 +86,7 @@ impl Controller {
         }
         ui.set_tv(false);
         ui.set_tv_power_open(false);
+        self.show_pointer(&ui, true);
         ui.window().set_fullscreen(false);
         crate::scale::set_factor(self.prefs.get().scale_factor());
         let mut state = self.tv_state.borrow_mut();
@@ -86,6 +95,44 @@ impl Controller {
         if let Some(placement) = state.desktop.take() {
             placement.apply(ui.window());
         }
+    }
+
+    fn move_to_tv_monitor(&self, ui: &crate::AppWindow) {
+        let saved = self.shared.store.lock().unwrap().get(TV_MONITOR_KEY);
+        let current = ui.window().with_winit_window(|w| {
+            let monitors: Vec<_> = w.available_monitors().collect();
+            let names: Vec<String> = monitors
+                .iter()
+                .map(|m| m.name().unwrap_or_default())
+                .collect();
+            let target = match tv::monitor_to_use(saved.as_deref(), &names) {
+                Some(i) => Some(monitors[i].clone()),
+                None if saved.is_some() => w.primary_monitor(),
+                None => None,
+            };
+            if let Some(monitor) = target {
+                w.set_outer_position(monitor.position());
+            }
+            w.current_monitor().and_then(|m| m.name())
+        });
+        if let Some(name) = current.flatten() {
+            self.shared.store.lock().unwrap().set(TV_MONITOR_KEY, &name);
+        }
+    }
+
+    /// Hides the system pointer while it rests, as nothing on a TV needs it.
+    pub(super) fn update_tv_pointer(&self) {
+        let Some(ui) = self.ui() else { return };
+        let visible = !crate::mouse::pointer_resting();
+        if self.tv_state.borrow().pointer_hidden == visible {
+            self.show_pointer(&ui, visible);
+        }
+    }
+
+    fn show_pointer(&self, ui: &crate::AppWindow, visible: bool) {
+        self.tv_state.borrow_mut().pointer_hidden = !visible;
+        ui.window()
+            .with_winit_window(|w| w.set_cursor_visible(visible));
     }
 
     pub(super) fn refresh_tv(&self) {
@@ -451,9 +498,12 @@ impl Controller {
             .map(|s| s.games.len() + usize::from(s.more))
             .collect();
         let moved = self.tv_state.borrow_mut().focus.step(dir, &lens);
-        if moved == crate::navigation::ShelfMove::TopBar {
-            if let Some(ui) = self.ui() {
+        if let Some(ui) = self.ui() {
+            if moved == crate::navigation::ShelfMove::TopBar {
+                ui.set_tv_in_bar(true);
                 ui.set_tv_bar_item(ui.get_tv_tab());
+            } else if moved == crate::navigation::ShelfMove::Moved {
+                ui.set_tv_in_bar(false);
             }
         }
         if moved != crate::navigation::ShelfMove::Stayed {
@@ -564,7 +614,7 @@ impl Controller {
         self.select(key.to_string());
         ui.set_tv_grid_title(title.into());
         ui.set_tv_grid_open(true);
-        ui.set_tv_row(0);
+        ui.set_tv_in_bar(false);
         self.focus_card(Some(0));
         self.tv_grid_covers();
     }
@@ -572,6 +622,7 @@ impl Controller {
     pub(super) fn close_tv_grid(&self) {
         if let Some(ui) = self.ui() {
             ui.set_tv_grid_open(false);
+            ui.set_tv_in_bar(false);
         }
         self.tv_focus_changed();
     }
@@ -640,12 +691,20 @@ impl Controller {
             MainAction::Download => tr!("Download"),
             MainAction::Downloading => {
                 tr!(
-                    "Downloading… {}%",
+                    "Cancel download ({}%)",
                     (ui.get_game_progress() * 100.0).round() as i32
                 )
             }
             MainAction::Unavailable => tr!("Not available"),
         };
+        if ui.get_save_conflict() {
+            if ui.get_tv_game_panel() != PANEL_CONFLICT {
+                ui.set_tv_game_panel(PANEL_CONFLICT);
+                ui.set_tv_game_panel_focus(0);
+            }
+        } else if ui.get_tv_game_panel() == PANEL_CONFLICT {
+            ui.set_tv_game_panel(0);
+        }
         ui.set_tv_game_main(label.into());
         ui.set_tv_game_main_enabled(action != MainAction::Unavailable);
         let mut buttons = vec![BUTTON_MAIN];
@@ -705,6 +764,11 @@ impl Controller {
                     self.play_slot(slot.slot);
                 }
             }
+            PANEL_CONFLICT => self.keep_save(if index == 0 {
+                crate::saves::Keep::Local
+            } else {
+                crate::saves::Keep::Server
+            }),
             3 => {
                 let remove = ui.get_game_downloaded() && index == 0;
                 ui.set_tv_game_panel(0);

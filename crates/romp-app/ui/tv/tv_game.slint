@@ -50,6 +50,7 @@ export component TvGame inherits Rectangle {
     in property <[AchievementRow]> achievements;
     in property <string> achievements-summary;
     in property <[string]> more-items;
+    in property <string> conflict-text;
     callback button-clicked(int);
     callback panel-clicked(int);
 
@@ -179,6 +180,22 @@ export component TvGame inherits Rectangle {
                         border-radius: Theme.radius;
                         background: i == root.panel-focus ? Theme.surface-selected : transparent;
                         AchievementItem { x: 8px; width: parent.width - 16px; entry: row; }
+                    }
+                }
+            }
+            if root.panel == 4: Rectangle {
+                border-radius: Theme.radius-large;
+                background: Theme.warning-surface;
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 12px;
+                    Text { text: @tr("Your save changed on this computer and on the server."); font-weight: 700; font-size: Theme.font-subtitle; wrap: word-wrap; horizontal-alignment: Locale.start; }
+                    Text { text: root.conflict-text; color: Theme.text-secondary; wrap: word-wrap; horizontal-alignment: Locale.start; }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        alignment: start;
+                        TvButton { text: @tr("Use this computer's save"); focused: root.panel-focus == 0; clicked => { root.panel-clicked(0); } }
+                        TvButton { text: @tr("Use the server's save"); focused: root.panel-focus == 1; clicked => { root.panel-clicked(1); } }
                     }
                 }
             }
