@@ -20,6 +20,7 @@ msgid "Notifications ({0} unread)"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint crates/romp-app/ui/tv/tv.slint
 msgid "Notifications"
 msgstr ""
 
@@ -221,10 +222,15 @@ msgid "Signed in"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+msgid "TV mode"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "About"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "Settings"
@@ -381,6 +387,7 @@ msgid "Delete"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
+#: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
 msgid "Achievements"
 msgstr ""
 
@@ -408,6 +415,7 @@ msgstr ""
 msgid "Storage"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "Consoles"
 msgstr ""
@@ -455,6 +463,22 @@ msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "Makes text and controls in this window larger."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Open in TV mode"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Starts RomP full screen, for playing from the sofa with a controller."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "TV text size"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "How large text and covers are in TV mode."
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
@@ -845,6 +869,22 @@ msgstr ""
 msgid "{} on GitHub"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
+msgid "No games here."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint crates/romp-app/ui/tv/tv.slint
+msgid "Collections"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "No consoles yet."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "No collections yet."
+msgstr ""
+
 #: crates/romp-app/ui/game.slint
 msgid "Paused"
 msgstr ""
@@ -865,6 +905,7 @@ msgstr ""
 msgid "Restart"
 msgstr ""
 
+#: crates/romp-app/ui/game.slint
 #: crates/romp-app/ui/game.slint
 msgid "Save states"
 msgstr ""
@@ -963,4 +1004,32 @@ msgstr ""
 
 #: crates/romp-app/ui/slots.slint
 msgid "No picture"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_game.slint
+msgid "Start over"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_home.slint
+msgid "See all"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_power.slint crates/romp-app/ui/tv/tv.slint
+msgid "Power"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_power.slint
+msgid "Press again to {}"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv.slint
+msgid "Home"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv.slint
+msgid "Showing downloaded games: RomM can't be reached"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv.slint
+msgid "Nothing new."
 msgstr ""

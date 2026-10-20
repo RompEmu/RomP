@@ -632,7 +632,7 @@ msgstr ""
 msgid "All games"
 msgstr ""
 
-#: crates/romp-app/src/app/collections.rs
+#: crates/romp-app/src/app/collections.rs crates/romp-app/src/tv.rs
 msgid "Favorites"
 msgstr ""
 
@@ -1542,6 +1542,14 @@ msgstr ""
 
 #: crates/romp-app/src/storage.rs
 msgid "Images"
+msgstr ""
+
+#: crates/romp-app/src/tv.rs
+msgid "Continue playing"
+msgstr ""
+
+#: crates/romp-app/src/tv.rs
+msgid "Recently added"
 msgstr ""
 
 #: crates/romp-app/src/xemu.rs

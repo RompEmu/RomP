@@ -201,7 +201,7 @@ translation-tools:
 	@command -v xtr > /dev/null || cargo install --locked $(XTR)
 
 translations: translation-tools
-	slint-tr-extractor --no-default-translation-context -d romp-app -o $(TRANSLATIONS)/romp-app.pot crates/romp-app/ui/*.slint
+	slint-tr-extractor --no-default-translation-context -d romp-app -o $(TRANSLATIONS)/romp-app.pot crates/romp-app/ui/*.slint crates/romp-app/ui/tv/*.slint
 	$(call tidy_pot,$(TRANSLATIONS)/romp-app.pot)
 	# xtr follows modules from main.rs but misses one of two modules with the same name.
 	xtr --add-location file -o $(TRANSLATIONS)/rust.pot $$(find crates/romp-app/src -name '*.rs' | sort)

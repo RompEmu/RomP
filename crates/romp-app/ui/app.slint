@@ -1,8 +1,13 @@
 import { Locale, Row, Theme } from "theme.slint";
-import { GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey } from "shared.slint";
+import { Fact, GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey, Shot, TvPowerItem, TvShelf, TvTile } from "shared.slint";
 import { FocusRing, KeyActivator } from "focus.slint";
 import { AchievementItem, AchievementRow } from "achievements.slint";
 import { SlotCard, SlotPicture } from "slots.slint";
+import { TvShell } from "tv/tv.slint";
+import { TvHome } from "tv/tv_home.slint";
+import { TvGrid, TvTiles } from "tv/tv_grid.slint";
+import { TvGame } from "tv/tv_game.slint";
+import { TvPower } from "tv/tv_power.slint";
 import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, ProgressIndicator, ScrollView, Slider, Spinner, Switch } from "std-widgets.slint";
 
 export struct SidebarEntry { header: bool, key: string, name: string, initial: string, count: int, icon: image, has-icon: bool, tint: bool, glyph: string, expanded: bool, can-add: bool, editable: bool, note: bool }
@@ -18,8 +23,6 @@ export struct LookSetting { label: string, choices: [string], current: int }
 export struct LookConsole { slug: string, name: string, settings: [LookSetting] }
 export struct KeyHint { keys: string, action: string }
 export struct RemapRow { name: string, binding: string, waiting: bool }
-export struct Fact { label: string, value: string }
-export struct Shot { image: image, loaded: bool }
 
 /// A controller button in a hint: its printed label, or a PlayStation symbol.
 export global Brand {
@@ -918,6 +921,9 @@ component Library inherits Rectangle {
     in property <string> heading-detail;
     in property <image> app-icon;
     in property <bool> has-app-icon;
+    in property <bool> tv;
+    callback enter-tv();
+    changed tv => { if !self.tv { root.columns-changed(grid.columns); } }
     callback open-about();
     in property <bool> page-open;
     public function focus-search() { search-field.focus(); }
@@ -1198,6 +1204,10 @@ component Library inherits Rectangle {
                     }
                     Row {
                         alignment: center;
+                        IconButton { icon: @image-url("icons/screen.svg"); tooltip: @tr("TV mode"); clicked => { root.enter-tv(); } }
+                    }
+                    Row {
+                        alignment: center;
                         IconButton { icon: @image-url("icons/info.svg"); tooltip: @tr("About"); clicked => { root.open-about(); } }
                     }
                     Row {
@@ -1226,6 +1236,7 @@ component Library inherits Rectangle {
                         }
                     }
                     if root.notifications-shown: BellButton { unread: root.notifications-unread; clicked => { root.open-notifications(); } }
+                    IconButton { icon: @image-url("icons/screen.svg"); tooltip: @tr("TV mode"); clicked => { root.enter-tv(); } }
                     IconButton { icon: @image-url("icons/info.svg"); tooltip: @tr("About"); clicked => { root.open-about(); } }
                     IconButton { icon: @image-url("icons/settings.svg"); tooltip: @tr("Settings"); clicked => { root.open-settings(); } }
                 }
@@ -1414,8 +1425,8 @@ component Library inherits Rectangle {
                     grid := Rectangle {
                         vertical-stretch: 1;
                         property <int> columns: max(1, floor((self.width - 24px) / 188px));
-                        changed columns => { root.columns-changed(self.columns); }
-                        init => { root.columns-changed(self.columns); }
+                        changed columns => { if !root.tv { root.columns-changed(self.columns); } }
+                        init => { if !root.tv { root.columns-changed(self.columns); } }
                         if root.rows.length == 0: VerticalLayout {
                             alignment: center;
                             spacing: 12px;
@@ -2303,6 +2314,8 @@ component SettingsPage inherits FocusScope {
     in-out property <bool> accept-installs;
     in-out property <float> volume;
     in-out property <int> ui-scale;
+    in-out property <bool> tv-mode;
+    in-out property <int> tv-scale;
     in property <[string]> languages;
     in-out property <int> language;
     in-out property <int> appearance;
@@ -2410,6 +2423,23 @@ component SettingsPage inherits FocusScope {
                                     width: 120px;
                                     model: ["1×", "1.5×", "2×"];
                                     current-index <=> root.ui-scale;
+                                    selected => { root.prefs-changed(); }
+                                }
+                            }
+                            SettingRow {
+                                divider: true;
+                                label: @tr("Open in TV mode");
+                                detail: @tr("Starts RomP full screen, for playing from the sofa with a controller.");
+                                Switch { checked <=> root.tv-mode; toggled => { root.prefs-changed(); } }
+                            }
+                            SettingRow {
+                                divider: true;
+                                label: @tr("TV text size");
+                                detail: @tr("How large text and covers are in TV mode.");
+                                ComboBox {
+                                    width: 120px;
+                                    model: ["1×", "1.5×", "2×"];
+                                    current-index <=> root.tv-scale;
                                     selected => { root.prefs-changed(); }
                                 }
                             }
@@ -3263,7 +3293,7 @@ component AboutDialog inherits Rectangle {
     }
 }
 
-export { GameCard, GameRow, NotificationRow, PadHint, PadKey }
+export { Fact, GameCard, GameRow, NotificationRow, PadHint, PadKey, Shot, TvPowerItem, TvShelf, TvTile }
 
 export component AppWindow inherits Window {
     default-font-family: Locale.font;
@@ -3367,6 +3397,44 @@ export component AppWindow inherits Window {
     in property <[string]> pref-popup-levels;
     in property <[string]> pref-popup-corners;
     in-out property <int> pref-ui-scale;
+    in-out property <bool> pref-tv-mode;
+    in-out property <int> pref-tv-scale;
+    in-out property <bool> tv;
+    in-out property <int> tv-tab;
+    in property <bool> tv-grid-open;
+    in property <string> tv-grid-title;
+    in property <[TvShelf]> tv-shelves;
+    in property <int> tv-row: -1;
+    in property <int> tv-bar-item;
+    in property <[TvTile]> tv-tiles;
+    in property <int> tv-tiles-row;
+    in property <string> tv-hero-title;
+    in property <string> tv-hero-detail;
+    in property <image> tv-hero-art;
+    in property <bool> tv-has-hero-art;
+    in property <string> tv-clock;
+    in property <string> tv-activity;
+    in property <bool> tv-power-open;
+    in property <int> tv-power-focus;
+    in property <int> tv-power-confirm: -1;
+    in property <[TvPowerItem]> tv-power-items;
+    in property <string> tv-power-error;
+    in property <string> tv-game-main;
+    in property <bool> tv-game-main-enabled;
+    in property <[int]> tv-game-buttons;
+    in property <int> tv-game-focus;
+    in property <int> tv-game-panel;
+    in property <int> tv-game-panel-focus;
+    in property <[string]> tv-game-more;
+    callback enter-tv();
+    callback tv-shelf-clicked(int, int);
+    callback tv-tile-clicked(string);
+    callback tv-bar-clicked(int);
+    callback tv-power-clicked(int);
+    callback tv-power-closed();
+    callback tv-game-button(int);
+    callback tv-game-panel-clicked(int);
+    callback tv-key(string) -> bool;
     in property <[string]> pref-languages;
     in-out property <int> pref-language;
     in-out property <int> pref-appearance;
@@ -3598,7 +3666,9 @@ export component AppWindow inherits Window {
         retry => { root.retry-pairing(); }
     }
     library := Library {
-        visible: root.in-library;
+        visible: root.in-library && (!root.tv || root.screen == 4);
+        tv: root.tv;
+        enter-tv => { root.enter-tv(); }
         narrow: root.narrow;
         page-open: root.screen == 3 || root.screen == 4;
         user-label: root.user-label;
@@ -3773,6 +3843,8 @@ export component AppWindow inherits Window {
             accept-installs <=> root.pref-accept-installs;
             volume <=> root.pref-volume;
             ui-scale <=> root.pref-ui-scale;
+            tv-mode <=> root.pref-tv-mode;
+            tv-scale <=> root.pref-tv-scale;
             languages: root.pref-languages;
             language <=> root.pref-language;
             appearance <=> root.pref-appearance;
@@ -3836,6 +3908,78 @@ export component AppWindow inherits Window {
                 }
                 Text { horizontal-alignment: Locale.start; text: hint.action; color: Theme.text-secondary; font-size: Theme.font-small; vertical-alignment: center; }
             }
+        }
+    }
+    if root.tv && root.in-library && root.screen != 4: TvShell {
+        tab: root.tv-tab;
+        bar-focused: root.tv-row == -1 && root.screen == 2 && !root.tv-power-open;
+        bar-item: root.tv-bar-item;
+        unread: root.notifications-unread;
+        clock: root.tv-clock;
+        offline: root.offline;
+        activity: root.tv-activity;
+        hints: root.pad-hints;
+        notifications-open: root.notifications-open;
+        notifications: root.notifications;
+        bar-clicked(item) => { root.tv-bar-clicked(item); }
+        close-notifications => { root.notifications-open = false; }
+        key(text) => { return root.tv-key(text); }
+        if root.screen == 3: TvGame {
+            title: root.game-title;
+            category: root.game-category;
+            subtitle: root.game-subtitle;
+            stats: root.game-stats;
+            summary: root.game-summary;
+            facts: root.game-facts;
+            cover: root.game-cover;
+            has-cover: root.has-game-cover;
+            shots: root.game-shots;
+            status: root.game-status;
+            favorite: root.game-favorite;
+            main-label: root.tv-game-main;
+            main-enabled: root.tv-game-main-enabled;
+            buttons: root.tv-game-buttons;
+            focus-index: root.tv-game-focus;
+            panel: root.tv-game-panel;
+            panel-focus: root.tv-game-panel-focus;
+            slots: root.game-save-slots;
+            achievements: root.game-achievements;
+            achievements-summary: root.game-achievements-summary;
+            more-items: root.tv-game-more;
+            button-clicked(id) => { root.tv-game-button(id); }
+            panel-clicked(i) => { root.tv-game-panel-clicked(i); }
+        }
+        if root.screen == 2 && root.tv-grid-open: TvGrid {
+            title: root.tv-grid-title;
+            rows: root.rows;
+            focus-row: root.grid-focus-row;
+            empty-text: @tr("No games here.");
+            columns-changed(n) => { root.columns-changed(n); }
+            open-game(id) => { root.open-game(id); }
+        }
+        if root.screen == 2 && !root.tv-grid-open && root.tv-tab == 0: TvHome {
+            shelves: root.tv-shelves;
+            focus-row: root.tv-row;
+            hero-title: root.tv-hero-title;
+            hero-detail: root.tv-hero-detail;
+            hero-art: root.tv-hero-art;
+            has-hero-art: root.tv-has-hero-art;
+            shelf-clicked(row, i) => { root.tv-shelf-clicked(row, i); }
+        }
+        if root.screen == 2 && !root.tv-grid-open && root.tv-tab != 0: TvTiles {
+            title: root.tv-tab == 1 ? @tr("Consoles") : @tr("Collections");
+            tiles: root.tv-tiles;
+            focus-row: root.tv-tiles-row;
+            empty-text: root.tv-tab == 1 ? @tr("No consoles yet.") : @tr("No collections yet.");
+            tile-clicked(key) => { root.tv-tile-clicked(key); }
+        }
+        if root.tv-power-open: TvPower {
+            items: root.tv-power-items;
+            focus-index: root.tv-power-focus;
+            confirm: root.tv-power-confirm;
+            error: root.tv-power-error;
+            clicked(i) => { root.tv-power-clicked(i); }
+            closed => { root.tv-power-closed(); }
         }
     }
     if root.about-open: AboutDialog {
