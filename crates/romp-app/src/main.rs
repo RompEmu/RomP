@@ -44,6 +44,7 @@ mod play;
 mod play_stats;
 mod players;
 mod ports;
+mod power;
 mod prefs;
 mod qr;
 mod restore;
