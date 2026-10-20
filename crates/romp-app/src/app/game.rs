@@ -1719,6 +1719,17 @@ impl Controller {
             ui.set_tv_game_focus(0);
             ui.set_tv_game_panel(0);
             ui.window().set_fullscreen(true);
+            // On macOS the game's full screen is its own Space, and closing it shows the desktop.
+            slint::Timer::single_shot(std::time::Duration::from_millis(300), || {
+                super::with_controller(|c| {
+                    if let Some(ui) = c.ui().filter(|_| c.tv.get()) {
+                        use slint::winit_030::WinitWindowAccessor;
+                        ui.window().with_winit_window(
+                            slint::winit_030::winit::window::Window::focus_window,
+                        );
+                    }
+                });
+            });
         }
         self.end_session();
         self.pump_installs();
