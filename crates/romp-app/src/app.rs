@@ -202,7 +202,8 @@ fn open_store() -> rusqlite::Result<Store> {
     Ok(store)
 }
 
-pub fn run() -> anyhow::Result<()> {
+pub fn run(tv: bool) -> anyhow::Result<()> {
+    let _ = tv;
     crate::vulkan::start_probe();
     let sign_ins = SignIns::new(WithFileFallback::new(
         Keychain,

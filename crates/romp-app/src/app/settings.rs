@@ -153,6 +153,7 @@ impl Controller {
             accept_installs: ui.get_pref_accept_installs(),
             appearance: u8::try_from(ui.get_pref_appearance()).unwrap_or(0),
             whats_new: self.prefs.get().whats_new,
+            ..self.prefs.get()
         };
         let before = self.prefs.get();
         if prefs == before {

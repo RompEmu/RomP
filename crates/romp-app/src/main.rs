@@ -84,6 +84,9 @@ struct Args {
     /// if it doesn't play.
     #[arg(long, requires = "core")]
     smoke: Option<PathBuf>,
+    /// Opens the library in TV mode.
+    #[arg(long)]
+    tv: bool,
 }
 
 fn main() -> anyhow::Result<()> {
@@ -121,6 +124,6 @@ fn main() -> anyhow::Result<()> {
         .select()?;
     match (args.core, args.rom) {
         (Some(core), Some(rom)) => play::run(core, rom, args.jit, args.vulkan, args.smoke),
-        _ => app::run(),
+        _ => app::run(args.tv),
     }
 }
