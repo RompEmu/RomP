@@ -5,6 +5,11 @@ export struct PadKey { text: string, shape: string }
 export struct PadHint { keys: [PadKey], action: string }
 export struct GameCard { id: int, title: string, platform: string, cover: image, has-cover: bool, downloaded: bool, in-library: bool, focused: bool, favorite: bool, versions: int, aspect: float }
 export struct GameRow { cards: [GameCard], shelf: float }
+export struct Fact { label: string, value: string }
+export struct Shot { image: image, loaded: bool }
+export struct TvShelf { title: string, cards: [GameCard], more: bool, scroll: int, see-all-focused: bool }
+export struct TvTile { key: string, name: string, detail: string, image: image, has-image: bool, focused: bool }
+export struct TvPowerItem { label: string, danger: bool }
 
 export component PadBadge inherits Rectangle {
     in property <PadKey> key;

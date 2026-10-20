@@ -768,7 +768,7 @@ msgstr ""
 msgid "All games"
 msgstr ""
 
-#: crates/romp-app/src/app/collections.rs
+#: crates/romp-app/src/app/collections.rs crates/romp-app/src/tv.rs
 msgid "Favorites"
 msgstr ""
 
