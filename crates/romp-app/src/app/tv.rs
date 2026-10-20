@@ -1,5 +1,5 @@
 use super::{on_ui, with_controller, Controller, SCREEN_GAME, SCREEN_LIBRARY, SCREEN_SETTINGS};
-use crate::restore::{Observed, Placement};
+use crate::restore::{Observed, Placement, WINDOW_KEY};
 use crate::store::{CollectionKind, GameFilter, Scope, SortOrder};
 use crate::tv::{self, MainAction, PageState, Sources};
 use crate::{GameCard, TvShelf, TvTile};
@@ -42,7 +42,13 @@ impl Controller {
         if self.tv.replace(true) {
             return;
         }
-        self.tv_state.borrow_mut().desktop = Placement::update(None, &Observed::of(ui.window()));
+        let saved =
+            || Placement::from_json(self.shared.store.lock().unwrap().get(WINDOW_KEY).as_deref());
+        self.tv_state.borrow_mut().desktop = if ui.window().is_visible() {
+            Placement::update(saved(), &Observed::of(ui.window()))
+        } else {
+            saved()
+        };
         crate::scale::set_factor(self.prefs.get().tv_scale_factor());
         ui.window().set_fullscreen(true);
         {
@@ -352,6 +358,7 @@ impl Controller {
         let Some(ui) = self.ui() else { return };
         let tab = ui.get_tv_tab();
         let downloaded_only = self.library.borrow().filter.downloaded_only || self.offline.get();
+        let show_collections = self.has_scope("collections.read");
         let entries: Vec<(String, String, String, Option<Image>)> = {
             let store = self.shared.store.lock().unwrap();
             if tab == 1 {
@@ -368,7 +375,7 @@ impl Controller {
                         (format!("p:{}", p.id), p.name, count, icon)
                     })
                     .collect()
-            } else if self.has_scope("collections.read") {
+            } else if show_collections {
                 store
                     .collections(downloaded_only)
                     .into_iter()
