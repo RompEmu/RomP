@@ -14,7 +14,7 @@ use crate::saves::{self, SramOutcome};
 use crate::store::GameDetail;
 use crate::xemu::{self, Xemu};
 use crate::{GameCard, Shot};
-use slint::{Image, Model, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -524,6 +524,13 @@ impl Controller {
         self.show_tv_game();
     }
 
+    /// Games open full screen from TV mode, above the TV window, whatever the setting says.
+    fn launch_prefs(&self) -> crate::prefs::Preferences {
+        let mut prefs = self.prefs.get();
+        prefs.fullscreen |= self.tv.get();
+        prefs
+    }
+
     fn resumable(&self, detail: &GameDetail) -> bool {
         let reliable = core_for_platform(&detail.platform_slug).is_some_and(|core| {
             crate::cores::saves_states(core.id) && crate::cores::resumes_reliably(core.id)
@@ -620,6 +627,9 @@ impl Controller {
         *self.downloading.borrow_mut() = Some((detail.id, cancel.clone(), origin.clone()));
         self.download_fraction.set(0.0);
         let looking = origin == Origin::Library;
+        if let Some(ui) = self.ui().filter(|_| !looking) {
+            ui.set_tv_activity(tr!("Downloading {}", detail.title).into());
+        }
         if !looking && self.current_game().map(|g| g.id) == Some(detail.id) {
             if let Some(ui) = self.ui() {
                 ui.set_game_progress(0.0);
@@ -738,6 +748,9 @@ impl Controller {
             .borrow_mut()
             .take()
             .map_or(Origin::Page, |(_, _, origin)| origin);
+        if let Some(ui) = self.ui() {
+            ui.set_tv_activity("".into());
+        }
         let romm_cancelled = match &origin {
             Origin::Install(id) => self.installs.borrow().cancelled_by_romm(id),
             Origin::Page | Origin::Library => false,
@@ -1008,7 +1021,7 @@ impl Controller {
                 )
             }
         };
-        let prefs = self.prefs.get();
+        let prefs = self.launch_prefs();
         let pads = self.gamepads.borrow().connected().len();
         let config = xemu::LaunchConfig {
             bootrom,
@@ -1130,7 +1143,7 @@ impl Controller {
             Err(e) => return self.game_status(detail.id, e),
         };
         let home = rpcs3::Home(paths::data_dir().join("rpcs3"));
-        let prefs = self.prefs.get();
+        let prefs = self.launch_prefs();
         let names: Vec<String> = self
             .gamepads
             .borrow()
@@ -1434,7 +1447,7 @@ impl Controller {
         }
         let states_dir = saves.states_dir();
         let save_dir = saves.dir;
-        let prefs = self.prefs.get();
+        let prefs = self.launch_prefs();
         let states = crate::cores::saves_states(core.id);
         let reliable = states && crate::cores::resumes_reliably(core.id);
         let achievements = self.achievements_launch(&detail);
@@ -1702,6 +1715,11 @@ impl Controller {
             .is_none()
             .then(|| self.graphics_notice.take())
             .flatten();
+        if let Some(ui) = self.ui().filter(|_| self.tv.get()) {
+            ui.set_tv_game_focus(0);
+            ui.set_tv_game_panel(0);
+            ui.window().set_fullscreen(true);
+        }
         self.end_session();
         self.pump_installs();
         self.save_players();

@@ -160,6 +160,10 @@ msgstr ""
 msgid "Connect to your server to download this game."
 msgstr ""
 
+#: crates/romp-app/src/app/game.rs
+msgid "Downloading {}"
+msgstr ""
+
 #: crates/romp-app/src/app/game.rs crates/romp-app/src/installs.rs
 msgid "Downloading…"
 msgstr ""
