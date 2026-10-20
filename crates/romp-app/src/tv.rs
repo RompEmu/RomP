@@ -1,0 +1,230 @@
+#![cfg_attr(not(test), allow(dead_code))]
+
+use crate::store::{CollectionItem, CollectionKind, GameItem, PlatformItem};
+use tr::tr;
+
+pub const ROW_CAP: usize = 30;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ShelfKind {
+    Continue,
+    Added,
+    Console(i64),
+    Collection(String),
+}
+
+impl ShelfKind {
+    pub fn key(&self) -> String {
+        match self {
+            Self::Continue => "recent".into(),
+            Self::Added => "all".into(),
+            Self::Console(id) => format!("p:{id}"),
+            Self::Collection(key) => key.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shelf {
+    pub kind: ShelfKind,
+    pub title: String,
+    pub games: Vec<GameItem>,
+    pub more: bool,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Sources {
+    pub played: Vec<GameItem>,
+    pub added: Vec<GameItem>,
+    pub consoles: Vec<(PlatformItem, Vec<GameItem>)>,
+    pub collections: Vec<(CollectionItem, Vec<GameItem>)>,
+}
+
+/// RomM's automatic series, franchise and genre collections can run to hundreds, so they stay
+/// on the Collections tab.
+pub fn on_home(kind: CollectionKind) -> bool {
+    matches!(
+        kind,
+        CollectionKind::Favorites
+            | CollectionKind::Mine
+            | CollectionKind::Shared
+            | CollectionKind::Smart
+    )
+}
+
+fn shelf(kind: ShelfKind, title: String, mut games: Vec<GameItem>) -> Option<Shelf> {
+    if games.is_empty() {
+        return None;
+    }
+    let more = games.len() > ROW_CAP;
+    games.truncate(ROW_CAP);
+    Some(Shelf {
+        kind,
+        title,
+        games,
+        more,
+    })
+}
+
+pub fn shelves(sources: Sources) -> Vec<Shelf> {
+    let mut out = Vec::new();
+    out.extend(shelf(
+        ShelfKind::Continue,
+        tr!("Continue playing"),
+        sources.played,
+    ));
+    out.extend(shelf(
+        ShelfKind::Added,
+        tr!("Recently added"),
+        sources.added,
+    ));
+    for (console, games) in sources.consoles {
+        out.extend(shelf(ShelfKind::Console(console.id), console.name, games));
+    }
+    for (collection, games) in sources.collections {
+        let title = if collection.kind == CollectionKind::Favorites {
+            tr!("Favorites")
+        } else {
+            collection.name
+        };
+        out.extend(shelf(ShelfKind::Collection(collection.key), title, games));
+    }
+    out
+}
+
+/// Where `id` is now: the spot it was in if it's still there, else its first appearance.
+pub fn find(shelves: &[Shelf], id: i64, near: (usize, usize)) -> Option<(usize, usize)> {
+    let at = |(row, col): (usize, usize)| {
+        shelves
+            .get(row)
+            .and_then(|s| s.games.get(col))
+            .is_some_and(|g| g.id == id)
+    };
+    if at(near) {
+        return Some(near);
+    }
+    shelves.iter().enumerate().find_map(|(row, s)| {
+        s.games
+            .iter()
+            .position(|g| g.id == id)
+            .map(|col| (row, col))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::{CollectionItem, CollectionKind, GameItem, PlatformItem};
+
+    fn game(id: i64) -> GameItem {
+        GameItem {
+            id,
+            title: format!("Game {id}"),
+            platform: "SNES".into(),
+            platform_slug: "snes".into(),
+            cover: None,
+            downloaded: false,
+            favorite: false,
+        }
+    }
+
+    fn games(ids: std::ops::Range<i64>) -> Vec<GameItem> {
+        ids.map(game).collect()
+    }
+
+    fn console(id: i64, name: &str) -> PlatformItem {
+        PlatformItem {
+            id,
+            slug: name.to_lowercase(),
+            name: name.into(),
+            count: 0,
+            aliases: vec![],
+        }
+    }
+
+    fn collection(key: &str, kind: CollectionKind) -> CollectionItem {
+        CollectionItem {
+            key: key.into(),
+            kind,
+            remote_id: String::new(),
+            name: key.into(),
+            owner: None,
+            count: 1,
+        }
+    }
+
+    #[test]
+    fn shelves_run_played_added_consoles_then_collections() {
+        let s = shelves(Sources {
+            played: games(1..3),
+            added: games(3..5),
+            consoles: vec![(console(7, "SNES"), games(5..6))],
+            collections: vec![(collection("fav", CollectionKind::Favorites), games(1..2))],
+        });
+        let kinds: Vec<_> = s.iter().map(|s| s.kind.clone()).collect();
+        assert_eq!(
+            kinds,
+            [
+                ShelfKind::Continue,
+                ShelfKind::Added,
+                ShelfKind::Console(7),
+                ShelfKind::Collection("fav".into())
+            ]
+        );
+        assert_eq!(s[2].title, "SNES");
+    }
+
+    #[test]
+    fn empty_shelves_are_left_out() {
+        let s = shelves(Sources {
+            added: games(1..2),
+            consoles: vec![(console(7, "SNES"), vec![])],
+            ..Sources::default()
+        });
+        assert_eq!(s.len(), 1);
+        assert_eq!(s[0].kind, ShelfKind::Added);
+    }
+
+    #[test]
+    fn a_long_shelf_stops_at_the_cap_and_offers_more() {
+        let s = shelves(Sources {
+            consoles: vec![(console(7, "SNES"), games(0..45))],
+            ..Sources::default()
+        });
+        assert_eq!(s[0].games.len(), ROW_CAP);
+        assert!(s[0].more);
+        let short = shelves(Sources {
+            consoles: vec![(console(7, "SNES"), games(0..3))],
+            ..Sources::default()
+        });
+        assert!(!short[0].more);
+    }
+
+    #[test]
+    fn only_personal_collections_get_a_home_shelf() {
+        assert!(on_home(CollectionKind::Favorites) && on_home(CollectionKind::Mine));
+        assert!(on_home(CollectionKind::Shared) && on_home(CollectionKind::Smart));
+        assert!(!on_home(CollectionKind::Genre));
+        assert!(!on_home(CollectionKind::Series) && !on_home(CollectionKind::Franchise));
+    }
+
+    #[test]
+    fn see_all_opens_the_matching_library_view() {
+        assert_eq!(ShelfKind::Continue.key(), "recent");
+        assert_eq!(ShelfKind::Added.key(), "all");
+        assert_eq!(ShelfKind::Console(7).key(), "p:7");
+        assert_eq!(ShelfKind::Collection("abc".into()).key(), "abc");
+    }
+
+    #[test]
+    fn shelves_keep_the_focused_game_when_rebuilt() {
+        let s = shelves(Sources {
+            played: games(1..4),
+            added: games(4..9),
+            ..Sources::default()
+        });
+        assert_eq!(find(&s, 6, (1, 2)), Some((1, 2)));
+        assert_eq!(find(&s, 2, (1, 0)), Some((0, 1)));
+        assert_eq!(find(&s, 99, (1, 3)), None);
+    }
+}

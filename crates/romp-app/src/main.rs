@@ -55,6 +55,7 @@ mod smoke;
 mod storage;
 mod store;
 mod sync;
+mod tv;
 mod updates;
 mod versions;
 mod vulkan;
