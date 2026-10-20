@@ -1476,7 +1476,7 @@ component Library inherits Rectangle {
         dismiss => { root.install-card-dismiss(); }
     }
     // The inbox, opened from the bell, above the sidebar's foot.
-    if root.notifications-open: FocusScope {
+    if root.notifications-open && !root.tv: FocusScope {
         init => { self.focus(); }
         key-pressed(event) => {
             if event.text == Key.Escape {
@@ -3405,6 +3405,7 @@ export component AppWindow inherits Window {
     in property <string> tv-grid-title;
     in property <[TvShelf]> tv-shelves;
     in property <int> tv-row: -1;
+    in property <bool> tv-in-bar;
     in property <int> tv-bar-item;
     in property <[TvTile]> tv-tiles;
     in property <int> tv-tiles-row;
@@ -3741,7 +3742,7 @@ export component AppWindow inherits Window {
             root.about-log-note = "";
             root.about-open = true;
         }
-        if root.screen == 3: GamePage {
+        if root.screen == 3 && !root.tv: GamePage {
             back-label: root.heading;
             title: root.game-title;
             category: root.game-category;
@@ -3912,13 +3913,14 @@ export component AppWindow inherits Window {
     }
     if root.tv && root.in-library && root.screen != 4: TvShell {
         tab: root.tv-tab;
-        bar-focused: root.tv-row == -1 && root.screen == 2 && !root.tv-power-open;
+        bar-focused: root.tv-in-bar && root.screen == 2 && !root.tv-power-open && !root.notifications-open;
         bar-item: root.tv-bar-item;
         unread: root.notifications-unread;
         clock: root.tv-clock;
         offline: root.offline;
         activity: root.tv-activity;
         hints: root.pad-hints;
+        screen: root.screen;
         notifications-open: root.notifications-open;
         notifications: root.notifications;
         bar-clicked(item) => { root.tv-bar-clicked(item); }
@@ -3946,6 +3948,7 @@ export component AppWindow inherits Window {
             achievements: root.game-achievements;
             achievements-summary: root.game-achievements-summary;
             more-items: root.tv-game-more;
+            conflict-text: root.conflict-text;
             button-clicked(id) => { root.tv-game-button(id); }
             panel-clicked(i) => { root.tv-game-panel-clicked(i); }
         }

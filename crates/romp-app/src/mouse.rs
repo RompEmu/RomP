@@ -5,6 +5,25 @@ use slint::winit_030::winit::event_loop::ActiveEventLoop;
 use slint::winit_030::winit::window::{CursorGrabMode, Window, WindowId};
 use slint::winit_030::{CustomApplicationHandler, EventResult, WinitWindowAccessor};
 use std::cell::{Cell, RefCell};
+use std::time::{Duration, Instant};
+
+pub const POINTER_REST: Duration = Duration::from_secs(3);
+
+#[derive(Debug, Default)]
+pub struct PointerIdle {
+    last: Option<Instant>,
+}
+
+impl PointerIdle {
+    pub fn moved(&mut self, now: Instant) {
+        self.last = Some(now);
+    }
+
+    pub fn hidden(&self, now: Instant) -> bool {
+        self.last
+            .is_some_and(|t| now.duration_since(t) >= POINTER_REST)
+    }
+}
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Motion {
@@ -35,6 +54,7 @@ type ExitHandler = Box<dyn Fn()>;
 thread_local! {
     static MOTION: RefCell<Motion> = RefCell::default();
     static CAPTURED: Cell<bool> = const { Cell::new(false) };
+    static POINTER: RefCell<PointerIdle> = RefCell::default();
     static ON_BACK: RefCell<Option<BackHandler>> = RefCell::new(None);
     static ON_EXIT: RefCell<Option<ExitHandler>> = RefCell::new(None);
 }
@@ -73,6 +93,9 @@ impl CustomApplicationHandler for RawMouse {
         _slint_window: Option<&slint::Window>,
         event: &WindowEvent,
     ) -> EventResult {
+        if let WindowEvent::CursorMoved { .. } = event {
+            pointer_moved();
+        }
         if let WindowEvent::ScaleFactorChanged { .. } = event {
             crate::scale::system_changed(window_id);
         } else {
@@ -92,6 +115,15 @@ impl CustomApplicationHandler for RawMouse {
         }
         EventResult::Propagate
     }
+}
+
+pub fn pointer_moved() {
+    POINTER.with_borrow_mut(|p| p.moved(Instant::now()));
+}
+
+/// Whether the pointer has rested long enough to hide it in TV mode.
+pub fn pointer_resting() -> bool {
+    POINTER.with_borrow(|p| p.hidden(Instant::now()))
 }
 
 pub fn on_exit(f: impl Fn() + 'static) {
@@ -131,6 +163,18 @@ pub fn capture(window: &slint::Window, on: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_pointer_hides_after_resting() {
+        let start = std::time::Instant::now();
+        let mut idle = PointerIdle::default();
+        assert!(!idle.hidden(start));
+        idle.moved(start);
+        assert!(!idle.hidden(start + POINTER_REST / 2));
+        assert!(idle.hidden(start + POINTER_REST));
+        idle.moved(start + POINTER_REST * 2);
+        assert!(!idle.hidden(start + POINTER_REST * 2));
+    }
 
     #[test]
     fn motion_is_reported_in_whole_steps_and_keeps_the_remainder() {

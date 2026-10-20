@@ -40,7 +40,7 @@ export component TvGrid inherits Rectangle {
                 height: root.row-height;
                 for game[i] in row.cards: VerticalLayout {
                     property <length> at: i * (root.tile + root.gap);
-                    x: Locale.rtl ? parent.width - self.at - root.tile : self.at;
+                    x: Locale.rtl ? parent.width - (row.cards.length - i) * (root.tile + root.gap) + root.gap : self.at;
                     y: 6px;
                     width: root.tile;
                     spacing: 8px;

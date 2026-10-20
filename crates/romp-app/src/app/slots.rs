@@ -125,6 +125,7 @@ impl Controller {
             )
             .collect();
         ui.set_game_save_slots(ModelRc::new(VecModel::from(cards)));
+        self.show_tv_game();
         ui.set_game_slots_hardcore(self.ra_account().is_some() && self.ra_hardcore());
     }
 

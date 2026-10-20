@@ -164,6 +164,7 @@ impl Controller {
         if let Some(ui) = self.ui() {
             ui.set_save_conflict(false);
         }
+        self.show_tv_game();
     }
 
     pub(super) fn show_conflict(&self, pending: PendingLaunch) {
@@ -173,6 +174,7 @@ impl Controller {
             ui.set_game_status("".into());
         }
         *self.pending_launch.borrow_mut() = Some(pending);
+        self.show_tv_game();
     }
 
     pub(super) fn keep_save(&self, keep: Keep) {

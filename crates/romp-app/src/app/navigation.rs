@@ -45,6 +45,9 @@ impl Controller {
         if guide_pressed && self.tv.get() {
             self.tv_guide();
         }
+        if self.tv.get() {
+            self.update_tv_pointer();
+        }
         let pressed = self
             .nav_repeat
             .borrow_mut()
@@ -170,24 +173,21 @@ impl Controller {
     }
 
     fn tv_view(&self, ui: &crate::AppWindow) -> TvView {
-        if ui.get_tv_power_open() {
-            TvView::Power
-        } else if ui.get_screen() == SCREEN_GAME {
-            TvView::Game
-        } else if ui.get_tv_row() < 0 {
-            TvView::Bar
-        } else if ui.get_tv_grid_open() {
-            TvView::Grid
-        } else if ui.get_tv_tab() != 0 {
-            TvView::Tiles
-        } else {
-            TvView::Home
-        }
+        tv_view_for(TvFlags {
+            power_open: ui.get_tv_power_open(),
+            notifications_open: ui.get_notifications_open(),
+            game_open: ui.get_screen() == SCREEN_GAME,
+            in_bar: ui.get_tv_in_bar(),
+            grid_open: ui.get_tv_grid_open(),
+            tab: ui.get_tv_tab(),
+        })
     }
 
     fn tv_guide(&self) {
         let Some(ui) = self.ui() else { return };
-        if ui.get_tv_power_open() {
+        if ui.get_notifications_open() {
+            ui.set_notifications_open(false);
+        } else if ui.get_tv_power_open() {
             self.close_power();
         } else if ui.get_screen() == SCREEN_LIBRARY {
             self.open_power();
@@ -199,7 +199,7 @@ impl Controller {
         let f11 = char::from(Key::F11).to_string();
         let escape = char::from(Key::Escape).to_string();
         let view = self.tv_view(&ui);
-        let on_home = matches!(view, TvView::Home | TvView::Bar) && !ui.get_tv_grid_open();
+        let on_home = matches!(view, TvView::Home | TvView::Bar);
         if text == f11 || (text == escape && on_home && ui.get_tv_tab() == 0) {
             self.leave_tv();
             return true;
@@ -222,7 +222,8 @@ impl Controller {
             RIGHT => Some(Dir::Right),
             _ => None,
         };
-        if view != TvView::Power {
+        let rtl = crate::i18n::rtl();
+        if !matches!(view, TvView::Power | TvView::Notifications) {
             match button {
                 L | R => {
                     let tab =
@@ -238,6 +239,11 @@ impl Controller {
             }
         }
         match view {
+            TvView::Notifications => {
+                if matches!(button, A | B) {
+                    ui.set_notifications_open(false);
+                }
+            }
             TvView::Power => {
                 let focus = ui.get_tv_power_focus();
                 match button {
@@ -253,14 +259,13 @@ impl Controller {
                     ui.set_tv_power_confirm(-1);
                 }
             }
-            TvView::Bar => match (button, dir) {
+            TvView::Bar => match (button, dir.map(|d| visual_dir(d, rtl, false))) {
                 (_, Some(Dir::Left)) => ui.set_tv_bar_item((ui.get_tv_bar_item() - 1).max(0)),
                 (_, Some(Dir::Right)) => ui.set_tv_bar_item((ui.get_tv_bar_item() + 1).min(5)),
                 (_, Some(Dir::Down)) => {
+                    ui.set_tv_in_bar(false);
                     if ui.get_tv_tab() == 0 && !ui.get_tv_grid_open() {
                         self.tv_move_home(Dir::Down);
-                    } else {
-                        ui.set_tv_row(0);
                     }
                 }
                 (A, _) => self.tv_bar_clicked(ui.get_tv_bar_item()),
@@ -287,7 +292,7 @@ impl Controller {
                 };
                 match (button, dir) {
                     (_, Some(Dir::Up)) if focus < super::tv::TILE_COLUMNS => {
-                        ui.set_tv_row(-1);
+                        ui.set_tv_in_bar(true);
                         ui.set_tv_bar_item(ui.get_tv_tab());
                     }
                     (_, Some(dir)) if total > 0 => {
@@ -311,7 +316,7 @@ impl Controller {
                 let columns = self.library.borrow().columns.max(1);
                 match (button, dir) {
                     (_, Some(Dir::Up)) if self.nav_card.get().unwrap_or(0) < columns => {
-                        ui.set_tv_row(-1);
+                        ui.set_tv_in_bar(true);
                         ui.set_tv_bar_item(ui.get_tv_tab());
                     }
                     (_, Some(dir)) => {
@@ -331,7 +336,7 @@ impl Controller {
                     _ => {}
                 }
             }
-            TvView::Game => self.tv_game_nav(button, dir, ui),
+            TvView::Game => self.tv_game_nav(button, dir.map(|d| visual_dir(d, rtl, false)), ui),
         }
     }
 
@@ -342,17 +347,23 @@ impl Controller {
             let count = match panel {
                 1 => ui.get_game_save_slots().row_count(),
                 2 => ui.get_game_achievements().row_count(),
+                super::tv::PANEL_CONFLICT => 2,
                 _ => ui.get_tv_game_more().row_count(),
             } as i32;
-            let step = match (panel, dir) {
-                (1, Some(Dir::Left)) | (2 | 3, Some(Dir::Up)) => -1,
-                (1, Some(Dir::Right)) | (2 | 3, Some(Dir::Down)) => 1,
+            let across = matches!(panel, 1 | super::tv::PANEL_CONFLICT);
+            let step = match dir {
+                Some(Dir::Left) if across => -1,
+                Some(Dir::Right) if across => 1,
+                Some(Dir::Up) if !across => -1,
+                Some(Dir::Down) if !across => 1,
                 _ => 0,
             };
             if step != 0 {
                 ui.set_tv_game_panel_focus((focus + step).clamp(0, (count - 1).max(0)));
             } else if button == A {
                 self.tv_game_panel_clicked(focus.max(0) as usize);
+            } else if button == B && panel == super::tv::PANEL_CONFLICT {
+                self.tv_back_from_game();
             } else if button == B {
                 ui.set_tv_game_panel(0);
             }
@@ -516,12 +527,51 @@ fn hints(screen: i32, family: Family, menu: Option<Menu>) -> Vec<Hint> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum TvView {
+    Notifications,
     Home,
     Tiles,
     Grid,
     Game,
     Bar,
     Power,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct TvFlags {
+    power_open: bool,
+    notifications_open: bool,
+    game_open: bool,
+    in_bar: bool,
+    grid_open: bool,
+    tab: i32,
+}
+
+fn tv_view_for(f: TvFlags) -> TvView {
+    if f.power_open {
+        TvView::Power
+    } else if f.notifications_open {
+        TvView::Notifications
+    } else if f.game_open {
+        TvView::Game
+    } else if f.in_bar {
+        TvView::Bar
+    } else if f.grid_open {
+        TvView::Grid
+    } else if f.tab != 0 {
+        TvView::Tiles
+    } else {
+        TvView::Home
+    }
+}
+
+/// The buttons already arrive mirrored for right-to-left, which suits mirrored rows; rows that
+/// stay left to right need them back.
+fn visual_dir(dir: Dir, rtl: bool, mirrored: bool) -> Dir {
+    match dir {
+        Dir::Left if rtl && !mirrored => Dir::Right,
+        Dir::Right if rtl && !mirrored => Dir::Left,
+        other => other,
+    }
 }
 
 fn tv_hints(view: TvView, family: Family) -> Vec<Hint> {
@@ -553,6 +603,7 @@ fn tv_hints(view: TvView, family: Family) -> Vec<Hint> {
             (confirm, gettext_noop!("Choose")),
             (back, gettext_noop!("Close")),
         ],
+        TvView::Notifications => vec![(back, gettext_noop!("Close"))],
     }
 }
 
@@ -660,6 +711,73 @@ mod tests {
             tv_hints(TvView::Home, Family::Xbox)[0].0,
             [Badge::Text("A")]
         );
+    }
+
+    fn on_home() -> TvFlags {
+        TvFlags {
+            power_open: false,
+            notifications_open: false,
+            game_open: false,
+            in_bar: false,
+            grid_open: false,
+            tab: 0,
+        }
+    }
+
+    #[test]
+    fn open_panels_take_the_controller_first() {
+        let notifications = TvFlags {
+            notifications_open: true,
+            in_bar: true,
+            ..on_home()
+        };
+        assert_eq!(tv_view_for(notifications), TvView::Notifications);
+        let power = TvFlags {
+            power_open: true,
+            notifications_open: true,
+            ..on_home()
+        };
+        assert_eq!(tv_view_for(power), TvView::Power);
+        assert_eq!(tv_hints(TvView::Notifications, Family::Xbox)[0].1, "Close");
+    }
+
+    #[test]
+    fn the_top_bar_has_focus_only_when_moved_to() {
+        assert_eq!(tv_view_for(on_home()), TvView::Home);
+        assert_eq!(
+            tv_view_for(TvFlags {
+                in_bar: true,
+                ..on_home()
+            }),
+            TvView::Bar
+        );
+        let grid = TvFlags {
+            grid_open: true,
+            tab: 1,
+            ..on_home()
+        };
+        assert_eq!(tv_view_for(grid), TvView::Grid);
+        assert_eq!(
+            tv_view_for(TvFlags {
+                tab: 2,
+                ..on_home()
+            }),
+            TvView::Tiles
+        );
+        let game = TvFlags {
+            game_open: true,
+            in_bar: true,
+            ..on_home()
+        };
+        assert_eq!(tv_view_for(game), TvView::Game);
+    }
+
+    #[test]
+    fn rows_laid_out_left_to_right_keep_the_d_pad_visual_in_rtl() {
+        assert_eq!(visual_dir(Dir::Left, true, false), Dir::Right);
+        assert_eq!(visual_dir(Dir::Left, true, true), Dir::Left);
+        assert_eq!(visual_dir(Dir::Left, false, false), Dir::Left);
+        assert_eq!(visual_dir(Dir::Up, true, false), Dir::Up);
     }
 
     #[test]

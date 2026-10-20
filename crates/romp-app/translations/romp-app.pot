@@ -342,15 +342,15 @@ msgstr ""
 msgid "New collection…"
 msgstr ""
 
-#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint crates/romp-app/ui/tv/tv_game.slint
 msgid "Your save changed on this computer and on the server."
 msgstr ""
 
-#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint crates/romp-app/ui/tv/tv_game.slint
 msgid "Use this computer's save"
 msgstr ""
 
-#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint crates/romp-app/ui/tv/tv_game.slint
 msgid "Use the server's save"
 msgstr ""
 
