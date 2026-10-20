@@ -158,6 +158,7 @@ impl Controller {
             whats_new: self.prefs.get().whats_new,
             keep_unpacked_discs: ui.get_pref_keep_unpacked_discs(),
             console_order: u8::try_from(ui.get_pref_console_order()).unwrap_or(0),
+            ..self.prefs.get()
         };
         let before = self.prefs.get();
         if prefs == before {

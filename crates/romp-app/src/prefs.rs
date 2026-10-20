@@ -2,6 +2,7 @@ use crate::achievements::popups;
 use serde::{Deserialize, Serialize};
 
 pub const UI_SCALES: [u8; 3] = [100, 150, 200];
+pub const TV_SCALES: [u8; 3] = [100, 150, 200];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -28,6 +29,8 @@ pub struct Preferences {
     pub keep_unpacked_discs: bool,
     /// The sidebar's consoles: 0 by name, 1 oldest first and 2 newest first.
     pub console_order: u8,
+    pub tv_mode: bool,
+    pub tv_scale: u8,
 }
 
 impl Default for Preferences {
@@ -47,6 +50,8 @@ impl Default for Preferences {
             whats_new: true,
             keep_unpacked_discs: false,
             console_order: 0,
+            tv_mode: false,
+            tv_scale: 150,
         }
     }
 }
@@ -59,6 +64,9 @@ impl Preferences {
         prefs.volume = prefs.volume.min(100);
         if !UI_SCALES.contains(&prefs.ui_scale) {
             prefs.ui_scale = 100;
+        }
+        if !TV_SCALES.contains(&prefs.tv_scale) {
+            prefs.tv_scale = 150;
         }
         let last = |list: &[&str]| (list.len() - 1) as u8;
         prefs.achievement_popups = prefs.achievement_popups.min(last(&popups::LEVELS));
@@ -88,9 +96,19 @@ impl Preferences {
         f32::from(self.ui_scale) / 100.0
     }
 
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn tv_scale_factor(self) -> f32 {
+        f32::from(self.tv_scale) / 100.0
+    }
+
     pub fn to_json(self) -> String {
         serde_json::to_string(&self).expect("preferences serialize")
     }
+}
+
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn starts_in_tv(flag: bool, prefs: Preferences) -> bool {
+    flag || prefs.tv_mode
 }
 
 #[cfg(test)]
@@ -194,6 +212,31 @@ mod tests {
         assert!(Preferences::default().whats_new);
         assert!(Preferences::from_json(Some("{}")).whats_new);
         assert!(!Preferences::from_json(Some(r#"{"whats_new":false}"#)).whats_new);
+    }
+
+    #[test]
+    fn tv_mode_is_off_and_sized_for_a_room_by_default() {
+        let p = Preferences::default();
+        assert!(!p.tv_mode);
+        assert_eq!(p.tv_scale, 150);
+        assert_eq!(p.tv_scale_factor(), 1.5);
+        assert_eq!(
+            Preferences::from_json(Some(r#"{"tv_scale": 7}"#)).tv_scale,
+            150
+        );
+        assert!(Preferences::from_json(Some(r#"{"tv_mode": true}"#)).tv_mode);
+    }
+
+    #[test]
+    fn the_tv_flag_opens_tv_mode_whatever_the_setting() {
+        let off = Preferences::default();
+        let on = Preferences {
+            tv_mode: true,
+            ..off
+        };
+        assert!(starts_in_tv(true, off));
+        assert!(starts_in_tv(false, on));
+        assert!(!starts_in_tv(false, off));
     }
 
     #[test]
