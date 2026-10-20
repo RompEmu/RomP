@@ -24,10 +24,81 @@ impl Drop for Awake {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
 pub struct Awake;
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+impl Awake {
+    pub fn begin() -> Self {
+        use windows_sys::Win32::System::Power::{
+            SetThreadExecutionState, ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED,
+        };
+        unsafe {
+            SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED)
+        };
+        Self
+    }
+}
+
+#[cfg(windows)]
+impl Drop for Awake {
+    fn drop(&mut self) {
+        use windows_sys::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS};
+        unsafe { SetThreadExecutionState(ES_CONTINUOUS) };
+    }
+}
+
+/// A controller doesn't count as using the computer, so desktops would dim and lock mid-game.
+#[cfg(target_os = "linux")]
+pub struct Awake(Option<(zbus::blocking::Connection, u32)>);
+
+#[cfg(target_os = "linux")]
+const SCREENSAVER: &str = "org.freedesktop.ScreenSaver";
+
+#[cfg(target_os = "linux")]
+impl Awake {
+    pub fn begin() -> Self {
+        let inhibit = || -> zbus::Result<(zbus::blocking::Connection, u32)> {
+            let bus = zbus::blocking::Connection::session()?;
+            let cookie: u32 = bus
+                .call_method(
+                    Some(SCREENSAVER),
+                    "/org/freedesktop/ScreenSaver",
+                    Some(SCREENSAVER),
+                    "Inhibit",
+                    &("RomP", "Playing a game"),
+                )?
+                .body()
+                .deserialize()?;
+            Ok((bus, cookie))
+        };
+        Self(
+            inhibit()
+                .inspect_err(|e| tracing::debug!("keeping the screen on: {e}"))
+                .ok(),
+        )
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl Drop for Awake {
+    fn drop(&mut self) {
+        if let Some((bus, cookie)) = self.0.take() {
+            let _ = bus.call_method(
+                Some(SCREENSAVER),
+                "/org/freedesktop/ScreenSaver",
+                Some(SCREENSAVER),
+                "UnInhibit",
+                &(cookie,),
+            );
+        }
+    }
+}
+
+#[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+pub struct Awake;
+
+#[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
 impl Awake {
     pub fn begin() -> Self {
         Self
