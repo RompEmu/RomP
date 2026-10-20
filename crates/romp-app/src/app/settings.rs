@@ -8,7 +8,7 @@ use crate::i18n::translate;
 use crate::mapping::{self, Assigned, BUTTONS, HOTKEYS};
 use crate::pad_labels::{Family, CHOICES};
 use crate::players::KEYBOARD;
-use crate::prefs::{Preferences, UI_SCALES};
+use crate::prefs::{Preferences, TV_SCALES, UI_SCALES};
 use crate::RemapRow;
 use crate::{
     paths, storage, ConsoleGroup, ConsoleOption, DeviceRow, KeyHint, LookConsole, LookSetting,
@@ -120,6 +120,13 @@ impl Controller {
                 .position(|s| *s == prefs.ui_scale)
                 .unwrap_or(0) as i32,
         );
+        ui.set_pref_tv_mode(prefs.tv_mode);
+        ui.set_pref_tv_scale(
+            TV_SCALES
+                .iter()
+                .position(|s| *s == prefs.tv_scale)
+                .unwrap_or(1) as i32,
+        );
         let mappings = self.mappings.borrow();
         ui.set_pref_nintendo_labels(mappings.nintendo_labels);
         ui.set_pref_stick_dpad(mappings.stick_dpad);
@@ -153,14 +160,21 @@ impl Controller {
             accept_installs: ui.get_pref_accept_installs(),
             appearance: u8::try_from(ui.get_pref_appearance()).unwrap_or(0),
             whats_new: self.prefs.get().whats_new,
-            ..self.prefs.get()
+            tv_mode: ui.get_pref_tv_mode(),
+            tv_scale: TV_SCALES
+                .get(ui.get_pref_tv_scale() as usize)
+                .copied()
+                .unwrap_or(150),
         };
         let before = self.prefs.get();
         if prefs == before {
             return;
         }
-        if prefs.ui_scale != before.ui_scale {
+        if prefs.ui_scale != before.ui_scale && !self.tv.get() {
             crate::scale::set_factor(prefs.scale_factor());
+        }
+        if prefs.tv_scale != before.tv_scale && self.tv.get() {
+            crate::scale::set_factor(prefs.tv_scale_factor());
         }
         self.prefs.set(prefs);
         self.shared

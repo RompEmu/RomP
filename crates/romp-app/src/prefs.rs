@@ -87,7 +87,6 @@ impl Preferences {
         f32::from(self.ui_scale) / 100.0
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
     pub fn tv_scale_factor(self) -> f32 {
         f32::from(self.tv_scale) / 100.0
     }
@@ -97,7 +96,6 @@ impl Preferences {
     }
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 pub fn starts_in_tv(flag: bool, prefs: Preferences) -> bool {
     flag || prefs.tv_mode
 }

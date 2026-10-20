@@ -11,6 +11,7 @@ mod screenshots;
 mod settings;
 mod slots;
 mod surprise;
+mod tv;
 mod updates;
 mod whats_new;
 
@@ -178,6 +179,8 @@ struct Controller {
     pending_top: Cell<Option<(i64, Instant)>>,
     update_dismissed: Cell<bool>,
     fresh_start: Cell<bool>,
+    tv: Cell<bool>,
+    tv_state: RefCell<tv::TvState>,
 }
 
 thread_local! {
@@ -204,7 +207,6 @@ fn open_store() -> rusqlite::Result<Store> {
 }
 
 pub fn run(tv: bool) -> anyhow::Result<()> {
-    let _ = tv;
     crate::vulkan::start_probe();
     let sign_ins = SignIns::new(WithFileFallback::new(
         Keychain,
@@ -314,6 +316,8 @@ pub fn run(tv: bool) -> anyhow::Result<()> {
         pending_top: Cell::new(None),
         update_dismissed: Cell::new(false),
         fresh_start: Cell::new(false),
+        tv: Cell::new(false),
+        tv_state: RefCell::default(),
     });
     ui.set_rows(ModelRc::from(controller.library.borrow().rows.clone()));
     CONTROLLER.with(|c| *c.borrow_mut() = Some(controller.clone()));
@@ -344,7 +348,12 @@ pub fn run(tv: bool) -> anyhow::Result<()> {
         let Some(ui) = weak.upgrade() else { return };
         crate::dock::set_icon();
         match ui.show() {
-            Ok(()) => crate::scale::track(&ui),
+            Ok(()) => {
+                crate::scale::track(&ui);
+                if crate::prefs::starts_in_tv(tv, prefs) {
+                    with_controller(|c| c.enter_tv());
+                }
+            }
             Err(e) => {
                 tracing::error!("could not open the window: {e}");
                 let _ = slint::quit_event_loop();
@@ -476,6 +485,17 @@ impl Controller {
         ui.on_play_game(|| with_controller(|c| c.play_game()));
         ui.on_play_game_installing(|| with_controller(|c| c.play_game_installing()));
         ui.on_tv_start_over(|| with_controller(|c| c.start_over()));
+        ui.on_enter_tv(|| with_controller(|c| c.enter_tv()));
+        ui.on_tv_shelf_clicked(|row, i| {
+            with_controller(|c| c.tv_shelf_clicked(row.max(0) as usize, i.max(0) as usize));
+        });
+        ui.on_tv_tile_clicked(|key| with_controller(|c| c.tv_tile_clicked(&key)));
+        ui.on_tv_bar_clicked(|item| with_controller(|c| c.tv_bar_clicked(item)));
+        ui.on_tv_power_closed(|| with_controller(|c| c.close_power()));
+        ui.on_tv_game_button(|id| with_controller(|c| c.tv_game_button(id)));
+        ui.on_tv_game_panel_clicked(|i| {
+            with_controller(|c| c.tv_game_panel_clicked(i.max(0) as usize));
+        });
         ui.on_delete_game(|| with_controller(|c| c.delete_game()));
         ui.on_keep_local_save(|| with_controller(|c| c.keep_save(crate::saves::Keep::Local)));
         ui.on_keep_server_save(|| with_controller(|c| c.keep_save(crate::saves::Keep::Server)));

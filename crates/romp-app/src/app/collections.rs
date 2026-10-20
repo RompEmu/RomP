@@ -225,6 +225,7 @@ impl Controller {
 
     pub(super) fn reload_sidebar(&self) {
         let Some(ui) = self.ui() else { return };
+        self.refresh_tv();
         let downloaded_only = self.library.borrow().filter.downloaded_only;
         let show_collections = self.has_scope("collections.read");
         let can_edit = self.can_edit_collections();
