@@ -61,6 +61,7 @@ mod state_names;
 mod storage;
 mod store;
 mod sync;
+mod tv;
 mod updates;
 mod versions;
 mod vita_saves;
