@@ -1,11 +1,11 @@
 import { Locale, Row, Theme } from "theme.slint";
+import { GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey } from "shared.slint";
 import { FocusRing, KeyActivator } from "focus.slint";
 import { AchievementItem, AchievementRow } from "achievements.slint";
 import { SlotCard, SlotPicture } from "slots.slint";
 import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, ProgressIndicator, ScrollView, Slider, Spinner, Switch } from "std-widgets.slint";
 
 export struct SidebarEntry { header: bool, key: string, name: string, initial: string, count: int, icon: image, has-icon: bool, tint: bool, glyph: string, expanded: bool, can-add: bool, editable: bool, note: bool }
-export struct NotificationRow { id: int, title: string, body: string, level: string, when: string, unread: bool }
 export struct Membership { key: string, name: string, member: bool }
 export struct StatusOption { label: string, checked: bool }
 export struct NoteSection { title: string, items: [string] }
@@ -17,40 +17,11 @@ export struct ConsoleGroup { name: string, options: [ConsoleOption] }
 export struct LookSetting { label: string, choices: [string], current: int }
 export struct LookConsole { slug: string, name: string, settings: [LookSetting] }
 export struct KeyHint { keys: string, action: string }
-export struct PadKey { text: string, shape: string }
-export struct PadHint { keys: [PadKey], action: string }
 export struct RemapRow { name: string, binding: string, waiting: bool }
-export struct GameCard { id: int, title: string, platform: string, cover: image, has-cover: bool, downloaded: bool, in-library: bool, focused: bool, favorite: bool, versions: int, aspect: float }
-export struct GameRow { cards: [GameCard], shelf: float }
 export struct Fact { label: string, value: string }
 export struct Shot { image: image, loaded: bool }
 
 /// A controller button in a hint: its printed label, or a PlayStation symbol.
-component PadBadge inherits Rectangle {
-    in property <PadKey> key;
-    height: 20px;
-    width: max(20px, badge-text.preferred-width + 10px);
-    border-radius: 10px;
-    border-width: 1px;
-    border-color: Theme.border-subtle;
-    background: Theme.hover;
-    badge-text := Text { horizontal-alignment: Locale.start;
-        text: root.key.shape == "" ? root.key.text : "";
-        font-size: Theme.font-caption;
-        font-weight: 600;
-        color: Theme.text-secondary;
-    }
-    if root.key.shape != "": Image {
-        width: 12px;
-        height: 12px;
-        colorize: Theme.text-secondary;
-        source: root.key.shape == "cross" ? @image-url("icons/pad-cross.svg")
-            : root.key.shape == "circle" ? @image-url("icons/pad-circle.svg")
-            : root.key.shape == "square" ? @image-url("icons/pad-square.svg")
-            : @image-url("icons/pad-triangle.svg");
-    }
-}
-
 export global Brand {
     out property <string> name: "RomP";
     out property <string> website: "https://github.com/RompEmu/RomP";
@@ -3291,6 +3262,8 @@ component AboutDialog inherits Rectangle {
         }
     }
 }
+
+export { GameCard, GameRow, NotificationRow, PadHint, PadKey }
 
 export component AppWindow inherits Window {
     default-font-family: Locale.font;
