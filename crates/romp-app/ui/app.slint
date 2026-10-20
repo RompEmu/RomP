@@ -1546,7 +1546,7 @@ component Library inherits Rectangle {
         dismiss => { root.install-card-dismiss(); }
     }
     // The inbox, opened from the bell, above the sidebar's foot.
-    if root.notifications-open: FocusScope {
+    if root.notifications-open && !root.big-picture: FocusScope {
         init => { self.focus(); }
         key-pressed(event) => {
             if event.text == Key.Escape {
@@ -3783,6 +3783,7 @@ export component AppWindow inherits Window {
     in property <string> big-picture-grid-title;
     in property <[BigPictureShelf]> big-picture-shelves;
     in property <int> big-picture-row: -1;
+    in property <bool> big-picture-in-bar;
     in property <int> big-picture-bar-item;
     in property <[BigPictureTile]> big-picture-tiles;
     in property <int> big-picture-tiles-row;
@@ -4157,7 +4158,7 @@ export component AppWindow inherits Window {
             root.about-log-note = "";
             root.about-open = true;
         }
-        if root.screen == 3: GamePage {
+        if root.screen == 3 && !root.big-picture: GamePage {
             back-label: root.heading;
             title: root.game-title;
             category: root.game-category;
@@ -4355,13 +4356,14 @@ export component AppWindow inherits Window {
     }
     if root.big-picture && root.in-library && root.screen != 4: BigPictureShell {
         tab: root.big-picture-tab;
-        bar-focused: root.big-picture-row == -1 && root.screen == 2 && !root.big-picture-power-open;
+        bar-focused: root.big-picture-in-bar && root.screen == 2 && !root.big-picture-power-open && !root.notifications-open;
         bar-item: root.big-picture-bar-item;
         unread: root.notifications-unread;
         clock: root.big-picture-clock;
         offline: root.offline;
         activity: root.big-picture-activity;
         hints: root.pad-hints;
+        screen: root.screen;
         notifications-open: root.notifications-open;
         notifications: root.notifications;
         bar-clicked(item) => { root.big-picture-bar-clicked(item); }
@@ -4389,6 +4391,7 @@ export component AppWindow inherits Window {
             achievements: root.game-achievements;
             achievements-summary: root.game-achievements-summary;
             more-items: root.big-picture-game-more;
+            conflict-text: root.conflict-text;
             button-clicked(id) => { root.big-picture-game-button(id); }
             panel-clicked(i) => { root.big-picture-game-panel-clicked(i); }
         }

@@ -554,8 +554,8 @@ impl Controller {
     }
 
     pub(super) fn start_over(&self) {
-        self.fresh_start.set(true);
-        self.play_game();
+        self.play_game_from(None);
+        self.fresh_start.set(self.preparing.get());
     }
 
     fn load_game_cover(&self, detail: &GameDetail) {
@@ -750,6 +750,7 @@ impl Controller {
             if let Some(ui) = self.ui() {
                 ui.set_game_progress(fraction);
             }
+            self.show_big_picture_game();
         }
     }
 
@@ -831,6 +832,7 @@ impl Controller {
 
     /// Plays the current game, from a save slot when one is given.
     pub(super) fn play_game_from(&self, slot: Option<u8>) {
+        self.fresh_start.set(false);
         // Starting from a save is never an install run, whatever was asked for and didn't start.
         if slot.is_some() {
             self.install_run.set(false);
@@ -1923,6 +1925,7 @@ impl Controller {
             ui.set_big_picture_game_focus(0);
             ui.set_big_picture_game_panel(0);
             ui.window().set_fullscreen(true);
+            self.refresh_game_page(false);
             // On macOS the game's full screen is its own Space, and closing it shows the desktop.
             slint::Timer::single_shot(std::time::Duration::from_millis(300), || {
                 super::with_controller(|c| {

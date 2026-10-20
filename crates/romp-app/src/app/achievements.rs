@@ -309,6 +309,7 @@ impl Controller {
             })
             .collect();
         ui.set_game_achievements(ModelRc::new(VecModel::from(rows)));
+        self.show_big_picture_game();
         ui.set_game_achievements_summary(achievements::summary(list).into());
         ui.set_game_achievements_hidden((list.len() - shown) as i32);
     }

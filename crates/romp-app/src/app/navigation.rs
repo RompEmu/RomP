@@ -45,6 +45,9 @@ impl Controller {
         if guide_pressed && self.big_picture.get() {
             self.big_picture_guide();
         }
+        if self.big_picture.get() {
+            self.update_big_picture_pointer();
+        }
         let pressed = self
             .nav_repeat
             .borrow_mut()
@@ -170,24 +173,21 @@ impl Controller {
     }
 
     fn big_picture_view(&self, ui: &crate::AppWindow) -> BigPictureView {
-        if ui.get_big_picture_power_open() {
-            BigPictureView::Power
-        } else if ui.get_screen() == SCREEN_GAME {
-            BigPictureView::Game
-        } else if ui.get_big_picture_row() < 0 {
-            BigPictureView::Bar
-        } else if ui.get_big_picture_grid_open() {
-            BigPictureView::Grid
-        } else if ui.get_big_picture_tab() != 0 {
-            BigPictureView::Tiles
-        } else {
-            BigPictureView::Home
-        }
+        big_picture_view_for(BigPictureFlags {
+            power_open: ui.get_big_picture_power_open(),
+            notifications_open: ui.get_notifications_open(),
+            game_open: ui.get_screen() == SCREEN_GAME,
+            in_bar: ui.get_big_picture_in_bar(),
+            grid_open: ui.get_big_picture_grid_open(),
+            tab: ui.get_big_picture_tab(),
+        })
     }
 
     fn big_picture_guide(&self) {
         let Some(ui) = self.ui() else { return };
-        if ui.get_big_picture_power_open() {
+        if ui.get_notifications_open() {
+            ui.set_notifications_open(false);
+        } else if ui.get_big_picture_power_open() {
             self.close_power();
         } else if ui.get_screen() == SCREEN_LIBRARY {
             self.open_power();
@@ -199,8 +199,7 @@ impl Controller {
         let f11 = char::from(Key::F11).to_string();
         let escape = char::from(Key::Escape).to_string();
         let view = self.big_picture_view(&ui);
-        let on_home = matches!(view, BigPictureView::Home | BigPictureView::Bar)
-            && !ui.get_big_picture_grid_open();
+        let on_home = matches!(view, BigPictureView::Home | BigPictureView::Bar);
         if text == f11 || (text == escape && on_home && ui.get_big_picture_tab() == 0) {
             self.leave_big_picture();
             return true;
@@ -223,7 +222,8 @@ impl Controller {
             RIGHT => Some(Dir::Right),
             _ => None,
         };
-        if view != BigPictureView::Power {
+        let rtl = crate::i18n::rtl();
+        if !matches!(view, BigPictureView::Power | BigPictureView::Notifications) {
             match button {
                 L | R => {
                     let tab = (ui.get_big_picture_tab() + tab_step(button, crate::i18n::rtl()))
@@ -239,6 +239,11 @@ impl Controller {
             }
         }
         match view {
+            BigPictureView::Notifications => {
+                if matches!(button, A | B) {
+                    ui.set_notifications_open(false);
+                }
+            }
             BigPictureView::Power => {
                 let focus = ui.get_big_picture_power_focus();
                 match button {
@@ -254,7 +259,7 @@ impl Controller {
                     ui.set_big_picture_power_confirm(-1);
                 }
             }
-            BigPictureView::Bar => match (button, dir) {
+            BigPictureView::Bar => match (button, dir.map(|d| visual_dir(d, rtl, false))) {
                 (_, Some(Dir::Left)) => {
                     ui.set_big_picture_bar_item((ui.get_big_picture_bar_item() - 1).max(0))
                 }
@@ -262,10 +267,9 @@ impl Controller {
                     ui.set_big_picture_bar_item((ui.get_big_picture_bar_item() + 1).min(5))
                 }
                 (_, Some(Dir::Down)) => {
+                    ui.set_big_picture_in_bar(false);
                     if ui.get_big_picture_tab() == 0 && !ui.get_big_picture_grid_open() {
                         self.big_picture_move_home(Dir::Down);
-                    } else {
-                        ui.set_big_picture_row(0);
                     }
                 }
                 (A, _) => self.big_picture_bar_clicked(ui.get_big_picture_bar_item()),
@@ -294,7 +298,7 @@ impl Controller {
                 };
                 match (button, dir) {
                     (_, Some(Dir::Up)) if focus < super::big_picture::TILE_COLUMNS => {
-                        ui.set_big_picture_row(-1);
+                        ui.set_big_picture_in_bar(true);
                         ui.set_big_picture_bar_item(ui.get_big_picture_tab());
                     }
                     (_, Some(dir)) if total > 0 => {
@@ -318,7 +322,7 @@ impl Controller {
                 let columns = self.library.borrow().columns.max(1);
                 match (button, dir) {
                     (_, Some(Dir::Up)) if self.nav_card.get().unwrap_or(0) < columns => {
-                        ui.set_big_picture_row(-1);
+                        ui.set_big_picture_in_bar(true);
                         ui.set_big_picture_bar_item(ui.get_big_picture_tab());
                     }
                     (_, Some(dir)) => {
@@ -338,7 +342,9 @@ impl Controller {
                     _ => {}
                 }
             }
-            BigPictureView::Game => self.big_picture_game_nav(button, dir, ui),
+            BigPictureView::Game => {
+                self.big_picture_game_nav(button, dir.map(|d| visual_dir(d, rtl, false)), ui)
+            }
         }
     }
 
@@ -349,17 +355,23 @@ impl Controller {
             let count = match panel {
                 1 => ui.get_game_save_slots().row_count(),
                 2 => ui.get_game_achievements().row_count(),
+                super::big_picture::PANEL_CONFLICT => 2,
                 _ => ui.get_big_picture_game_more().row_count(),
             } as i32;
-            let step = match (panel, dir) {
-                (1, Some(Dir::Left)) | (2 | 3, Some(Dir::Up)) => -1,
-                (1, Some(Dir::Right)) | (2 | 3, Some(Dir::Down)) => 1,
+            let across = matches!(panel, 1 | super::big_picture::PANEL_CONFLICT);
+            let step = match dir {
+                Some(Dir::Left) if across => -1,
+                Some(Dir::Right) if across => 1,
+                Some(Dir::Up) if !across => -1,
+                Some(Dir::Down) if !across => 1,
                 _ => 0,
             };
             if step != 0 {
                 ui.set_big_picture_game_panel_focus((focus + step).clamp(0, (count - 1).max(0)));
             } else if button == A {
                 self.big_picture_game_panel_clicked(focus.max(0) as usize);
+            } else if button == B && panel == super::big_picture::PANEL_CONFLICT {
+                self.big_picture_back_from_game();
             } else if button == B {
                 ui.set_big_picture_game_panel(0);
             }
@@ -523,12 +535,51 @@ fn hints(screen: i32, family: Family, menu: Option<Menu>) -> Vec<Hint> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum BigPictureView {
+    Notifications,
     Home,
     Tiles,
     Grid,
     Game,
     Bar,
     Power,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct BigPictureFlags {
+    power_open: bool,
+    notifications_open: bool,
+    game_open: bool,
+    in_bar: bool,
+    grid_open: bool,
+    tab: i32,
+}
+
+fn big_picture_view_for(f: BigPictureFlags) -> BigPictureView {
+    if f.power_open {
+        BigPictureView::Power
+    } else if f.notifications_open {
+        BigPictureView::Notifications
+    } else if f.game_open {
+        BigPictureView::Game
+    } else if f.in_bar {
+        BigPictureView::Bar
+    } else if f.grid_open {
+        BigPictureView::Grid
+    } else if f.tab != 0 {
+        BigPictureView::Tiles
+    } else {
+        BigPictureView::Home
+    }
+}
+
+/// The buttons already arrive mirrored for right-to-left, which suits mirrored rows; rows that
+/// stay left to right need them back.
+fn visual_dir(dir: Dir, rtl: bool, mirrored: bool) -> Dir {
+    match dir {
+        Dir::Left if rtl && !mirrored => Dir::Right,
+        Dir::Right if rtl && !mirrored => Dir::Left,
+        other => other,
+    }
 }
 
 fn big_picture_hints(view: BigPictureView, family: Family) -> Vec<Hint> {
@@ -560,6 +611,7 @@ fn big_picture_hints(view: BigPictureView, family: Family) -> Vec<Hint> {
             (confirm, gettext_noop!("Choose")),
             (back, gettext_noop!("Close")),
         ],
+        BigPictureView::Notifications => vec![(back, gettext_noop!("Close"))],
     }
 }
 
@@ -676,6 +728,79 @@ mod tests {
             big_picture_hints(BigPictureView::Home, Family::Xbox)[0].0,
             [Badge::Text("A")]
         );
+    }
+
+    fn on_home() -> BigPictureFlags {
+        BigPictureFlags {
+            power_open: false,
+            notifications_open: false,
+            game_open: false,
+            in_bar: false,
+            grid_open: false,
+            tab: 0,
+        }
+    }
+
+    #[test]
+    fn open_panels_take_the_controller_first() {
+        let notifications = BigPictureFlags {
+            notifications_open: true,
+            in_bar: true,
+            ..on_home()
+        };
+        assert_eq!(
+            big_picture_view_for(notifications),
+            BigPictureView::Notifications
+        );
+        let power = BigPictureFlags {
+            power_open: true,
+            notifications_open: true,
+            ..on_home()
+        };
+        assert_eq!(big_picture_view_for(power), BigPictureView::Power);
+        assert_eq!(
+            big_picture_hints(BigPictureView::Notifications, Family::Xbox)[0].1,
+            "Close"
+        );
+    }
+
+    #[test]
+    fn the_top_bar_has_focus_only_when_moved_to() {
+        assert_eq!(big_picture_view_for(on_home()), BigPictureView::Home);
+        assert_eq!(
+            big_picture_view_for(BigPictureFlags {
+                in_bar: true,
+                ..on_home()
+            }),
+            BigPictureView::Bar
+        );
+        let grid = BigPictureFlags {
+            grid_open: true,
+            tab: 1,
+            ..on_home()
+        };
+        assert_eq!(big_picture_view_for(grid), BigPictureView::Grid);
+        assert_eq!(
+            big_picture_view_for(BigPictureFlags {
+                tab: 2,
+                ..on_home()
+            }),
+            BigPictureView::Tiles
+        );
+        let game = BigPictureFlags {
+            game_open: true,
+            in_bar: true,
+            ..on_home()
+        };
+        assert_eq!(big_picture_view_for(game), BigPictureView::Game);
+    }
+
+    #[test]
+    fn rows_laid_out_left_to_right_keep_the_d_pad_visual_in_rtl() {
+        assert_eq!(visual_dir(Dir::Left, true, false), Dir::Right);
+        assert_eq!(visual_dir(Dir::Left, true, true), Dir::Left);
+        assert_eq!(visual_dir(Dir::Left, false, false), Dir::Left);
+        assert_eq!(visual_dir(Dir::Up, true, false), Dir::Up);
     }
 
     #[test]
