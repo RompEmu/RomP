@@ -1,0 +1,51 @@
+import { Locale, Theme } from "../theme.slint";
+import { TvPowerItem } from "../shared.slint";
+
+export component TvPower inherits Rectangle {
+    in property <[TvPowerItem]> items;
+    in property <int> focus-index;
+    in property <int> confirm: -1;
+    in property <string> error;
+    callback clicked(int);
+    callback closed();
+    background: Theme.scrim-strong;
+    TouchArea { clicked => { root.closed(); } }
+
+    Rectangle {
+        width: 420px;
+        height: column.preferred-height;
+        border-radius: Theme.radius-large;
+        background: Theme.surface-raised;
+        drop-shadow-blur: 30px;
+        drop-shadow-color: Theme.shadow;
+        TouchArea { }
+        column := VerticalLayout {
+            padding: 20px;
+            spacing: 6px;
+            Text { text: @tr("Power"); font-size: Theme.font-title; font-weight: 700; color: Theme.text-strong; horizontal-alignment: Locale.start; }
+            for item[i] in root.items: Rectangle {
+                height: 52px;
+                border-radius: Theme.radius;
+                background: i == root.focus-index ? (item.danger && i == root.confirm ? Theme.danger : Theme.accent) : transparent;
+                Text {
+                    x: 16px;
+                    width: parent.width - 32px;
+                    text: i == root.confirm ? @tr("Press again to {}", item.label) : item.label;
+                    font-size: Theme.font-subtitle;
+                    font-weight: i == root.focus-index ? 600 : 400;
+                    color: i == root.focus-index ? Theme.text-strong : Theme.text;
+                    horizontal-alignment: Locale.start;
+                }
+                accessible-role: button;
+                accessible-label: item.label;
+                TouchArea { clicked => { root.clicked(i); } }
+            }
+            if root.error != "": Text {
+                text: root.error;
+                color: Theme.warning;
+                wrap: word-wrap;
+                horizontal-alignment: Locale.start;
+            }
+        }
+    }
+}
