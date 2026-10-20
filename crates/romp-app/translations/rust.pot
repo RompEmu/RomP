@@ -168,6 +168,10 @@ msgstr ""
 msgid "Connect to your server to download this game."
 msgstr ""
 
+#: crates/romp-app/src/app/game.rs
+msgid "Downloading {}"
+msgstr ""
+
 #: crates/romp-app/src/app/game.rs crates/romp-app/src/installs.rs
 msgid "Downloading…"
 msgstr ""
@@ -712,6 +716,18 @@ msgstr ""
 msgid "In-game save"
 msgstr ""
 
+#: crates/romp-app/src/big_picture.rs
+msgid "Continue playing"
+msgstr ""
+
+#: crates/romp-app/src/big_picture.rs
+msgid "Recently added"
+msgstr ""
+
+#: crates/romp-app/src/big_picture.rs crates/romp-app/src/app/big_picture.rs crates/romp-app/src/app/collections.rs
+msgid "Favorites"
+msgstr ""
+
 #: crates/romp-app/src/app.rs
 msgid "The request was declined."
 msgstr ""
@@ -764,6 +780,72 @@ msgstr ""
 msgid "{}% of Steam players"
 msgstr ""
 
+#: crates/romp-app/src/app/big_picture.rs
+msgid "{n} game"
+msgid_plural "{n} games"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/romp-app/src/app/big_picture.rs
+msgid "Exit to desktop"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture.rs
+msgid "Quit RomP"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture.rs
+msgid "Sleep"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture.rs
+msgid "Restart"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture.rs
+msgid "Shut down"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture.rs
+msgid "Quit the game first."
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture.rs
+msgid "Couldn't do that: {}"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture.rs
+msgid "Resume"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture.rs crates/romp-app/src/app/collections.rs
+msgid "Play"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture.rs
+msgid "Download"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture.rs
+msgid "Downloading… {}%"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture.rs
+msgid "Not available"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture.rs
+msgid "Remove download"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture.rs
+msgid "Remove from favorites"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture.rs
+msgid "Add to favorites"
+msgstr ""
+
 #: crates/romp-app/src/app/collections.rs
 msgid "Series"
 msgstr ""
@@ -786,10 +868,6 @@ msgstr ""
 
 #: crates/romp-app/src/app/collections.rs
 msgid "All games"
-msgstr ""
-
-#: crates/romp-app/src/app/collections.rs crates/romp-app/src/big_picture.rs
-msgid "Favorites"
 msgstr ""
 
 #: crates/romp-app/src/app/collections.rs
@@ -848,10 +926,6 @@ msgstr ""
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Play with the save on this computer? It may be older than the one on RomM."
-msgstr ""
-
-#: crates/romp-app/src/app/collections.rs
-msgid "Play"
 msgstr ""
 
 #: crates/romp-app/src/app/collections.rs
@@ -970,6 +1044,34 @@ msgstr ""
 msgid "Change section"
 msgstr ""
 
+#: crates/romp-app/src/app/navigation.rs
+msgid "Switch tabs"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Choose"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Close"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs crates/romp-app/src/controllers.rs
+msgid "Enter"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Esc"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Tab"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Exit Big Picture mode"
+msgstr ""
+
 #: crates/romp-app/src/app/slots.rs
 msgid "Copying the save from {}…"
 msgstr ""
@@ -1012,14 +1114,6 @@ msgstr ""
 
 #: crates/romp-app/src/app/whats_new.rs
 msgid "Security"
-msgstr ""
-
-#: crates/romp-app/src/big_picture.rs
-msgid "Continue playing"
-msgstr ""
-
-#: crates/romp-app/src/big_picture.rs
-msgid "Recently added"
 msgstr ""
 
 #: crates/romp-app/src/bios.rs
@@ -1600,10 +1694,6 @@ msgstr ""
 
 #: crates/romp-app/src/controllers.rs
 msgid "Control"
-msgstr ""
-
-#: crates/romp-app/src/controllers.rs
-msgid "Enter"
 msgstr ""
 
 #: crates/romp-app/src/controllers.rs
