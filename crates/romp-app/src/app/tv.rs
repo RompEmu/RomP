@@ -33,6 +33,7 @@ pub(super) struct TvState {
     pub desktop: Option<Placement>,
     pub clock: Option<Timer>,
     pub hero: Option<Timer>,
+    pub guide_held: bool,
 }
 
 impl Controller {
@@ -470,6 +471,46 @@ impl Controller {
         ui.set_tv_power_confirm(-1);
         ui.set_tv_power_error("".into());
         ui.set_tv_power_open(true);
+    }
+
+    pub(super) fn power_clicked(&self, index: i32) {
+        let Some(ui) = self.ui() else { return };
+        ui.set_tv_power_focus(index);
+        let action = match index {
+            0 => {
+                self.close_power();
+                return self.leave_tv();
+            }
+            1 => {
+                self.save_session();
+                let _ = slint::quit_event_loop();
+                return;
+            }
+            2 => crate::power::Action::Sleep,
+            3 => crate::power::Action::Restart,
+            _ => crate::power::Action::ShutDown,
+        };
+        if action != crate::power::Action::Sleep && ui.get_tv_power_confirm() != index {
+            ui.set_tv_power_confirm(index);
+            return;
+        }
+        ui.set_tv_power_confirm(-1);
+        if self.running.borrow().is_some() {
+            ui.set_tv_power_error(tr!("Quit the game first.").into());
+            return;
+        }
+        self.save_session();
+        ui.set_tv_power_error("".into());
+        self.shared.rt.spawn_blocking(move || {
+            if let Err(reason) = crate::power::run(action) {
+                tracing::warn!("power: {reason}");
+                on_ui(move |c| {
+                    if let Some(ui) = c.ui() {
+                        ui.set_tv_power_error(tr!("Couldn't do that: {}", reason).into());
+                    }
+                });
+            }
+        });
     }
 
     pub(super) fn close_power(&self) {
