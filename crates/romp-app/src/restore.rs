@@ -150,6 +150,13 @@ mod tests {
     }
 
     #[test]
+    fn desktop_placement_survives_a_tv_session() {
+        let before = Placement::update(None, &observed(1100, false, false, false)).unwrap();
+        let during = Placement::update(Some(before), &observed(1920, false, true, false));
+        assert_eq!(during, Some(before));
+    }
+
+    #[test]
     fn each_game_window_has_its_own_key() {
         assert_eq!(game_window_key("snes", 0), "window:game:snes");
         assert_eq!(game_window_key("nds", 1), "window:game:nds:2");

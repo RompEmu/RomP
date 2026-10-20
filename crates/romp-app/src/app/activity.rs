@@ -123,6 +123,18 @@ impl Controller {
         stats
     }
 
+    pub(super) fn known_play_stats(&self, rom_id: i64) -> crate::play_stats::PlayStats {
+        let cached: crate::play_stats::PlayStats = self
+            .shared
+            .store
+            .lock()
+            .unwrap()
+            .get(&stats_key(rom_id))
+            .and_then(|json| serde_json::from_str(&json).ok())
+            .unwrap_or_default();
+        cached.merged(self.unsent_play(rom_id))
+    }
+
     fn show_play_stats(&self, rom_id: i64, known: crate::play_stats::PlayStats) {
         if self.current_game().map(|g| g.id) != Some(rom_id) {
             return;
