@@ -492,6 +492,12 @@ impl Controller {
         ui.on_tv_tile_clicked(|key| with_controller(|c| c.tv_tile_clicked(&key)));
         ui.on_tv_bar_clicked(|item| with_controller(|c| c.tv_bar_clicked(item)));
         ui.on_tv_power_closed(|| with_controller(|c| c.close_power()));
+        ui.on_tv_power_clicked(|i| with_controller(|c| c.power_clicked(i)));
+        ui.on_tv_key(|text| {
+            let mut handled = false;
+            with_controller(|c| handled = c.tv_key_pressed(&text));
+            handled
+        });
         ui.on_tv_game_button(|id| with_controller(|c| c.tv_game_button(id)));
         ui.on_tv_game_panel_clicked(|i| {
             with_controller(|c| c.tv_game_panel_clicked(i.max(0) as usize));

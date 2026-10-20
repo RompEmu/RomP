@@ -61,7 +61,6 @@ impl Repeater {
     }
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShelfMove {
     Moved,
@@ -70,14 +69,12 @@ pub enum ShelfMove {
 }
 
 /// Which shelf has focus, and the column each shelf was left at, so coming back lands there.
-#[cfg_attr(not(test), allow(dead_code))]
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ShelfFocus {
     pub row: Option<usize>,
     columns: Vec<usize>,
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 impl ShelfFocus {
     pub fn column(&self, row: usize) -> usize {
         self.columns.get(row).copied().unwrap_or(0)

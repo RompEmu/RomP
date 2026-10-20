@@ -6,6 +6,7 @@ use crate::input::{A, B, DOWN, L, LEFT, R, RIGHT, START, UP, X, Y};
 use crate::mapping::BUTTONS;
 use crate::navigation::{move_in_grid, Dir};
 use crate::pad_labels::{badge, Badge, Family};
+use slint::platform::Key;
 use slint::ComponentHandle;
 use slint::{Model, ModelRc, Timer, TimerMode, VecModel};
 use std::time::{Duration, Instant};
@@ -38,6 +39,12 @@ impl Controller {
         };
         self.update_pad_hints(family);
         let buttons = inputs.iter().fold(0u16, |b, p| b | p.menu.buttons);
+        let guide = inputs.iter().any(|p| p.guide);
+        let guide_pressed = guide && !self.tv_state.borrow().guide_held;
+        self.tv_state.borrow_mut().guide_held = guide;
+        if guide_pressed && self.tv.get() {
+            self.tv_guide();
+        }
         let pressed = self
             .nav_repeat
             .borrow_mut()
@@ -51,11 +58,13 @@ impl Controller {
 
     fn update_pad_hints(&self, family: Option<Family>) {
         let Some(ui) = self.ui() else { return };
+        let tv = self.tv.get() && ui.get_screen() != SCREEN_SETTINGS;
         let hints = match family {
-            Some(family) if !ui.get_dialog_open() && !ui.get_remap_open() => {
-                hints(ui.get_screen(), family, shoulder_menu(&ui))
-            }
-            _ => Vec::new(),
+            _ if ui.get_dialog_open() || ui.get_remap_open() => Vec::new(),
+            Some(family) if tv => tv_hints(self.tv_view(&ui), family),
+            None if tv => keyboard_hints(),
+            Some(family) => hints(ui.get_screen(), family, shoulder_menu(&ui)),
+            None => Vec::new(),
         };
         if *self.pad_hints.borrow() == hints {
             return;
@@ -100,6 +109,9 @@ impl Controller {
                 self.remap_close();
             }
             return;
+        }
+        if self.tv.get() && ui.get_screen() != SCREEN_SETTINGS {
+            return self.tv_button(button, &ui);
         }
         match (ui.get_screen(), button) {
             (SCREEN_LIBRARY, UP) => self.move_card(Dir::Up),
@@ -153,6 +165,218 @@ impl Controller {
                 ui.set_settings_section(section);
                 self.settings_section_changed(section);
             }
+            _ => {}
+        }
+    }
+
+    fn tv_view(&self, ui: &crate::AppWindow) -> TvView {
+        if ui.get_tv_power_open() {
+            TvView::Power
+        } else if ui.get_screen() == SCREEN_GAME {
+            TvView::Game
+        } else if ui.get_tv_row() < 0 {
+            TvView::Bar
+        } else if ui.get_tv_grid_open() {
+            TvView::Grid
+        } else if ui.get_tv_tab() != 0 {
+            TvView::Tiles
+        } else {
+            TvView::Home
+        }
+    }
+
+    fn tv_guide(&self) {
+        let Some(ui) = self.ui() else { return };
+        if ui.get_tv_power_open() {
+            self.close_power();
+        } else if ui.get_screen() == SCREEN_LIBRARY {
+            self.open_power();
+        }
+    }
+
+    pub(super) fn tv_key_pressed(&self, text: &str) -> bool {
+        let Some(ui) = self.ui() else { return false };
+        let f11 = char::from(Key::F11).to_string();
+        let escape = char::from(Key::Escape).to_string();
+        let view = self.tv_view(&ui);
+        let on_home = matches!(view, TvView::Home | TvView::Bar) && !ui.get_tv_grid_open();
+        if text == f11 || (text == escape && on_home && ui.get_tv_tab() == 0) {
+            self.leave_tv();
+            return true;
+        }
+        match tv_key(text) {
+            Some(button) => {
+                self.nav_button(button);
+                true
+            }
+            None => false,
+        }
+    }
+
+    fn tv_button(&self, button: u32, ui: &crate::AppWindow) {
+        let view = self.tv_view(ui);
+        let dir = match button {
+            UP => Some(Dir::Up),
+            DOWN => Some(Dir::Down),
+            LEFT => Some(Dir::Left),
+            RIGHT => Some(Dir::Right),
+            _ => None,
+        };
+        if view != TvView::Power {
+            match button {
+                L | R => {
+                    let tab =
+                        (ui.get_tv_tab() + tab_step(button, crate::i18n::rtl())).rem_euclid(3);
+                    if ui.get_screen() == SCREEN_GAME {
+                        self.tv_back_from_game();
+                    }
+                    self.tv_tab_clicked(tab);
+                    return;
+                }
+                START => return self.open_settings(),
+                _ => {}
+            }
+        }
+        match view {
+            TvView::Power => {
+                let focus = ui.get_tv_power_focus();
+                match button {
+                    UP => ui.set_tv_power_focus((focus - 1).max(0)),
+                    DOWN => ui.set_tv_power_focus(
+                        (focus + 1).min(ui.get_tv_power_items().row_count() as i32 - 1),
+                    ),
+                    A => self.power_clicked(focus),
+                    B => self.close_power(),
+                    _ => {}
+                }
+                if matches!(button, UP | DOWN) {
+                    ui.set_tv_power_confirm(-1);
+                }
+            }
+            TvView::Bar => match (button, dir) {
+                (_, Some(Dir::Left)) => ui.set_tv_bar_item((ui.get_tv_bar_item() - 1).max(0)),
+                (_, Some(Dir::Right)) => ui.set_tv_bar_item((ui.get_tv_bar_item() + 1).min(5)),
+                (_, Some(Dir::Down)) => {
+                    if ui.get_tv_tab() == 0 && !ui.get_tv_grid_open() {
+                        self.tv_move_home(Dir::Down);
+                    } else {
+                        ui.set_tv_row(0);
+                    }
+                }
+                (A, _) => self.tv_bar_clicked(ui.get_tv_bar_item()),
+                (B, _) if ui.get_tv_grid_open() => self.close_tv_grid(),
+                _ => {}
+            },
+            TvView::Home => match (button, dir) {
+                (_, Some(dir)) => self.tv_move_home(dir),
+                (A, _) => {
+                    if let Some((row, col)) = self.tv_state.borrow().focus.current() {
+                        let row = row as i32;
+                        let col = col as i32;
+                        slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+                            with_controller(|c| c.tv_shelf_clicked(row as usize, col as usize));
+                        });
+                    }
+                }
+                _ => {}
+            },
+            TvView::Tiles => {
+                let (focus, total) = {
+                    let state = self.tv_state.borrow();
+                    (state.tile_focus, state.tiles.len())
+                };
+                match (button, dir) {
+                    (_, Some(Dir::Up)) if focus < super::tv::TILE_COLUMNS => {
+                        ui.set_tv_row(-1);
+                        ui.set_tv_bar_item(ui.get_tv_tab());
+                    }
+                    (_, Some(dir)) if total > 0 => {
+                        self.focus_tv_tile(move_in_grid(
+                            focus,
+                            total,
+                            super::tv::TILE_COLUMNS,
+                            dir,
+                        ));
+                    }
+                    (A, _) => {
+                        let key = self.tv_state.borrow().tiles.get(focus).cloned();
+                        if let Some(key) = key {
+                            self.tv_tile_clicked(&key);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            TvView::Grid => {
+                let columns = self.library.borrow().columns.max(1);
+                match (button, dir) {
+                    (_, Some(Dir::Up)) if self.nav_card.get().unwrap_or(0) < columns => {
+                        ui.set_tv_row(-1);
+                        ui.set_tv_bar_item(ui.get_tv_tab());
+                    }
+                    (_, Some(dir)) => {
+                        self.move_card(dir);
+                        self.tv_grid_covers();
+                    }
+                    (A, _) => {
+                        let id = self
+                            .nav_card
+                            .get()
+                            .and_then(|i| self.library.borrow().games.get(i).map(|g| g.id));
+                        if let Some(id) = id {
+                            self.open_game(id);
+                        }
+                    }
+                    (B, _) => self.close_tv_grid(),
+                    _ => {}
+                }
+            }
+            TvView::Game => self.tv_game_nav(button, dir, ui),
+        }
+    }
+
+    fn tv_game_nav(&self, button: u32, dir: Option<Dir>, ui: &crate::AppWindow) {
+        let panel = ui.get_tv_game_panel();
+        if panel != 0 {
+            let focus = ui.get_tv_game_panel_focus();
+            let count = match panel {
+                1 => ui.get_game_save_slots().row_count(),
+                2 => ui.get_game_achievements().row_count(),
+                _ => ui.get_tv_game_more().row_count(),
+            } as i32;
+            let step = match (panel, dir) {
+                (1, Some(Dir::Left)) | (2 | 3, Some(Dir::Up)) => -1,
+                (1, Some(Dir::Right)) | (2 | 3, Some(Dir::Down)) => 1,
+                _ => 0,
+            };
+            if step != 0 {
+                ui.set_tv_game_panel_focus((focus + step).clamp(0, (count - 1).max(0)));
+            } else if button == A {
+                self.tv_game_panel_clicked(focus.max(0) as usize);
+            } else if button == B {
+                ui.set_tv_game_panel(0);
+            }
+            return;
+        }
+        let buttons = ui.get_tv_game_buttons();
+        let focus = ui.get_tv_game_focus();
+        match (button, dir) {
+            (_, Some(Dir::Left)) => ui.set_tv_game_focus((focus - 1).max(0)),
+            (_, Some(Dir::Right)) => {
+                ui.set_tv_game_focus((focus + 1).min(buttons.row_count() as i32 - 1));
+            }
+            (A, _) => {
+                if let Some(id) = buttons.row_data(focus.max(0) as usize) {
+                    self.tv_game_button(id);
+                }
+            }
+            (X, _) => {
+                if ui.get_can_edit_collections() {
+                    self.toggle_favorite();
+                    self.show_tv_game();
+                }
+            }
+            (B, _) => self.tv_back_from_game(),
             _ => {}
         }
     }
@@ -290,6 +514,81 @@ fn hints(screen: i32, family: Family, menu: Option<Menu>) -> Vec<Hint> {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum TvView {
+    Home,
+    Tiles,
+    Grid,
+    Game,
+    Bar,
+    Power,
+}
+
+fn tv_hints(view: TvView, family: Family) -> Vec<Hint> {
+    let key = |button: Button| badge(family, button);
+    let confirm = vec![key(family.confirm())];
+    let back = vec![key(family.back())];
+    let tabs = vec![key(Button::LeftTrigger), key(Button::RightTrigger)];
+    match view {
+        TvView::Home | TvView::Tiles => vec![
+            (confirm, gettext_noop!("Open")),
+            (vec![key(Button::Start)], gettext_noop!("Settings")),
+            (tabs, gettext_noop!("Switch tabs")),
+        ],
+        TvView::Grid => vec![
+            (confirm, gettext_noop!("Open")),
+            (back, gettext_noop!("Back")),
+            (tabs, gettext_noop!("Switch tabs")),
+        ],
+        TvView::Bar => vec![
+            (confirm, gettext_noop!("Choose")),
+            (tabs, gettext_noop!("Switch tabs")),
+        ],
+        TvView::Game => vec![
+            (confirm, gettext_noop!("Choose")),
+            (back, gettext_noop!("Back")),
+            (vec![key(Button::North)], gettext_noop!("Favorite")),
+        ],
+        TvView::Power => vec![
+            (confirm, gettext_noop!("Choose")),
+            (back, gettext_noop!("Close")),
+        ],
+    }
+}
+
+fn keyboard_hints() -> Vec<Hint> {
+    vec![
+        (
+            vec![Badge::Text(gettext_noop!("Enter"))],
+            gettext_noop!("Open"),
+        ),
+        (
+            vec![Badge::Text(gettext_noop!("Esc"))],
+            gettext_noop!("Back"),
+        ),
+        (
+            vec![Badge::Text(gettext_noop!("Tab"))],
+            gettext_noop!("Switch tabs"),
+        ),
+        (vec![Badge::Text("F11")], gettext_noop!("Exit TV mode")),
+    ]
+}
+
+/// What a key does in TV mode, as the controller button it stands for.
+fn tv_key(text: &str) -> Option<u32> {
+    let is = |key: Key| text == char::from(key).to_string();
+    match () {
+        _ if is(Key::UpArrow) => Some(UP),
+        _ if is(Key::DownArrow) => Some(DOWN),
+        _ if is(Key::LeftArrow) => Some(LEFT),
+        _ if is(Key::RightArrow) => Some(RIGHT),
+        _ if is(Key::Return) || text == " " => Some(A),
+        _ if is(Key::Escape) || is(Key::Backspace) => Some(B),
+        _ if is(Key::Tab) => Some(R),
+        _ => None,
+    }
+}
+
 fn pad_key(badge: Badge) -> crate::PadKey {
     match badge {
         Badge::Text(text) => crate::PadKey {
@@ -344,6 +643,35 @@ mod tests {
         assert_eq!(version_step(R, 2, 3), Some(2));
         assert_eq!(version_step(R, 0, 1), None);
         assert_eq!(version_step(R, 0, 0), None);
+    }
+
+    #[test]
+    fn tv_hints_name_what_each_screen_does() {
+        let actions = |view| {
+            tv_hints(view, Family::Xbox)
+                .into_iter()
+                .map(|(_, action)| action)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(actions(TvView::Home), ["Open", "Settings", "Switch tabs"]);
+        assert_eq!(actions(TvView::Game), ["Choose", "Back", "Favorite"]);
+        assert_eq!(actions(TvView::Power), ["Choose", "Close"]);
+        assert_eq!(
+            tv_hints(TvView::Home, Family::Xbox)[0].0,
+            [Badge::Text("A")]
+        );
+    }
+
+    #[test]
+    fn keyboard_keys_drive_tv_screens() {
+        use slint::platform::Key;
+        let key = |k: Key| char::from(k).to_string();
+        assert_eq!(tv_key(&key(Key::UpArrow)), Some(UP));
+        assert_eq!(tv_key(&key(Key::Return)), Some(A));
+        assert_eq!(tv_key(" "), Some(A));
+        assert_eq!(tv_key(&key(Key::Escape)), Some(B));
+        assert_eq!(tv_key(&key(Key::Tab)), Some(R));
+        assert_eq!(tv_key("q"), None);
     }
 
     #[test]
