@@ -222,7 +222,8 @@ fn open_store() -> rusqlite::Result<Store> {
 }
 
 /// Runs RomP until it quits, returning the updated RomP to start when it quit to update.
-pub fn run() -> anyhow::Result<Option<std::path::PathBuf>> {
+pub fn run(big_picture: bool) -> anyhow::Result<Option<std::path::PathBuf>> {
+    let _ = big_picture;
     crate::vulkan::start_probe();
     let sign_ins = SignIns::new(WithFileFallback::new(
         Keychain,

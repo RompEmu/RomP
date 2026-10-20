@@ -92,6 +92,9 @@ struct Args {
     /// if it doesn't play.
     #[arg(long, requires = "core")]
     smoke: Option<PathBuf>,
+    /// Opens the library in Big Picture mode.
+    #[arg(long)]
+    big_picture: bool,
 }
 
 fn main() -> anyhow::Result<()> {
@@ -131,7 +134,7 @@ fn main() -> anyhow::Result<()> {
         (Some(core), Some(rom)) => play::run(core, rom, args.jit, args.vulkan, args.smoke),
         _ => {
             // Started only now, with this RomP's window, store and background work all gone.
-            if let Some(program) = app::run()? {
+            if let Some(program) = app::run(args.big_picture)? {
                 if let Err(e) = self_update::start(&program) {
                     tracing::error!("starting the updated RomP at {}: {e}", program.display());
                 }
