@@ -568,6 +568,12 @@ impl Controller {
         ui.on_big_picture_tile_clicked(|key| with_controller(|c| c.big_picture_tile_clicked(&key)));
         ui.on_big_picture_bar_clicked(|item| with_controller(|c| c.big_picture_bar_clicked(item)));
         ui.on_big_picture_power_closed(|| with_controller(|c| c.close_power()));
+        ui.on_big_picture_power_clicked(|i| with_controller(|c| c.power_clicked(i)));
+        ui.on_big_picture_key(|text| {
+            let mut handled = false;
+            with_controller(|c| handled = c.big_picture_key_pressed(&text));
+            handled
+        });
         ui.on_big_picture_game_button(|id| with_controller(|c| c.big_picture_game_button(id)));
         ui.on_big_picture_game_panel_clicked(|i| {
             with_controller(|c| c.big_picture_game_panel_clicked(i.max(0) as usize));

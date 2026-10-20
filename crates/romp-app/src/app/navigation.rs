@@ -6,6 +6,7 @@ use crate::input::{A, B, DOWN, L, LEFT, R, RIGHT, START, UP, X, Y};
 use crate::mapping::BUTTONS;
 use crate::navigation::{move_in_grid, Dir};
 use crate::pad_labels::{badge, Badge, Family};
+use slint::platform::Key;
 use slint::ComponentHandle;
 use slint::{Model, ModelRc, Timer, TimerMode, VecModel};
 use std::time::{Duration, Instant};
@@ -38,6 +39,12 @@ impl Controller {
         };
         self.update_pad_hints(family);
         let buttons = inputs.iter().fold(0u16, |b, p| b | p.menu.buttons);
+        let guide = inputs.iter().any(|p| p.guide);
+        let guide_pressed = guide && !self.big_picture_state.borrow().guide_held;
+        self.big_picture_state.borrow_mut().guide_held = guide;
+        if guide_pressed && self.big_picture.get() {
+            self.big_picture_guide();
+        }
         let pressed = self
             .nav_repeat
             .borrow_mut()
@@ -51,11 +58,13 @@ impl Controller {
 
     fn update_pad_hints(&self, family: Option<Family>) {
         let Some(ui) = self.ui() else { return };
+        let big_picture = self.big_picture.get() && ui.get_screen() != SCREEN_SETTINGS;
         let hints = match family {
-            Some(family) if !ui.get_dialog_open() && !ui.get_remap_open() => {
-                hints(ui.get_screen(), family, shoulder_menu(&ui))
-            }
-            _ => Vec::new(),
+            _ if ui.get_dialog_open() || ui.get_remap_open() => Vec::new(),
+            Some(family) if big_picture => big_picture_hints(self.big_picture_view(&ui), family),
+            None if big_picture => keyboard_hints(),
+            Some(family) => hints(ui.get_screen(), family, shoulder_menu(&ui)),
+            None => Vec::new(),
         };
         if *self.pad_hints.borrow() == hints {
             return;
@@ -100,6 +109,9 @@ impl Controller {
                 self.remap_close();
             }
             return;
+        }
+        if self.big_picture.get() && ui.get_screen() != SCREEN_SETTINGS {
+            return self.big_picture_button(button, &ui);
         }
         match (ui.get_screen(), button) {
             (SCREEN_LIBRARY, UP) => self.move_card(Dir::Up),
@@ -153,6 +165,225 @@ impl Controller {
                 ui.set_settings_section(section);
                 self.settings_section_changed(section);
             }
+            _ => {}
+        }
+    }
+
+    fn big_picture_view(&self, ui: &crate::AppWindow) -> BigPictureView {
+        if ui.get_big_picture_power_open() {
+            BigPictureView::Power
+        } else if ui.get_screen() == SCREEN_GAME {
+            BigPictureView::Game
+        } else if ui.get_big_picture_row() < 0 {
+            BigPictureView::Bar
+        } else if ui.get_big_picture_grid_open() {
+            BigPictureView::Grid
+        } else if ui.get_big_picture_tab() != 0 {
+            BigPictureView::Tiles
+        } else {
+            BigPictureView::Home
+        }
+    }
+
+    fn big_picture_guide(&self) {
+        let Some(ui) = self.ui() else { return };
+        if ui.get_big_picture_power_open() {
+            self.close_power();
+        } else if ui.get_screen() == SCREEN_LIBRARY {
+            self.open_power();
+        }
+    }
+
+    pub(super) fn big_picture_key_pressed(&self, text: &str) -> bool {
+        let Some(ui) = self.ui() else { return false };
+        let f11 = char::from(Key::F11).to_string();
+        let escape = char::from(Key::Escape).to_string();
+        let view = self.big_picture_view(&ui);
+        let on_home = matches!(view, BigPictureView::Home | BigPictureView::Bar)
+            && !ui.get_big_picture_grid_open();
+        if text == f11 || (text == escape && on_home && ui.get_big_picture_tab() == 0) {
+            self.leave_big_picture();
+            return true;
+        }
+        match big_picture_key(text) {
+            Some(button) => {
+                self.nav_button(button);
+                true
+            }
+            None => false,
+        }
+    }
+
+    fn big_picture_button(&self, button: u32, ui: &crate::AppWindow) {
+        let view = self.big_picture_view(ui);
+        let dir = match button {
+            UP => Some(Dir::Up),
+            DOWN => Some(Dir::Down),
+            LEFT => Some(Dir::Left),
+            RIGHT => Some(Dir::Right),
+            _ => None,
+        };
+        if view != BigPictureView::Power {
+            match button {
+                L | R => {
+                    let tab = (ui.get_big_picture_tab() + tab_step(button, crate::i18n::rtl()))
+                        .rem_euclid(3);
+                    if ui.get_screen() == SCREEN_GAME {
+                        self.big_picture_back_from_game();
+                    }
+                    self.big_picture_tab_clicked(tab);
+                    return;
+                }
+                START => return self.open_settings(),
+                _ => {}
+            }
+        }
+        match view {
+            BigPictureView::Power => {
+                let focus = ui.get_big_picture_power_focus();
+                match button {
+                    UP => ui.set_big_picture_power_focus((focus - 1).max(0)),
+                    DOWN => ui.set_big_picture_power_focus(
+                        (focus + 1).min(ui.get_big_picture_power_items().row_count() as i32 - 1),
+                    ),
+                    A => self.power_clicked(focus),
+                    B => self.close_power(),
+                    _ => {}
+                }
+                if matches!(button, UP | DOWN) {
+                    ui.set_big_picture_power_confirm(-1);
+                }
+            }
+            BigPictureView::Bar => match (button, dir) {
+                (_, Some(Dir::Left)) => {
+                    ui.set_big_picture_bar_item((ui.get_big_picture_bar_item() - 1).max(0))
+                }
+                (_, Some(Dir::Right)) => {
+                    ui.set_big_picture_bar_item((ui.get_big_picture_bar_item() + 1).min(5))
+                }
+                (_, Some(Dir::Down)) => {
+                    if ui.get_big_picture_tab() == 0 && !ui.get_big_picture_grid_open() {
+                        self.big_picture_move_home(Dir::Down);
+                    } else {
+                        ui.set_big_picture_row(0);
+                    }
+                }
+                (A, _) => self.big_picture_bar_clicked(ui.get_big_picture_bar_item()),
+                (B, _) if ui.get_big_picture_grid_open() => self.close_big_picture_grid(),
+                _ => {}
+            },
+            BigPictureView::Home => match (button, dir) {
+                (_, Some(dir)) => self.big_picture_move_home(dir),
+                (A, _) => {
+                    if let Some((row, col)) = self.big_picture_state.borrow().focus.current() {
+                        let row = row as i32;
+                        let col = col as i32;
+                        slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+                            with_controller(|c| {
+                                c.big_picture_shelf_clicked(row as usize, col as usize)
+                            });
+                        });
+                    }
+                }
+                _ => {}
+            },
+            BigPictureView::Tiles => {
+                let (focus, total) = {
+                    let state = self.big_picture_state.borrow();
+                    (state.tile_focus, state.tiles.len())
+                };
+                match (button, dir) {
+                    (_, Some(Dir::Up)) if focus < super::big_picture::TILE_COLUMNS => {
+                        ui.set_big_picture_row(-1);
+                        ui.set_big_picture_bar_item(ui.get_big_picture_tab());
+                    }
+                    (_, Some(dir)) if total > 0 => {
+                        self.focus_big_picture_tile(move_in_grid(
+                            focus,
+                            total,
+                            super::big_picture::TILE_COLUMNS,
+                            dir,
+                        ));
+                    }
+                    (A, _) => {
+                        let key = self.big_picture_state.borrow().tiles.get(focus).cloned();
+                        if let Some(key) = key {
+                            self.big_picture_tile_clicked(&key);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            BigPictureView::Grid => {
+                let columns = self.library.borrow().columns.max(1);
+                match (button, dir) {
+                    (_, Some(Dir::Up)) if self.nav_card.get().unwrap_or(0) < columns => {
+                        ui.set_big_picture_row(-1);
+                        ui.set_big_picture_bar_item(ui.get_big_picture_tab());
+                    }
+                    (_, Some(dir)) => {
+                        self.move_card(dir);
+                        self.big_picture_grid_covers();
+                    }
+                    (A, _) => {
+                        let id = self
+                            .nav_card
+                            .get()
+                            .and_then(|i| self.library.borrow().games.get(i).map(|g| g.id));
+                        if let Some(id) = id {
+                            self.open_game(id);
+                        }
+                    }
+                    (B, _) => self.close_big_picture_grid(),
+                    _ => {}
+                }
+            }
+            BigPictureView::Game => self.big_picture_game_nav(button, dir, ui),
+        }
+    }
+
+    fn big_picture_game_nav(&self, button: u32, dir: Option<Dir>, ui: &crate::AppWindow) {
+        let panel = ui.get_big_picture_game_panel();
+        if panel != 0 {
+            let focus = ui.get_big_picture_game_panel_focus();
+            let count = match panel {
+                1 => ui.get_game_save_slots().row_count(),
+                2 => ui.get_game_achievements().row_count(),
+                _ => ui.get_big_picture_game_more().row_count(),
+            } as i32;
+            let step = match (panel, dir) {
+                (1, Some(Dir::Left)) | (2 | 3, Some(Dir::Up)) => -1,
+                (1, Some(Dir::Right)) | (2 | 3, Some(Dir::Down)) => 1,
+                _ => 0,
+            };
+            if step != 0 {
+                ui.set_big_picture_game_panel_focus((focus + step).clamp(0, (count - 1).max(0)));
+            } else if button == A {
+                self.big_picture_game_panel_clicked(focus.max(0) as usize);
+            } else if button == B {
+                ui.set_big_picture_game_panel(0);
+            }
+            return;
+        }
+        let buttons = ui.get_big_picture_game_buttons();
+        let focus = ui.get_big_picture_game_focus();
+        match (button, dir) {
+            (_, Some(Dir::Left)) => ui.set_big_picture_game_focus((focus - 1).max(0)),
+            (_, Some(Dir::Right)) => {
+                ui.set_big_picture_game_focus((focus + 1).min(buttons.row_count() as i32 - 1));
+            }
+            (A, _) => {
+                if let Some(id) = buttons.row_data(focus.max(0) as usize) {
+                    self.big_picture_game_button(id);
+                }
+            }
+            (X, _) => {
+                if ui.get_can_edit_collections() {
+                    self.toggle_favorite();
+                    self.show_big_picture_game();
+                }
+            }
+            (B, _) => self.big_picture_back_from_game(),
             _ => {}
         }
     }
@@ -290,6 +521,84 @@ fn hints(screen: i32, family: Family, menu: Option<Menu>) -> Vec<Hint> {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum BigPictureView {
+    Home,
+    Tiles,
+    Grid,
+    Game,
+    Bar,
+    Power,
+}
+
+fn big_picture_hints(view: BigPictureView, family: Family) -> Vec<Hint> {
+    let key = |button: Button| badge(family, button);
+    let confirm = vec![key(family.confirm())];
+    let back = vec![key(family.back())];
+    let tabs = vec![key(Button::LeftTrigger), key(Button::RightTrigger)];
+    match view {
+        BigPictureView::Home | BigPictureView::Tiles => vec![
+            (confirm, gettext_noop!("Open")),
+            (vec![key(Button::Start)], gettext_noop!("Settings")),
+            (tabs, gettext_noop!("Switch tabs")),
+        ],
+        BigPictureView::Grid => vec![
+            (confirm, gettext_noop!("Open")),
+            (back, gettext_noop!("Back")),
+            (tabs, gettext_noop!("Switch tabs")),
+        ],
+        BigPictureView::Bar => vec![
+            (confirm, gettext_noop!("Choose")),
+            (tabs, gettext_noop!("Switch tabs")),
+        ],
+        BigPictureView::Game => vec![
+            (confirm, gettext_noop!("Choose")),
+            (back, gettext_noop!("Back")),
+            (vec![key(Button::North)], gettext_noop!("Favorite")),
+        ],
+        BigPictureView::Power => vec![
+            (confirm, gettext_noop!("Choose")),
+            (back, gettext_noop!("Close")),
+        ],
+    }
+}
+
+fn keyboard_hints() -> Vec<Hint> {
+    vec![
+        (
+            vec![Badge::Text(gettext_noop!("Enter"))],
+            gettext_noop!("Open"),
+        ),
+        (
+            vec![Badge::Text(gettext_noop!("Esc"))],
+            gettext_noop!("Back"),
+        ),
+        (
+            vec![Badge::Text(gettext_noop!("Tab"))],
+            gettext_noop!("Switch tabs"),
+        ),
+        (
+            vec![Badge::Text("F11")],
+            gettext_noop!("Exit Big Picture mode"),
+        ),
+    ]
+}
+
+/// What a key does in Big Picture mode, as the controller button it stands for.
+fn big_picture_key(text: &str) -> Option<u32> {
+    let is = |key: Key| text == char::from(key).to_string();
+    match () {
+        _ if is(Key::UpArrow) => Some(UP),
+        _ if is(Key::DownArrow) => Some(DOWN),
+        _ if is(Key::LeftArrow) => Some(LEFT),
+        _ if is(Key::RightArrow) => Some(RIGHT),
+        _ if is(Key::Return) || text == " " => Some(A),
+        _ if is(Key::Escape) || is(Key::Backspace) => Some(B),
+        _ if is(Key::Tab) => Some(R),
+        _ => None,
+    }
+}
+
 fn pad_key(badge: Badge) -> crate::PadKey {
     match badge {
         Badge::Text(text) => crate::PadKey {
@@ -344,6 +653,41 @@ mod tests {
         assert_eq!(version_step(R, 2, 3), Some(2));
         assert_eq!(version_step(R, 0, 1), None);
         assert_eq!(version_step(R, 0, 0), None);
+    }
+
+    #[test]
+    fn big_picture_hints_name_what_each_screen_does() {
+        let actions = |view| {
+            big_picture_hints(view, Family::Xbox)
+                .into_iter()
+                .map(|(_, action)| action)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            actions(BigPictureView::Home),
+            ["Open", "Settings", "Switch tabs"]
+        );
+        assert_eq!(
+            actions(BigPictureView::Game),
+            ["Choose", "Back", "Favorite"]
+        );
+        assert_eq!(actions(BigPictureView::Power), ["Choose", "Close"]);
+        assert_eq!(
+            big_picture_hints(BigPictureView::Home, Family::Xbox)[0].0,
+            [Badge::Text("A")]
+        );
+    }
+
+    #[test]
+    fn keyboard_keys_drive_big_picture_screens() {
+        use slint::platform::Key;
+        let key = |k: Key| char::from(k).to_string();
+        assert_eq!(big_picture_key(&key(Key::UpArrow)), Some(UP));
+        assert_eq!(big_picture_key(&key(Key::Return)), Some(A));
+        assert_eq!(big_picture_key(" "), Some(A));
+        assert_eq!(big_picture_key(&key(Key::Escape)), Some(B));
+        assert_eq!(big_picture_key(&key(Key::Tab)), Some(R));
+        assert_eq!(big_picture_key("q"), None);
     }
 
     #[test]
