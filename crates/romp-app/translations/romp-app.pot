@@ -20,6 +20,8 @@ msgid "Notifications ({0} unread)"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Notifications"
 msgstr ""
 
@@ -220,10 +222,15 @@ msgid "Signed in"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+msgid "Big Picture mode"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "About"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "Settings"
@@ -457,6 +464,7 @@ msgid "Reveal hidden achievement"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
+#: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
 msgid "Achievements"
 msgstr ""
 
@@ -484,6 +492,7 @@ msgstr ""
 msgid "Storage"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "Consoles"
 msgstr ""
@@ -541,6 +550,22 @@ msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "Makes text and controls in this window larger."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Open in Big Picture mode"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Starts RomP full screen, for playing from the sofa with a controller."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Big Picture text size"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "How large text and covers are in Big Picture mode."
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
@@ -1019,6 +1044,23 @@ msgstr ""
 msgid "{} on GitHub"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
+msgid "No games here."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
+msgid "Collections"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "No consoles yet."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "No collections yet."
+msgstr ""
+
 #: crates/romp-app/ui/game.slint
 msgid "Paused"
 msgstr ""
@@ -1039,6 +1081,7 @@ msgstr ""
 msgid "Restart"
 msgstr ""
 
+#: crates/romp-app/ui/game.slint
 #: crates/romp-app/ui/game.slint
 msgid "Save states"
 msgstr ""
@@ -1178,4 +1221,33 @@ msgstr ""
 
 #: crates/romp-app/ui/slots.slint
 msgid "Not used"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture.slint
+msgid "Home"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture.slint
+#: crates/romp-app/ui/big_picture/big_picture.slint
+msgid "Power"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture.slint
+msgid "Showing downloaded games: RomM can't be reached"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture.slint
+msgid "Nothing new."
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture_game.slint
+msgid "Start over"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture_home.slint
+msgid "See all"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture_power.slint
+msgid "Press again to {}"
 msgstr ""

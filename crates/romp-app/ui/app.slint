@@ -1,8 +1,13 @@
 import { Locale, Row, Theme } from "theme.slint";
-import { GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey } from "shared.slint";
+import { Fact, GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey, Shot, BigPicturePowerItem, BigPictureShelf, BigPictureTile } from "shared.slint";
 import { FocusRing, KeyActivator } from "focus.slint";
 import { AchievementItem, AchievementRow } from "achievements.slint";
 import { HistoryEntry, HistoryItem, SlotCard, SlotPicture } from "slots.slint";
+import { BigPictureShell } from "big_picture/big_picture.slint";
+import { BigPictureHome } from "big_picture/big_picture_home.slint";
+import { BigPictureGrid, BigPictureTiles } from "big_picture/big_picture_grid.slint";
+import { BigPictureGame } from "big_picture/big_picture_game.slint";
+import { BigPicturePower } from "big_picture/big_picture_power.slint";
 import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, ProgressIndicator, ScrollView, Slider, Spinner, Switch } from "std-widgets.slint";
 
 export struct SidebarEntry { header: bool, key: string, name: string, initial: string, count: int, icon: image, has-icon: bool, tint: bool, glyph: string, expanded: bool, can-add: bool, editable: bool, note: bool }
@@ -18,9 +23,6 @@ export struct LookSetting { label: string, choices: [string], current: int }
 export struct LookConsole { slug: string, name: string, settings: [LookSetting] }
 export struct KeyHint { keys: string, action: string }
 export struct RemapRow { name: string, binding: string, waiting: bool, photo-x: int, photo-y: int, hit-size: int, shoulder: bool }
-export struct Fact { label: string, value: string }
-export struct SteamRow { title: string, description: string, rarity: string, hidden: bool, icon: image }
-export struct Shot { image: image, loaded: bool }
 
 /// A controller button in a hint: its printed label, or a PlayStation symbol.
 export global Brand {
@@ -937,6 +939,9 @@ component Library inherits Rectangle {
     in property <string> heading-detail;
     in property <image> app-icon;
     in property <bool> has-app-icon;
+    in property <bool> big-picture;
+    callback enter-big-picture();
+    changed big-picture => { if !self.big-picture { root.columns-changed(grid.columns); } }
     callback open-about();
     in property <bool> page-open;
     public function focus-search() { search-field.focus(); }
@@ -1226,6 +1231,10 @@ component Library inherits Rectangle {
                     }
                     Row {
                         alignment: center;
+                        IconButton { icon: @image-url("icons/screen.svg"); tooltip: @tr("Big Picture mode"); clicked => { root.enter-big-picture(); } }
+                    }
+                    Row {
+                        alignment: center;
                         IconButton { icon: @image-url("icons/info.svg"); tooltip: @tr("About"); clicked => { root.open-about(); } }
                     }
                     Row {
@@ -1254,6 +1263,7 @@ component Library inherits Rectangle {
                         }
                     }
                     if root.notifications-shown: BellButton { unread: root.notifications-unread; clicked => { root.open-notifications(); } }
+                    IconButton { icon: @image-url("icons/screen.svg"); tooltip: @tr("Big Picture mode"); clicked => { root.enter-big-picture(); } }
                     IconButton { icon: @image-url("icons/info.svg"); tooltip: @tr("About"); clicked => { root.open-about(); } }
                     IconButton { icon: @image-url("icons/settings.svg"); tooltip: @tr("Settings"); clicked => { root.open-settings(); } }
                 }
@@ -1485,8 +1495,8 @@ component Library inherits Rectangle {
                     grid := Rectangle {
                         vertical-stretch: 1;
                         property <int> columns: max(1, floor((self.width - 24px) / 188px));
-                        changed columns => { root.columns-changed(self.columns); }
-                        init => { root.columns-changed(self.columns); }
+                        changed columns => { if !root.big-picture { root.columns-changed(self.columns); } }
+                        init => { if !root.big-picture { root.columns-changed(self.columns); } }
                         if root.rows.length == 0: VerticalLayout {
                             alignment: center;
                             spacing: 12px;
@@ -2463,6 +2473,8 @@ component SettingsPage inherits FocusScope {
     in-out property <bool> accept-installs;
     in-out property <float> volume;
     in-out property <int> ui-scale;
+    in-out property <bool> big-picture-mode;
+    in-out property <int> big-picture-scale;
     in property <[string]> languages;
     in-out property <int> language;
     in-out property <int> appearance;
@@ -2586,6 +2598,23 @@ component SettingsPage inherits FocusScope {
                                     width: 120px;
                                     model: ["1×", "1.5×", "2×"];
                                     current-index <=> root.ui-scale;
+                                    selected => { root.prefs-changed(); }
+                                }
+                            }
+                            SettingRow {
+                                divider: true;
+                                label: @tr("Open in Big Picture mode");
+                                detail: @tr("Starts RomP full screen, for playing from the sofa with a controller.");
+                                Switch { checked <=> root.big-picture-mode; toggled => { root.prefs-changed(); } }
+                            }
+                            SettingRow {
+                                divider: true;
+                                label: @tr("Big Picture text size");
+                                detail: @tr("How large text and covers are in Big Picture mode.");
+                                ComboBox {
+                                    width: 120px;
+                                    model: ["1×", "1.5×", "2×"];
+                                    current-index <=> root.big-picture-scale;
                                     selected => { root.prefs-changed(); }
                                 }
                             }
@@ -3632,7 +3661,7 @@ component AboutDialog inherits Rectangle {
     }
 }
 
-export { GameCard, GameRow, NotificationRow, PadHint, PadKey }
+export { Fact, GameCard, GameRow, NotificationRow, PadHint, PadKey, Shot, BigPicturePowerItem, BigPictureShelf, BigPictureTile }
 
 export component AppWindow inherits Window {
     default-font-family: Locale.font;
@@ -3746,6 +3775,44 @@ export component AppWindow inherits Window {
     in property <[string]> pref-popup-levels;
     in property <[string]> pref-popup-corners;
     in-out property <int> pref-ui-scale;
+    in-out property <bool> pref-big-picture-mode;
+    in-out property <int> pref-big-picture-scale;
+    in-out property <bool> big-picture;
+    in-out property <int> big-picture-tab;
+    in property <bool> big-picture-grid-open;
+    in property <string> big-picture-grid-title;
+    in property <[BigPictureShelf]> big-picture-shelves;
+    in property <int> big-picture-row: -1;
+    in property <int> big-picture-bar-item;
+    in property <[BigPictureTile]> big-picture-tiles;
+    in property <int> big-picture-tiles-row;
+    in property <string> big-picture-hero-title;
+    in property <string> big-picture-hero-detail;
+    in property <image> big-picture-hero-art;
+    in property <bool> big-picture-has-hero-art;
+    in property <string> big-picture-clock;
+    in property <string> big-picture-activity;
+    in property <bool> big-picture-power-open;
+    in property <int> big-picture-power-focus;
+    in property <int> big-picture-power-confirm: -1;
+    in property <[BigPicturePowerItem]> big-picture-power-items;
+    in property <string> big-picture-power-error;
+    in property <string> big-picture-game-main;
+    in property <bool> big-picture-game-main-enabled;
+    in property <[int]> big-picture-game-buttons;
+    in property <int> big-picture-game-focus;
+    in property <int> big-picture-game-panel;
+    in property <int> big-picture-game-panel-focus;
+    in property <[string]> big-picture-game-more;
+    callback enter-big-picture();
+    callback big-picture-shelf-clicked(int, int);
+    callback big-picture-tile-clicked(string);
+    callback big-picture-bar-clicked(int);
+    callback big-picture-power-clicked(int);
+    callback big-picture-power-closed();
+    callback big-picture-game-button(int);
+    callback big-picture-game-panel-clicked(int);
+    callback big-picture-key(string) -> bool;
     in property <[string]> pref-languages;
     in-out property <int> pref-language;
     in-out property <int> pref-appearance;
@@ -4006,7 +4073,9 @@ export component AppWindow inherits Window {
         retry => { root.retry-pairing(); }
     }
     library := Library {
-        visible: root.in-library;
+        visible: root.in-library && (!root.big-picture || root.screen == 4);
+        big-picture: root.big-picture;
+        enter-big-picture => { root.enter-big-picture(); }
         narrow: root.narrow;
         page-open: root.screen == 3 || root.screen == 4;
         user-label: root.user-label;
@@ -4204,6 +4273,8 @@ export component AppWindow inherits Window {
             accept-installs <=> root.pref-accept-installs;
             volume <=> root.pref-volume;
             ui-scale <=> root.pref-ui-scale;
+            big-picture-mode <=> root.pref-big-picture-mode;
+            big-picture-scale <=> root.pref-big-picture-scale;
             languages: root.pref-languages;
             language <=> root.pref-language;
             appearance <=> root.pref-appearance;
@@ -4280,6 +4351,78 @@ export component AppWindow inherits Window {
                 }
                 Text { horizontal-alignment: Locale.start; text: hint.action; color: Theme.text-secondary; font-size: Theme.font-small; vertical-alignment: center; }
             }
+        }
+    }
+    if root.big-picture && root.in-library && root.screen != 4: BigPictureShell {
+        tab: root.big-picture-tab;
+        bar-focused: root.big-picture-row == -1 && root.screen == 2 && !root.big-picture-power-open;
+        bar-item: root.big-picture-bar-item;
+        unread: root.notifications-unread;
+        clock: root.big-picture-clock;
+        offline: root.offline;
+        activity: root.big-picture-activity;
+        hints: root.pad-hints;
+        notifications-open: root.notifications-open;
+        notifications: root.notifications;
+        bar-clicked(item) => { root.big-picture-bar-clicked(item); }
+        close-notifications => { root.notifications-open = false; }
+        key(text) => { return root.big-picture-key(text); }
+        if root.screen == 3: BigPictureGame {
+            title: root.game-title;
+            category: root.game-category;
+            subtitle: root.game-subtitle;
+            stats: root.game-stats;
+            summary: root.game-summary;
+            facts: root.game-facts;
+            cover: root.game-cover;
+            has-cover: root.has-game-cover;
+            shots: root.game-shots;
+            status: root.game-status;
+            favorite: root.game-favorite;
+            main-label: root.big-picture-game-main;
+            main-enabled: root.big-picture-game-main-enabled;
+            buttons: root.big-picture-game-buttons;
+            focus-index: root.big-picture-game-focus;
+            panel: root.big-picture-game-panel;
+            panel-focus: root.big-picture-game-panel-focus;
+            slots: root.game-save-slots;
+            achievements: root.game-achievements;
+            achievements-summary: root.game-achievements-summary;
+            more-items: root.big-picture-game-more;
+            button-clicked(id) => { root.big-picture-game-button(id); }
+            panel-clicked(i) => { root.big-picture-game-panel-clicked(i); }
+        }
+        if root.screen == 2 && root.big-picture-grid-open: BigPictureGrid {
+            title: root.big-picture-grid-title;
+            rows: root.rows;
+            focus-row: root.grid-focus-row;
+            empty-text: @tr("No games here.");
+            columns-changed(n) => { root.columns-changed(n); }
+            open-game(id) => { root.open-game(id); }
+        }
+        if root.screen == 2 && !root.big-picture-grid-open && root.big-picture-tab == 0: BigPictureHome {
+            shelves: root.big-picture-shelves;
+            focus-row: root.big-picture-row;
+            hero-title: root.big-picture-hero-title;
+            hero-detail: root.big-picture-hero-detail;
+            hero-art: root.big-picture-hero-art;
+            has-hero-art: root.big-picture-has-hero-art;
+            shelf-clicked(row, i) => { root.big-picture-shelf-clicked(row, i); }
+        }
+        if root.screen == 2 && !root.big-picture-grid-open && root.big-picture-tab != 0: BigPictureTiles {
+            title: root.big-picture-tab == 1 ? @tr("Consoles") : @tr("Collections");
+            tiles: root.big-picture-tiles;
+            focus-row: root.big-picture-tiles-row;
+            empty-text: root.big-picture-tab == 1 ? @tr("No consoles yet.") : @tr("No collections yet.");
+            tile-clicked(key) => { root.big-picture-tile-clicked(key); }
+        }
+        if root.big-picture-power-open: BigPicturePower {
+            items: root.big-picture-power-items;
+            focus-index: root.big-picture-power-focus;
+            confirm: root.big-picture-power-confirm;
+            error: root.big-picture-power-error;
+            clicked(i) => { root.big-picture-power-clicked(i); }
+            closed => { root.big-picture-power-closed(); }
         }
     }
     if root.about-open: AboutDialog {

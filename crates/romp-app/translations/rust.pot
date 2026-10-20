@@ -788,7 +788,7 @@ msgstr ""
 msgid "All games"
 msgstr ""
 
-#: crates/romp-app/src/app/collections.rs
+#: crates/romp-app/src/app/collections.rs crates/romp-app/src/big_picture.rs
 msgid "Favorites"
 msgstr ""
 
@@ -1012,6 +1012,14 @@ msgstr ""
 
 #: crates/romp-app/src/app/whats_new.rs
 msgid "Security"
+msgstr ""
+
+#: crates/romp-app/src/big_picture.rs
+msgid "Continue playing"
+msgstr ""
+
+#: crates/romp-app/src/big_picture.rs
+msgid "Recently added"
 msgstr ""
 
 #: crates/romp-app/src/bios.rs
