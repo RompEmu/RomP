@@ -1,5 +1,3 @@
-#![cfg_attr(not(test), allow(dead_code))]
-
 use crate::store::{CollectionItem, CollectionKind, GameItem, PlatformItem};
 use tr::tr;
 

@@ -96,7 +96,6 @@ impl Preferences {
         f32::from(self.ui_scale) / 100.0
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
     pub fn big_picture_scale_factor(self) -> f32 {
         f32::from(self.big_picture_scale) / 100.0
     }
@@ -106,7 +105,6 @@ impl Preferences {
     }
 }
 
-#[cfg_attr(not(test), allow(dead_code))]
 pub fn starts_in_big_picture(flag: bool, prefs: Preferences) -> bool {
     flag || prefs.big_picture_mode
 }

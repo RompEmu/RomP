@@ -225,7 +225,11 @@ impl Controller {
             ui.set_game_status("".into());
             ui.set_game_shots(ModelRc::from(shots));
             ui.set_game_similar(ModelRc::from(similar));
+            ui.set_big_picture_game_focus(0);
+            ui.set_big_picture_game_panel(0);
+            ui.set_big_picture_game_panel_focus(0);
             ui.set_screen(SCREEN_GAME);
+            self.show_big_picture_game();
         }
         self.load_game_cover(&detail);
         self.load_screenshots(&detail, offset);
@@ -531,6 +535,7 @@ impl Controller {
         } else if self.offline.get() && downloaded_path(&detail).is_none() {
             ui.set_game_status(tr!("Connect to your server to download this game.").into());
         }
+        self.show_big_picture_game();
     }
 
     fn resumable(&self, detail: &GameDetail) -> bool {

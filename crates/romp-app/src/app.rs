@@ -14,6 +14,7 @@ mod screenshots;
 mod settings;
 mod slots;
 mod surprise;
+mod big_picture;
 mod updates;
 mod whats_new;
 
@@ -197,6 +198,8 @@ struct Controller {
     update_failed: RefCell<Option<String>>,
     restart_into: RefCell<Option<std::path::PathBuf>>,
     fresh_start: Cell<bool>,
+    big_picture: Cell<bool>,
+    big_picture_state: RefCell<big_picture::BigPictureState>,
 }
 
 thread_local! {
@@ -224,7 +227,6 @@ fn open_store() -> rusqlite::Result<Store> {
 
 /// Runs RomP until it quits, returning the updated RomP to start when it quit to update.
 pub fn run(big_picture: bool) -> anyhow::Result<Option<std::path::PathBuf>> {
-    let _ = big_picture;
     crate::vulkan::start_probe();
     let sign_ins = SignIns::new(WithFileFallback::new(
         Keychain,
@@ -346,6 +348,8 @@ pub fn run(big_picture: bool) -> anyhow::Result<Option<std::path::PathBuf>> {
         update_failed: RefCell::new(None),
         restart_into: RefCell::new(None),
         fresh_start: Cell::new(false),
+        big_picture: Cell::new(false),
+        big_picture_state: RefCell::default(),
     });
     ui.set_rows(ModelRc::from(controller.library.borrow().rows.clone()));
     CONTROLLER.with(|c| *c.borrow_mut() = Some(controller.clone()));
@@ -395,7 +399,12 @@ pub fn run(big_picture: bool) -> anyhow::Result<Option<std::path::PathBuf>> {
         crate::dock::set_icon();
         crate::dock::route_quit(quit_asked);
         match ui.show() {
-            Ok(()) => crate::scale::track(&ui),
+            Ok(()) => {
+                crate::scale::track(&ui);
+                if crate::prefs::starts_in_big_picture(big_picture, prefs) {
+                    with_controller(|c| c.enter_big_picture());
+                }
+            }
             Err(e) => {
                 tracing::error!("could not open the window: {e}");
                 let _ = slint::quit_event_loop();
@@ -550,6 +559,19 @@ impl Controller {
         ui.on_play_game(|| with_controller(|c| c.play_game()));
         ui.on_play_game_installing(|| with_controller(|c| c.play_game_installing()));
         ui.on_big_picture_start_over(|| with_controller(|c| c.start_over()));
+        ui.on_enter_big_picture(|| with_controller(|c| c.enter_big_picture()));
+        ui.on_big_picture_shelf_clicked(|row, i| {
+            with_controller(|c| {
+                c.big_picture_shelf_clicked(row.max(0) as usize, i.max(0) as usize)
+            });
+        });
+        ui.on_big_picture_tile_clicked(|key| with_controller(|c| c.big_picture_tile_clicked(&key)));
+        ui.on_big_picture_bar_clicked(|item| with_controller(|c| c.big_picture_bar_clicked(item)));
+        ui.on_big_picture_power_closed(|| with_controller(|c| c.close_power()));
+        ui.on_big_picture_game_button(|id| with_controller(|c| c.big_picture_game_button(id)));
+        ui.on_big_picture_game_panel_clicked(|i| {
+            with_controller(|c| c.big_picture_game_panel_clicked(i.max(0) as usize));
+        });
         ui.on_delete_game(|| with_controller(|c| c.delete_game()));
         ui.on_keep_local_save(|| with_controller(|c| c.keep_save(crate::saves::Keep::Local)));
         ui.on_keep_server_save(|| with_controller(|c| c.keep_save(crate::saves::Keep::Server)));
