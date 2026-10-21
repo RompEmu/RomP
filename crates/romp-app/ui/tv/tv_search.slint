@@ -1,0 +1,40 @@
+import { GameRow } from "../shared.slint";
+import { TextField } from "../text_field.slint";
+import { TvGrid } from "tv_grid.slint";
+
+export component TvSearch inherits FocusScope {
+    in-out property <string> query;
+    in property <bool> field-focused;
+    in property <[GameRow]> rows;
+    in property <int> focus-row;
+    callback edited(string);
+    callback columns-changed(int);
+    callback open-game(int);
+    focus-on-tab-navigation: false;
+    changed field-focused => {
+        if self.field-focused { field.focus(); } else { self.focus(); }
+    }
+    init => { if self.field-focused { field.focus(); } }
+    VerticalLayout {
+        padding-left: 48px;
+        padding-right: 48px;
+        padding-top: 20px;
+        spacing: 8px;
+        field := TextField {
+            opens-keyboard: true;
+            placeholder-text: @tr("Search your games");
+            text <=> root.query;
+            edited(text) => { root.edited(text); }
+        }
+        if root.query != "": TvGrid {
+            vertical-stretch: 1;
+            title: "";
+            rows: root.rows;
+            focus-row: root.focus-row;
+            empty-text: @tr("No games match.");
+            columns-changed(n) => { root.columns-changed(n); }
+            open-game(id) => { root.open-game(id); }
+        }
+        if root.query == "": Rectangle { vertical-stretch: 1; }
+    }
+}
