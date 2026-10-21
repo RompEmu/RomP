@@ -1,0 +1,17 @@
+import { LineEdit } from "std-widgets.slint";
+import { Pad } from "pad.slint";
+
+/// A LineEdit that tells TV mode when it has focus, so the on-screen keyboard can type into it.
+export component TextField inherits LineEdit {
+    in property <int> keyboard: 0;
+    in property <bool> opens-keyboard;
+    changed has-focus => {
+        if Pad.tv {
+            Pad.field(self.has-focus, self.keyboard, self.opens-keyboard, self.input-type == InputType.password);
+            Pad.field-text(self.text);
+        }
+    }
+    changed text => {
+        if Pad.tv && self.has-focus { Pad.field-text(self.text); }
+    }
+}
