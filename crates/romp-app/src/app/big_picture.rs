@@ -63,6 +63,7 @@ impl Controller {
             ui.set_big_picture_tiles(ModelRc::from(state.tiles_model.clone()));
         }
         ui.set_big_picture(true);
+        ui.global::<crate::Pad>().set_big_picture(true);
         ui.set_big_picture_tab(0);
         ui.set_big_picture_grid_open(false);
         ui.set_big_picture_row(-1);
@@ -85,6 +86,7 @@ impl Controller {
             return;
         }
         ui.set_big_picture(false);
+        ui.global::<crate::Pad>().set_big_picture(false);
         ui.set_big_picture_power_open(false);
         self.show_pointer(&ui, true);
         ui.window().set_fullscreen(false);
