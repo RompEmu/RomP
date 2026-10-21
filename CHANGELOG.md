@@ -31,6 +31,7 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 - A system can be installed in DOSBox Pure from RomP. On a DOS game's page, the arrow beside Play offers **Play and install a system**: start a bootable install CD that way and choose Install OS in DOSBox Pure's menu. The system is then there for every DOS game on this computer; it isn't sent to RomM. ([#52](https://github.com/RompEmu/RomP/issues/52))
 - Each emulator that draws through Vulkan has a **Graphics** setting in the Consoles part of Settings, to draw through OpenGL instead on a computer where Vulkan gives trouble. Vulkan stays the default, and ARMSX2 only draws through Vulkan.
 - TV mode, for a computer under the TV: the library goes full screen with shelves you move through with a controller (Continue playing, Recently added, each console and your collections), a page for each game with Resume, Start over, save states and achievements, and a power menu to sleep, restart or shut down the computer. Turn on Settings › General › Open in TV mode, use the TV button in the sidebar, or start RomP with `--tv`. F11 or Esc leaves it.
+- In TV mode, Settings, dialogs and signing in work with a controller too, with an on-screen keyboard for typing. A Search tab finds games, and signing in looks for your RomM server on the network, so there's no address to type.
 - Games keep the screen from dimming or locking on Windows and Linux too, not just on macOS.
 
 ### Fixed
@@ -43,6 +44,7 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 - A download that drops partway carries on by itself from where it stopped, instead of ending with "Could not reach the server" until you choose to download again. RomP tries again a few times, waiting a little longer each time, and for as long as a busy server asks it to.
 - A download picked up from where it stopped starts over when the game's file has changed on RomM since, instead of joining the first part of the old file to the rest of the new one.
 - Signing in to a server whose certificate this computer doesn't trust says so, instead of "Could not reach the server".
+- The shoulder buttons reach every Settings tab, not just the first four.
 
 ## [0.22.0] - 2026-11-15
 
