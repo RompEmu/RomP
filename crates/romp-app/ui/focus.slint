@@ -1,4 +1,5 @@
 import { Theme } from "theme.slint";
+import { Pad } from "pad.slint";
 
 export component KeyActivator inherits FocusScope {
     callback activate();
@@ -14,6 +15,6 @@ export component KeyActivator inherits FocusScope {
 }
 
 export component FocusRing inherits Rectangle {
-    border-width: 2px;
+    border-width: Pad.tv ? 4px : 2px;
     border-color: Theme.accent;
 }

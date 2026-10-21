@@ -1,0 +1,13 @@
+export global Pad {
+    in property <bool> tv;
+    callback step(int);
+
+    /// Up and Down move focus like Tab in TV mode; inside a popup this isn't reached, so the popup gets them.
+    public function capture(event: KeyEvent) -> EventResult {
+        if Pad.tv && (event.text == Key.UpArrow || event.text == Key.DownArrow) {
+            Pad.step(event.text == Key.UpArrow ? -1 : 1);
+            return accept;
+        }
+        return reject;
+    }
+}
