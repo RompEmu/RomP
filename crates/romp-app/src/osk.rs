@@ -129,6 +129,37 @@ pub fn shown(cap: Cap, shift: bool) -> String {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OskAction {
+    Move(Dir),
+    Press,
+    Delete,
+    Space,
+    Cycle,
+    CursorLeft,
+    CursorRight,
+    Done,
+    Nothing,
+}
+
+pub fn osk_action(button: u32) -> OskAction {
+    use crate::input::{A, B, DOWN, L, LEFT, R, RIGHT, START, UP, X, Y};
+    match button {
+        UP => OskAction::Move(Dir::Up),
+        DOWN => OskAction::Move(Dir::Down),
+        LEFT => OskAction::Move(Dir::Left),
+        RIGHT => OskAction::Move(Dir::Right),
+        A => OskAction::Press,
+        B => OskAction::Delete,
+        Y => OskAction::Space,
+        X => OskAction::Cycle,
+        L => OskAction::CursorLeft,
+        R => OskAction::CursorRight,
+        START => OskAction::Done,
+        _ => OskAction::Nothing,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -206,6 +237,19 @@ mod tests {
         k.col = 1;
         assert_eq!(k.press(), Typed::Insert(":".into()));
         assert_eq!(k.rows().len(), 6);
+    }
+
+    #[test]
+    fn controller_buttons_on_the_keyboard() {
+        use crate::input::{A, B, DOWN, L, R, START, X, Y};
+        assert_eq!(osk_action(DOWN), OskAction::Move(Dir::Down));
+        assert_eq!(osk_action(A), OskAction::Press);
+        assert_eq!(osk_action(B), OskAction::Delete);
+        assert_eq!(osk_action(Y), OskAction::Space);
+        assert_eq!(osk_action(X), OskAction::Cycle);
+        assert_eq!(osk_action(L), OskAction::CursorLeft);
+        assert_eq!(osk_action(R), OskAction::CursorRight);
+        assert_eq!(osk_action(START), OskAction::Done);
     }
 
     #[test]

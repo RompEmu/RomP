@@ -35,7 +35,6 @@ mod mapping;
 mod mouse;
 mod navigation;
 mod notifications;
-#[allow(dead_code)]
 mod osk;
 mod pad_keys;
 mod pad_labels;
