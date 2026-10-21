@@ -88,6 +88,7 @@ impl Controller {
         }
         ui.set_big_picture(false);
         ui.global::<crate::Pad>().set_big_picture(false);
+        self.osk_close();
         ui.set_big_picture_power_open(false);
         self.show_pointer(&ui, true);
         ui.window().set_fullscreen(false);

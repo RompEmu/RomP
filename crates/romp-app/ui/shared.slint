@@ -35,3 +35,6 @@ export component PadBadge inherits Rectangle {
             : @image-url("icons/pad-triangle.svg");
     }
 }
+
+export struct BigPictureKey { label: string, wide: bool, focused: bool }
+export struct BigPictureKeyRow { keys: [BigPictureKey] }

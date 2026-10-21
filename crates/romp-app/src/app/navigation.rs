@@ -3,7 +3,7 @@ use crate::gamepads::Button;
 use crate::gettext_noop;
 use crate::i18n::translate;
 use crate::input::{A, B, DOWN, L, LEFT, R, RIGHT, START, UP, X, Y};
-use crate::mapping::BUTTONS;
+use crate::mapping::{default_physical, BUTTONS};
 use crate::navigation::{move_in_grid, Dir};
 use crate::pad_keys::{Place, SETTINGS_SECTIONS};
 use crate::pad_labels::{badge, Badge, Family};
@@ -64,6 +64,8 @@ impl Controller {
         let place = self.pad_place(&ui);
         let shell = self.big_picture.get() && place.is_none();
         let hints = match (family, place) {
+            (Some(family), _) if self.osk.borrow().is_open() => osk_hints(family),
+            (None, _) if self.osk.borrow().is_open() => Vec::new(),
             _ if ui.get_dialog_open() || ui.get_remap_open() => Vec::new(),
             (Some(family), Some(place)) => pad_hints(place, family),
             (Some(family), None) if shell => big_picture_hints(self.big_picture_view(&ui), family),
@@ -103,6 +105,16 @@ impl Controller {
     fn nav_button(&self, button: u32) {
         let button = crate::mapping::as_seen(button, crate::i18n::rtl());
         let Some(ui) = self.ui() else { return };
+        if self.big_picture.get() && self.osk_button(button) {
+            return;
+        }
+        if self.big_picture.get()
+            && button == A
+            && self.osk.borrow().field_focused()
+            && self.osk_open()
+        {
+            return;
+        }
         if let Some(place) = self.pad_place(&ui) {
             return self.pad_button(button, place, &ui);
         }
@@ -582,7 +594,7 @@ fn big_picture_view_for(f: BigPictureFlags) -> BigPictureView {
 
 /// The buttons already arrive mirrored for right-to-left, which suits mirrored rows; rows that
 /// stay left to right need them back.
-fn visual_dir(dir: Dir, rtl: bool, mirrored: bool) -> Dir {
+pub(super) fn visual_dir(dir: Dir, rtl: bool, mirrored: bool) -> Dir {
     match dir {
         Dir::Left if rtl && !mirrored => Dir::Right,
         Dir::Right if rtl && !mirrored => Dir::Left,
@@ -640,6 +652,20 @@ fn pad_hints(place: Place, family: Family) -> Vec<Hint> {
         ));
     }
     hints
+}
+
+fn osk_hints(family: Family) -> Vec<Hint> {
+    let key = |button: Button| badge(family, button);
+    vec![
+        (vec![key(family.confirm())], gettext_noop!("Type")),
+        (vec![key(family.back())], gettext_noop!("Delete")),
+        (vec![key(default_physical(Y))], gettext_noop!("Space")),
+        (
+            vec![key(default_physical(X))],
+            gettext_noop!("Letters and symbols"),
+        ),
+        (vec![key(Button::Start)], gettext_noop!("Done")),
+    ]
 }
 
 fn keyboard_hints() -> Vec<Hint> {
@@ -840,6 +866,15 @@ mod tests {
         assert_eq!(big_picture_key(&key(Key::Escape)), Some(B));
         assert_eq!(big_picture_key(&key(Key::Tab)), Some(R));
         assert_eq!(big_picture_key("q"), None);
+    }
+
+    #[test]
+    fn keyboard_hints_follow_the_buttons_that_do_it() {
+        let hints = osk_hints(Family::Xbox);
+        assert_eq!(hints[0], (vec![Badge::Text("A")], "Type"));
+        assert_eq!(hints[2], (vec![Badge::Text("X")], "Space"));
+        assert_eq!(hints[3], (vec![Badge::Text("Y")], "Letters and symbols"));
+        assert_eq!(hints[4].1, "Done");
     }
 
     #[test]
