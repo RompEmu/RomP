@@ -1,6 +1,6 @@
 import { Locale, Row, Theme } from "theme.slint";
 import { Fact, GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey, Shot, FoundServer, TvKey, TvKeyRow, TvPowerItem, TvShelf, TvTile } from "shared.slint";
-import { FocusRing, KeyActivator } from "focus.slint";
+import { FocusRing, FocusTrap, KeyActivator } from "focus.slint";
 import { Pad } from "pad.slint";
 import { TextField } from "text_field.slint";
 import { TvKeyboard } from "tv/tv_keyboard.slint";
@@ -257,6 +257,8 @@ component Welcome inherits SetupFrame {
             clicked => { root.start(); }
         }
     }
+    property <bool> tv: Pad.tv;
+    changed tv => { if self.tv { start-button.focus(); } }
     init => { if Pad.tv { start-button.focus(); } }
 }
 
@@ -414,6 +416,8 @@ component Pairing inherits SetupFrame {
         Rectangle { horizontal-stretch: 1; }
         if root.failed: Button { text: @tr("Try again"); primary: true; clicked => { root.retry(); } }
     }
+    property <bool> tv: Pad.tv;
+    changed tv => { if self.tv { pairing-back.focus(); } }
     init => { if Pad.tv { pairing-back.focus(); } }
 }
 
@@ -2392,6 +2396,10 @@ component SettingsPage inherits FocusScope {
     init => { self.focus(); }
     changed section => { self.focus(); }
     changed ra-signed-in => { self.focus(); }
+    // A rebuilt list drops the control the controller was on; without focus the D-pad does nothing.
+    changed devices => { if Pad.tv { self.focus(); } }
+    changed looks => { if Pad.tv { self.focus(); } }
+    changed consoles => { if Pad.tv { self.focus(); } }
     capture-key-pressed(event) => { return Pad.capture(event); }
     key-pressed(event) => {
         if event.text == Key.Escape && !root.remap-open {
@@ -2940,78 +2948,80 @@ component RemapDialog inherits Rectangle {
                 }
                 return reject;
             }
-            remap-box := VerticalLayout {
-                padding: 20px;
-                spacing: 12px;
-                Text { horizontal-alignment: Locale.start; text: root.title; font-size: Theme.font-subtitle; font-weight: 700; }
-                Text { horizontal-alignment: Locale.start; text: root.hint; color: Theme.text-secondary; wrap: word-wrap; }
-                HorizontalLayout {
+            FocusTrap {
+                remap-box := VerticalLayout {
+                    padding: 20px;
                     spacing: 12px;
-                    alignment: stretch;
-                    if root.console-shown: VerticalLayout {
-                        horizontal-stretch: 1;
-                        alignment: start;
-                        spacing: 6px;
-                        Text { horizontal-alignment: Locale.start; text: @tr("Controls for"); color: Theme.text-secondary; }
-                        ConsolePicker {
-                            choices: root.consoles;
-                            current: root.console-name;
-                            selected: root.console;
-                            search(query) => { root.console-search(query); }
-                            chosen(i) => {
-                                root.console-chosen(i);
-                                remap-keys.focus();
-                            }
-                        }
-                    }
-                    if root.labels-shown: VerticalLayout {
-                        horizontal-stretch: 1;
-                        alignment: start;
-                        spacing: 6px;
-                        Text { horizontal-alignment: Locale.start; text: @tr("Button labels"); color: Theme.text-secondary; }
-                        ComboBox {
-                            height: 36px;
-                            model: root.label-choices;
-                            current-index: root.labels;
-                            selected => { root.labels-chosen(self.current-index); }
-                        }
-                        Text {
-                            horizontal-alignment: Locale.start;
-                            text: @tr("For controllers that say they're another kind.");
-                            color: Theme.text-muted;
-                            font-size: Theme.font-small;
-                            wrap: word-wrap;
-                        }
-                    }
-                }
-                ScrollView {
-                    vertical-stretch: 1;
-                    min-height: 200px;
-                    preferred-height: remap-list.preferred-height;
-                    content-width: self.visible-width;
-                    content-height: remap-list.preferred-height;
-                    remap-list := VerticalLayout {
-                        width: parent.width;
-                        for row[i] in root.rows: SettingRow {
-                            divider: i > 0;
-                            label: row.name;
-                            highlight: row.waiting;
-                            Button {
-                                width: 190px;
-                                text: row.waiting ? @tr("Press…") : row.binding;
-                                clicked => {
-                                    root.pick(i);
+                    Text { horizontal-alignment: Locale.start; text: root.title; font-size: Theme.font-subtitle; font-weight: 700; }
+                    Text { horizontal-alignment: Locale.start; text: root.hint; color: Theme.text-secondary; wrap: word-wrap; }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        alignment: stretch;
+                        if root.console-shown: VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: start;
+                            spacing: 6px;
+                            Text { horizontal-alignment: Locale.start; text: @tr("Controls for"); color: Theme.text-secondary; }
+                            ConsolePicker {
+                                choices: root.consoles;
+                                current: root.console-name;
+                                selected: root.console;
+                                search(query) => { root.console-search(query); }
+                                chosen(i) => {
+                                    root.console-chosen(i);
                                     remap-keys.focus();
                                 }
                             }
                         }
+                        if root.labels-shown: VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: start;
+                            spacing: 6px;
+                            Text { horizontal-alignment: Locale.start; text: @tr("Button labels"); color: Theme.text-secondary; }
+                            ComboBox {
+                                height: 36px;
+                                model: root.label-choices;
+                                current-index: root.labels;
+                                selected => { root.labels-chosen(self.current-index); }
+                            }
+                            Text {
+                                horizontal-alignment: Locale.start;
+                                text: @tr("For controllers that say they're another kind.");
+                                color: Theme.text-muted;
+                                font-size: Theme.font-small;
+                                wrap: word-wrap;
+                            }
+                        }
                     }
-                }
-                Row {
-                    spacing: 10px;
-                    Button { text: @tr("Reset to default"); clicked => { root.reset(); } }
-                    Rectangle { horizontal-stretch: 1; }
-                    Button { text: @tr("Done"); primary: true; clicked => { root.close(); } }
+                    ScrollView {
+                        vertical-stretch: 1;
+                        min-height: 200px;
+                        preferred-height: remap-list.preferred-height;
+                        content-width: self.visible-width;
+                        content-height: remap-list.preferred-height;
+                        remap-list := VerticalLayout {
+                            width: parent.width;
+                            for row[i] in root.rows: SettingRow {
+                                divider: i > 0;
+                                label: row.name;
+                                highlight: row.waiting;
+                                Button {
+                                    width: 190px;
+                                    text: row.waiting ? @tr("Press…") : row.binding;
+                                    clicked => {
+                                        root.pick(i);
+                                        remap-keys.focus();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Row {
+                        spacing: 10px;
+                        Button { text: @tr("Reset to default"); clicked => { root.reset(); } }
+                        Rectangle { horizontal-stretch: 1; }
+                        Button { text: @tr("Done"); primary: true; clicked => { root.close(); } }
+                    }
                 }
             }
         }
@@ -3048,26 +3058,28 @@ component Dialog inherits Rectangle {
             border-radius: 10px;
             border-width: 1px;
             border-color: Theme.surface-selected;
-            box := VerticalLayout {
-                padding: 20px;
-                spacing: 12px;
-                Text { horizontal-alignment: Locale.start; text: root.title; font-size: Theme.font-subtitle; font-weight: 700; }
-                if root.message != "": Text { horizontal-alignment: Locale.start; text: root.message; color: Theme.text-secondary; wrap: word-wrap; }
-                if root.asks-name: TextField {
-                    opens-keyboard: true;
-                    text <=> root.value;
-                    accepted => { if root.value != "" { root.accepted(root.value); } }
-                    init => { self.focus(); }
-                }
-                Row {
-                    alignment: end;
-                    spacing: 10px;
-                    Button { text: @tr("Cancel"); clicked => { root.cancelled(); } }
-                    Button {
-                        text: root.confirm-label;
-                        primary: !root.destructive;
-                        enabled: !root.asks-name || root.value != "";
-                        clicked => { root.accepted(root.value); }
+            FocusTrap {
+                box := VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Text { horizontal-alignment: Locale.start; text: root.title; font-size: Theme.font-subtitle; font-weight: 700; }
+                    if root.message != "": Text { horizontal-alignment: Locale.start; text: root.message; color: Theme.text-secondary; wrap: word-wrap; }
+                    if root.asks-name: TextField {
+                        opens-keyboard: true;
+                        text <=> root.value;
+                        accepted => { if root.value != "" { root.accepted(root.value); } }
+                        init => { self.focus(); }
+                    }
+                    Row {
+                        alignment: end;
+                        spacing: 10px;
+                        Button { text: @tr("Cancel"); clicked => { root.cancelled(); } }
+                        Button {
+                            text: root.confirm-label;
+                            primary: !root.destructive;
+                            enabled: !root.asks-name || root.value != "";
+                            clicked => { root.accepted(root.value); }
+                        }
                     }
                 }
             }

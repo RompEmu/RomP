@@ -1,5 +1,7 @@
 export global Pad {
     in property <bool> tv;
+    /// The way the controller last moved focus: -1 back, 1 forward.
+    in property <int> last-step;
     callback step(int);
     callback field(bool, int, bool, bool);
     callback field-text(string);
