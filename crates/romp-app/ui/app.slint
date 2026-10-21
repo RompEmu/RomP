@@ -1,5 +1,5 @@
 import { Locale, Row, Theme } from "theme.slint";
-import { Fact, GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey, Shot, TvKey, TvKeyRow, TvPowerItem, TvShelf, TvTile } from "shared.slint";
+import { Fact, GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey, Shot, FoundServer, TvKey, TvKeyRow, TvPowerItem, TvShelf, TvTile } from "shared.slint";
 import { FocusRing, KeyActivator } from "focus.slint";
 import { Pad } from "pad.slint";
 import { TextField } from "text_field.slint";
@@ -321,6 +321,44 @@ component Connect inherits SetupFrame {
         }
     }
     init => { url.focus(); }
+}
+
+component FindServer inherits SetupFrame {
+    in property <[FoundServer]> servers;
+    in property <bool> finding;
+    callback look();
+    callback chosen(int);
+    callback type-address();
+    step: 1;
+    content-width: 460px;
+    SetupTitle {
+        title: @tr("Find your RomM server");
+        subtitle: root.finding ? @tr("Looking on this network…")
+            : root.servers.length == 0 ? @tr("No RomM server found on this network.")
+            : @tr("Choose your server.");
+    }
+    VerticalLayout {
+        spacing: 8px;
+        padding-bottom: 24px;
+        for server[i] in root.servers: Button {
+            text: server.name + "  ·  " + server.address + "  ·  RomM " + server.version;
+            clicked => { root.chosen(i); }
+        }
+        if root.finding: Row {
+            alignment: center;
+            Spinner { indeterminate: true; width: 24px; height: 24px; }
+        }
+    }
+    Row {
+        spacing: 10px;
+        Button { text: @tr("Look again"); enabled: !root.finding; clicked => { root.look(); } }
+        Rectangle { horizontal-stretch: 1; }
+        type-button := Button { text: @tr("Type an address"); clicked => { root.type-address(); } }
+    }
+    init => {
+        root.look();
+        type-button.focus();
+    }
 }
 
 component Pairing inherits SetupFrame {
@@ -3316,7 +3354,7 @@ component AboutDialog inherits Rectangle {
     }
 }
 
-export { Fact, GameCard, GameRow, NotificationRow, PadHint, PadKey, Shot, TvKey, TvKeyRow, TvPowerItem, TvShelf, TvTile }
+export { FoundServer, Fact, GameCard, GameRow, NotificationRow, PadHint, PadKey, Shot, TvKey, TvKeyRow, TvPowerItem, TvShelf, TvTile }
 
 export component AppWindow inherits Window {
     default-font-family: Locale.font;
@@ -3352,6 +3390,11 @@ export component AppWindow inherits Window {
     callback copy-link();
     callback open-link();
     callback cancel-pairing();
+    in property <[FoundServer]> servers;
+    in property <bool> finding;
+    callback find-servers();
+    callback server-chosen(int);
+    callback type-address();
     callback retry-pairing();
 
     in property <string> user-label;
@@ -3666,7 +3709,7 @@ export component AppWindow inherits Window {
     if root.screen == 5: Welcome {
         icon: root.app-icon;
         has-icon: root.has-app-icon;
-        start => { root.screen = 0; }
+        start => { root.screen = root.tv ? 6 : 0; }
     }
     if root.screen == 0: Connect {
         icon: root.app-icon;
@@ -3675,9 +3718,18 @@ export component AppWindow inherits Window {
         error: root.connect-error;
         keychain-missing: root.keychain-missing;
         busy: root.busy;
-        can-go-back: root.first-run;
+        can-go-back: root.first-run || root.tv;
         connect => { root.connect(); }
-        back => { root.screen = 5; }
+        back => { root.screen = root.tv ? 6 : 5; }
+    }
+    if root.screen == 6: FindServer {
+        icon: root.app-icon;
+        has-icon: root.has-app-icon;
+        servers: root.servers;
+        finding: root.finding;
+        look => { root.find-servers(); }
+        chosen(i) => { root.server-chosen(i); }
+        type-address => { root.type-address(); }
     }
     if root.screen == 1: Pairing {
         icon: root.app-icon;
