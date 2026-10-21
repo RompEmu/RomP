@@ -1,3 +1,4 @@
+use super::tv::{BAR_ITEMS, TAB_SEARCH, TV_TABS};
 use super::{with_controller, Controller, SCREEN_GAME, SCREEN_LIBRARY, SCREEN_SETTINGS};
 use crate::gamepads::Button;
 use crate::gettext_noop;
@@ -196,6 +197,7 @@ impl Controller {
             in_bar: ui.get_tv_in_bar(),
             grid_open: ui.get_tv_grid_open(),
             tab: ui.get_tv_tab(),
+            search_field: ui.get_tv_search_field(),
         })
     }
 
@@ -242,8 +244,8 @@ impl Controller {
         if !matches!(view, TvView::Power | TvView::Notifications) {
             match button {
                 L | R => {
-                    let tab =
-                        (ui.get_tv_tab() + tab_step(button, crate::i18n::rtl())).rem_euclid(3);
+                    let tab = (ui.get_tv_tab() + tab_step(button, crate::i18n::rtl()))
+                        .rem_euclid(TV_TABS);
                     if ui.get_screen() == SCREEN_GAME {
                         self.tv_back_from_game();
                     }
@@ -251,6 +253,7 @@ impl Controller {
                     return;
                 }
                 START => return self.open_settings(),
+                X if view != TvView::Game => return self.tv_tab_clicked(TAB_SEARCH),
                 _ => {}
             }
         }
@@ -277,9 +280,14 @@ impl Controller {
             }
             TvView::Bar => match (button, dir.map(|d| visual_dir(d, rtl, false))) {
                 (_, Some(Dir::Left)) => ui.set_tv_bar_item((ui.get_tv_bar_item() - 1).max(0)),
-                (_, Some(Dir::Right)) => ui.set_tv_bar_item((ui.get_tv_bar_item() + 1).min(5)),
+                (_, Some(Dir::Right)) => {
+                    ui.set_tv_bar_item((ui.get_tv_bar_item() + 1).min(BAR_ITEMS - 1));
+                }
                 (_, Some(Dir::Down)) => {
                     ui.set_tv_in_bar(false);
+                    if ui.get_tv_tab() == TAB_SEARCH {
+                        ui.set_tv_search_field(true);
+                    }
                     if ui.get_tv_tab() == 0 && !ui.get_tv_grid_open() {
                         self.tv_move_home(Dir::Down);
                     }
@@ -349,6 +357,42 @@ impl Controller {
                         }
                     }
                     (B, _) => self.close_tv_grid(),
+                    _ => {}
+                }
+            }
+            TvView::SearchField => match (button, dir) {
+                (_, Some(Dir::Up)) => {
+                    ui.set_tv_search_field(false);
+                    ui.set_tv_in_bar(true);
+                    ui.set_tv_bar_item(TAB_SEARCH);
+                }
+                (_, Some(Dir::Down)) => self.tv_search_results(),
+                (A, _) => {
+                    self.osk_open();
+                }
+                (B, _) => self.tv_tab_clicked(0),
+                _ => {}
+            },
+            TvView::SearchResults => {
+                let columns = self.library.borrow().columns.max(1);
+                match (button, dir) {
+                    (_, Some(Dir::Up)) if self.nav_card.get().unwrap_or(0) < columns => {
+                        ui.set_tv_search_field(true);
+                    }
+                    (_, Some(dir)) => {
+                        self.move_card(dir);
+                        self.tv_grid_covers();
+                    }
+                    (A, _) => {
+                        let id = self
+                            .nav_card
+                            .get()
+                            .and_then(|i| self.library.borrow().games.get(i).map(|g| g.id));
+                        if let Some(id) = id {
+                            self.open_game(id);
+                        }
+                    }
+                    (B, _) => ui.set_tv_search_field(true),
                     _ => {}
                 }
             }
@@ -550,6 +594,8 @@ pub(super) enum TvView {
     Game,
     Bar,
     Power,
+    SearchField,
+    SearchResults,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -560,6 +606,7 @@ struct TvFlags {
     in_bar: bool,
     grid_open: bool,
     tab: i32,
+    search_field: bool,
 }
 
 fn tv_view_for(f: TvFlags) -> TvView {
@@ -573,6 +620,10 @@ fn tv_view_for(f: TvFlags) -> TvView {
         TvView::Bar
     } else if f.grid_open {
         TvView::Grid
+    } else if f.tab == TAB_SEARCH && f.search_field {
+        TvView::SearchField
+    } else if f.tab == TAB_SEARCH {
+        TvView::SearchResults
     } else if f.tab != 0 {
         TvView::Tiles
     } else {
@@ -620,6 +671,15 @@ fn tv_hints(view: TvView, family: Family) -> Vec<Hint> {
             (back, gettext_noop!("Close")),
         ],
         TvView::Notifications => vec![(back, gettext_noop!("Close"))],
+        TvView::SearchField => vec![
+            (confirm, gettext_noop!("Type")),
+            (back, gettext_noop!("Back")),
+        ],
+        TvView::SearchResults => vec![
+            (confirm, gettext_noop!("Open")),
+            (back, gettext_noop!("Back")),
+            (tabs, gettext_noop!("Switch tabs")),
+        ],
     }
 }
 
@@ -770,6 +830,7 @@ mod tests {
             in_bar: false,
             grid_open: false,
             tab: 0,
+            search_field: false,
         }
     }
 
@@ -819,6 +880,52 @@ mod tests {
             ..on_home()
         };
         assert_eq!(tv_view_for(game), TvView::Game);
+    }
+
+    #[test]
+    fn the_search_tab_has_a_field_and_results() {
+        let search = TvFlags {
+            tab: 3,
+            search_field: true,
+            ..on_home()
+        };
+        assert_eq!(tv_view_for(search), TvView::SearchField);
+        assert_eq!(
+            tv_view_for(TvFlags {
+                search_field: false,
+                ..search
+            }),
+            TvView::SearchResults
+        );
+        assert_eq!(
+            tv_view_for(TvFlags {
+                in_bar: true,
+                ..search
+            }),
+            TvView::Bar
+        );
+        assert_eq!(
+            tv_view_for(TvFlags {
+                tab: 1,
+                ..on_home()
+            }),
+            TvView::Tiles
+        );
+    }
+
+    #[test]
+    fn search_hints() {
+        let actions = |view| {
+            tv_hints(view, Family::Xbox)
+                .into_iter()
+                .map(|(_, a)| a)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(actions(TvView::SearchField), ["Type", "Back"]);
+        assert_eq!(
+            actions(TvView::SearchResults),
+            ["Open", "Back", "Switch tabs"]
+        );
     }
 
     #[test]
