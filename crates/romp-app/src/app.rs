@@ -47,12 +47,13 @@ const OFFLINE_RETRY: Duration = Duration::from_secs(60);
 const RESTORE_SCROLL_FOR: Duration = Duration::from_secs(3);
 const SORT_KEY: &str = "sort";
 
-const SCREEN_CONNECT: i32 = 0;
-const SCREEN_PAIRING: i32 = 1;
-const SCREEN_LIBRARY: i32 = 2;
-const SCREEN_GAME: i32 = 3;
-const SCREEN_SETTINGS: i32 = 4;
-const SCREEN_WELCOME: i32 = 5;
+pub(crate) const SCREEN_CONNECT: i32 = 0;
+pub(crate) const SCREEN_PAIRING: i32 = 1;
+pub(crate) const SCREEN_LIBRARY: i32 = 2;
+pub(crate) const SCREEN_GAME: i32 = 3;
+pub(crate) const SCREEN_SETTINGS: i32 = 4;
+pub(crate) const SCREEN_WELCOME: i32 = 5;
+pub(crate) const SCREEN_FIND: i32 = 6;
 
 struct Shared {
     rt: Runtime,
