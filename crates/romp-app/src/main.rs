@@ -15,7 +15,6 @@ mod cores;
 mod covers;
 mod credentials;
 mod details;
-#[allow(dead_code)]
 mod discover;
 mod dock;
 mod download;

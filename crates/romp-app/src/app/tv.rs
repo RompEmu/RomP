@@ -1,4 +1,7 @@
-use super::{on_ui, with_controller, Controller, SCREEN_GAME, SCREEN_LIBRARY, SCREEN_SETTINGS};
+use super::{
+    on_ui, with_controller, Controller, SCREEN_CONNECT, SCREEN_FIND, SCREEN_GAME, SCREEN_LIBRARY,
+    SCREEN_SETTINGS,
+};
 use crate::i18n::translate;
 use crate::restore::{Observed, Placement, WINDOW_KEY};
 use crate::store::{CollectionKind, GameFilter, Scope, SortOrder};
@@ -94,6 +97,10 @@ impl Controller {
         self.osk_close();
         if ui.get_tv_tab() == TAB_SEARCH {
             self.clear_tv_search();
+        }
+        if ui.get_screen() == SCREEN_FIND {
+            self.stop_finding();
+            ui.set_screen(SCREEN_CONNECT);
         }
         ui.set_tv_power_open(false);
         self.show_pointer(&ui, true);

@@ -1,4 +1,6 @@
-use super::{with_controller, Controller, SCREEN_CONNECT, SCREEN_PAIRING, SCREEN_WELCOME};
+use super::{
+    with_controller, Controller, SCREEN_CONNECT, SCREEN_FIND, SCREEN_PAIRING, SCREEN_WELCOME,
+};
 use crate::pad_keys::{pad_key, place_for, PadKey, Place, SETTINGS_SECTIONS};
 use slint::platform::{Key, WindowEvent};
 use slint::{ComponentHandle, SharedString};
@@ -42,7 +44,11 @@ impl Controller {
     fn setup_back(&self, ui: &crate::AppWindow) {
         match ui.get_screen() {
             SCREEN_PAIRING => self.cancel_pairing(),
-            SCREEN_CONNECT => ui.set_screen(SCREEN_WELCOME),
+            SCREEN_CONNECT => ui.set_screen(SCREEN_FIND),
+            SCREEN_FIND => {
+                self.stop_finding();
+                ui.set_screen(SCREEN_WELCOME);
+            }
             _ => {}
         }
     }
