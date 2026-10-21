@@ -19,12 +19,15 @@ impl Controller {
         )
     }
 
+    /// A key RomP types itself mustn't come back as a controller press when nothing takes it.
     pub(super) fn press_key(&self, text: SharedString) {
         let Some(ui) = self.ui() else { return };
+        let outer = self.pressing.replace(true);
         ui.window()
             .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
         ui.window()
             .dispatch_event(WindowEvent::KeyReleased { text });
+        self.pressing.set(outer);
     }
 
     pub(super) fn pad_button(&self, button: u32, place: Place, ui: &crate::AppWindow) {
@@ -55,6 +58,9 @@ impl Controller {
 
     /// Runs after the arrow key's own dispatch, which is still under way when this is called.
     pub(super) fn pad_step(&self, step: i32) {
+        if let Some(ui) = self.ui() {
+            ui.global::<crate::Pad>().set_last_step(step.signum());
+        }
         let key = if step < 0 { Key::Backtab } else { Key::Tab };
         slint::Timer::single_shot(Duration::ZERO, move || {
             with_controller(|c| c.press_key(char::from(key).into()));
