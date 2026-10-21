@@ -82,11 +82,12 @@ export component TvShell inherits FocusScope {
             BarItem { text: @tr("Home"); selected: root.tab == 0; focused: root.bar-focused && root.bar-item == 0; clicked => { root.bar-clicked(0); } }
             BarItem { text: @tr("Consoles"); selected: root.tab == 1; focused: root.bar-focused && root.bar-item == 1; clicked => { root.bar-clicked(1); } }
             BarItem { text: @tr("Collections"); selected: root.tab == 2; focused: root.bar-focused && root.bar-item == 2; clicked => { root.bar-clicked(2); } }
+            BarItem { text: @tr("Search"); selected: root.tab == 3; focused: root.bar-focused && root.bar-item == 3; clicked => { root.bar-clicked(3); } }
             Rectangle { horizontal-stretch: 1; }
             if root.activity != "": Text { text: root.activity; color: Theme.text-secondary; vertical-alignment: center; }
-            BarItem { text: @tr("Notifications"); has-icon: true; icon: @image-url("../icons/bell.svg"); badge: root.unread; focused: root.bar-focused && root.bar-item == 3; clicked => { root.bar-clicked(3); } }
-            BarItem { text: @tr("Settings"); has-icon: true; icon: @image-url("../icons/settings.svg"); focused: root.bar-focused && root.bar-item == 4; clicked => { root.bar-clicked(4); } }
-            BarItem { text: @tr("Power"); has-icon: true; icon: @image-url("../icons/power.svg"); focused: root.bar-focused && root.bar-item == 5; clicked => { root.bar-clicked(5); } }
+            BarItem { text: @tr("Notifications"); has-icon: true; icon: @image-url("../icons/bell.svg"); badge: root.unread; focused: root.bar-focused && root.bar-item == 4; clicked => { root.bar-clicked(4); } }
+            BarItem { text: @tr("Settings"); has-icon: true; icon: @image-url("../icons/settings.svg"); focused: root.bar-focused && root.bar-item == 5; clicked => { root.bar-clicked(5); } }
+            BarItem { text: @tr("Power"); has-icon: true; icon: @image-url("../icons/power.svg"); focused: root.bar-focused && root.bar-item == 6; clicked => { root.bar-clicked(6); } }
             Text { text: root.clock; font-size: Theme.font-subtitle; color: Theme.text-secondary; vertical-alignment: center; }
         }
         if root.offline: Text {

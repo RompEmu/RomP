@@ -11,6 +11,7 @@ import { TvHome } from "tv/tv_home.slint";
 import { TvGrid, TvTiles } from "tv/tv_grid.slint";
 import { TvGame } from "tv/tv_game.slint";
 import { TvPower } from "tv/tv_power.slint";
+import { TvSearch } from "tv/tv_search.slint";
 import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, ProgressIndicator, ScrollView, Slider, Spinner, Switch } from "std-widgets.slint";
 
 export struct SidebarEntry { header: bool, key: string, name: string, initial: string, count: int, icon: image, has-icon: bool, tint: bool, glyph: string, expanded: bool, can-add: bool, editable: bool, note: bool }
@@ -3424,6 +3425,7 @@ export component AppWindow inherits Window {
     in-out property <bool> tv;
     in-out property <int> tv-tab;
     in property <bool> tv-grid-open;
+    in property <bool> tv-search-field;
     in property <string> tv-grid-title;
     in property <[TvShelf]> tv-shelves;
     in property <int> tv-row: -1;
@@ -3977,6 +3979,15 @@ export component AppWindow inherits Window {
             button-clicked(id) => { root.tv-game-button(id); }
             panel-clicked(i) => { root.tv-game-panel-clicked(i); }
         }
+        if root.screen == 2 && !root.tv-grid-open && root.tv-tab == 3: TvSearch {
+            query <=> root.search;
+            field-focused: root.tv-search-field && !root.tv-in-bar;
+            rows: root.rows;
+            focus-row: root.grid-focus-row;
+            edited(text) => { root.search-edited(text); }
+            columns-changed(n) => { root.columns-changed(n); }
+            open-game(id) => { root.open-game(id); }
+        }
         if root.screen == 2 && root.tv-grid-open: TvGrid {
             title: root.tv-grid-title;
             rows: root.rows;
@@ -3994,7 +4005,7 @@ export component AppWindow inherits Window {
             has-hero-art: root.tv-has-hero-art;
             shelf-clicked(row, i) => { root.tv-shelf-clicked(row, i); }
         }
-        if root.screen == 2 && !root.tv-grid-open && root.tv-tab != 0: TvTiles {
+        if root.screen == 2 && !root.tv-grid-open && (root.tv-tab == 1 || root.tv-tab == 2): TvTiles {
             title: root.tv-tab == 1 ? @tr("Consoles") : @tr("Collections");
             tiles: root.tv-tiles;
             focus-row: root.tv-tiles-row;
