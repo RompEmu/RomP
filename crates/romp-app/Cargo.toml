@@ -24,6 +24,7 @@ sdl3-sys = { version = "0.7", features = ["no-sdl-audio", "no-sdl-camera", "no-s
 # librashader takes our GL context, so this has to be the glow librashader uses. Dependabot skips its breaking updates.
 glow = "0.17"
 httpdate = "1"
+if-addrs = "0.15"
 image = { version = "0.25", default-features = false, features = ["ico", "jpeg", "png", "webp"] }
 getrandom = "0.4"
 keyring = "4"
@@ -43,7 +44,7 @@ slint = { version = "1", features = ["unstable-winit-030"] }
 sys-locale = "0.3"
 thiserror = "2"
 toml = "1.1"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "fs"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "fs", "net"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "handshake", "rustls-tls-native-roots"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std"] }
