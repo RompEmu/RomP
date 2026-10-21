@@ -5,13 +5,13 @@ use crate::i18n::translate;
 use crate::input::{A, B, DOWN, L, LEFT, R, RIGHT, START, UP, X, Y};
 use crate::mapping::BUTTONS;
 use crate::navigation::{move_in_grid, Dir};
+use crate::pad_keys::SETTINGS_SECTIONS;
 use crate::pad_labels::{badge, Badge, Family};
 use slint::platform::Key;
 use slint::ComponentHandle;
 use slint::{Model, ModelRc, Timer, TimerMode, VecModel};
 use std::time::{Duration, Instant};
 
-const SETTINGS_SECTIONS: i32 = 4;
 const DPAD: u16 = 1 << UP | 1 << DOWN | 1 << LEFT | 1 << RIGHT;
 
 impl Controller {
