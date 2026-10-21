@@ -1,7 +1,9 @@
 import { Locale, Row, Theme } from "theme.slint";
-import { Fact, GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey, Shot, TvPowerItem, TvShelf, TvTile } from "shared.slint";
+import { Fact, GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey, Shot, TvKey, TvKeyRow, TvPowerItem, TvShelf, TvTile } from "shared.slint";
 import { FocusRing, KeyActivator } from "focus.slint";
 import { Pad } from "pad.slint";
+import { TextField } from "text_field.slint";
+import { TvKeyboard } from "tv/tv_keyboard.slint";
 import { AchievementItem, AchievementRow } from "achievements.slint";
 import { SlotCard, SlotPicture } from "slots.slint";
 import { TvShell } from "tv/tv.slint";
@@ -273,7 +275,9 @@ component Connect inherits SetupFrame {
     VerticalLayout {
         spacing: 8px;
         padding-bottom: 24px;
-        url := LineEdit {
+        url := TextField {
+            keyboard: 2;
+            opens-keyboard: true;
             placeholder-text: "romm.example.com";
             text <=> root.server-url;
             enabled: !root.busy;
@@ -2561,13 +2565,13 @@ component SettingsPage inherits FocusScope {
                                 label: @tr("Sign in");
                                 detail: root.ra-status != "" ? root.ra-status : @tr("Earn achievements while you play. RomP keeps a sign-in token, not your password.");
                                 detail-color: root.ra-status != "" && !root.ra-busy ? Theme.danger : Theme.text-muted;
-                                LineEdit {
+                                TextField {
                                     width: 150px;
                                     placeholder-text: @tr("Username");
                                     text <=> root.ra-username-input;
                                     enabled: !root.ra-busy;
                                 }
-                                LineEdit {
+                                TextField {
                                     width: 150px;
                                     placeholder-text: @tr("Password");
                                     input-type: password;
@@ -3010,7 +3014,8 @@ component Dialog inherits Rectangle {
                 spacing: 12px;
                 Text { horizontal-alignment: Locale.start; text: root.title; font-size: Theme.font-subtitle; font-weight: 700; }
                 if root.message != "": Text { horizontal-alignment: Locale.start; text: root.message; color: Theme.text-secondary; wrap: word-wrap; }
-                if root.asks-name: LineEdit {
+                if root.asks-name: TextField {
+                    opens-keyboard: true;
                     text <=> root.value;
                     accepted => { if root.value != "" { root.accepted(root.value); } }
                     init => { self.focus(); }
@@ -3310,7 +3315,7 @@ component AboutDialog inherits Rectangle {
     }
 }
 
-export { Fact, GameCard, GameRow, NotificationRow, PadHint, PadKey, Shot, TvPowerItem, TvShelf, TvTile }
+export { Fact, GameCard, GameRow, NotificationRow, PadHint, PadKey, Shot, TvKey, TvKeyRow, TvPowerItem, TvShelf, TvTile }
 
 export component AppWindow inherits Window {
     default-font-family: Locale.font;
@@ -3597,6 +3602,9 @@ export component AppWindow inherits Window {
     in property <float> grid-focus-bottom;
     in property <[PadHint]> pad-hints;
     in property <bool> dialog-open;
+    in property <bool> osk-open;
+    in property <[TvKeyRow]> osk-rows;
+    in property <string> osk-text;
     in property <string> dialog-title;
     in property <string> dialog-message;
     in property <bool> dialog-asks-name;
@@ -3905,7 +3913,7 @@ export component AppWindow inherits Window {
         reset => { root.remap-reset(); }
         close => { root.remap-close(); }
     }
-    if root.pad-hints.length > 0 && !root.dialog-open: Rectangle {
+    if root.pad-hints.length > 0 && !root.dialog-open && !root.osk-open: Rectangle {
         x: Locale.rtl ? 16px : parent.width - self.width - 16px;
         y: parent.height - self.height - 12px;
         width: hints-row.preferred-width;
@@ -4034,5 +4042,11 @@ export component AppWindow inherits Window {
         destructive: root.dialog-destructive;
         accepted(value) => { root.dialog-accepted(value); }
         cancelled => { root.dialog-cancelled(); }
+    }
+    if root.osk-open: TvKeyboard {
+        y: parent.height - self.height;
+        rows: root.osk-rows;
+        text: root.osk-text;
+        hints: root.pad-hints;
     }
 }

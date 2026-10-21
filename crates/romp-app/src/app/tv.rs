@@ -88,6 +88,7 @@ impl Controller {
         }
         ui.set_tv(false);
         ui.global::<crate::Pad>().set_tv(false);
+        self.osk_close();
         ui.set_tv_power_open(false);
         self.show_pointer(&ui, true);
         ui.window().set_fullscreen(false);

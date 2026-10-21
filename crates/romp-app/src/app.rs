@@ -6,6 +6,7 @@ mod installs;
 mod navigation;
 mod notifications;
 mod play_status;
+mod osk;
 mod pad_keys;
 mod save_sync;
 mod screenshots;
@@ -173,6 +174,7 @@ struct Controller {
     remap_console: RefCell<Option<String>>,
     remap_consoles: RefCell<Vec<(String, String)>>,
     remap_console_query: RefCell<String>,
+    osk: RefCell<osk::OskState>,
     nav_card: Cell<Option<usize>>,
     nav_repeat: RefCell<crate::navigation::Repeater>,
     pad_hints: RefCell<Vec<navigation::Hint>>,
@@ -310,6 +312,7 @@ pub fn run(tv: bool) -> anyhow::Result<()> {
         remap_console: RefCell::new(None),
         remap_consoles: RefCell::new(Vec::new()),
         remap_console_query: RefCell::new(String::new()),
+        osk: RefCell::default(),
         nav_card: Cell::new(None),
         nav_repeat: RefCell::default(),
         pad_hints: RefCell::default(),
@@ -488,8 +491,12 @@ impl Controller {
         ui.on_play_game_installing(|| with_controller(|c| c.play_game_installing()));
         ui.on_tv_start_over(|| with_controller(|c| c.start_over()));
         ui.on_enter_tv(|| with_controller(|c| c.enter_tv()));
-        ui.global::<crate::Pad>()
-            .on_step(|step| with_controller(|c| c.pad_step(step)));
+        let pad = ui.global::<crate::Pad>();
+        pad.on_step(|step| with_controller(|c| c.pad_step(step)));
+        pad.on_field(|focused, layout, opens, password| {
+            with_controller(|c| c.osk_field(focused, layout, opens, password));
+        });
+        pad.on_field_text(|text| with_controller(|c| c.osk_field_text(text.to_string())));
         ui.on_tv_shelf_clicked(|row, i| {
             with_controller(|c| c.tv_shelf_clicked(row.max(0) as usize, i.max(0) as usize));
         });
