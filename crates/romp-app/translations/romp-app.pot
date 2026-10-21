@@ -88,6 +88,30 @@ msgid "Continue"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+msgid "Find your RomM server"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Looking on this network…"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "No RomM server found on this network."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Choose your server."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Look again"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Type an address"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "Approve {}"
 msgstr ""
 
@@ -296,7 +320,7 @@ msgstr ""
 msgid "Loading your library…"
 msgstr ""
 
-#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint crates/romp-app/ui/tv/tv_search.slint
 msgid "No games match."
 msgstr ""
 
@@ -845,7 +869,7 @@ msgstr ""
 msgid "Library"
 msgstr ""
 
-#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint crates/romp-app/ui/tv/tv.slint
 msgid "Search"
 msgstr ""
 
@@ -1020,6 +1044,10 @@ msgstr ""
 
 #: crates/romp-app/ui/tv/tv_power.slint
 msgid "Press again to {}"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_search.slint
+msgid "Search your games"
 msgstr ""
 
 #: crates/romp-app/ui/tv/tv.slint
