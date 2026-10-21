@@ -1,8 +1,9 @@
 use super::{on_ui, with_controller, Controller, SCREEN_GAME, SCREEN_LIBRARY, SCREEN_SETTINGS};
+use crate::i18n::translate;
 use crate::restore::{Observed, Placement, WINDOW_KEY};
 use crate::store::{CollectionKind, GameFilter, Scope, SortOrder};
 use crate::tv::{self, MainAction, PageState, Sources};
-use crate::{GameCard, TvShelf, TvTile};
+use crate::{gettext_noop, GameCard, TvShelf, TvTile};
 use slint::winit_030::WinitWindowAccessor;
 use slint::{ComponentHandle, Image, Model, ModelRc, Timer, TimerMode, VecModel};
 use std::rc::Rc;
@@ -515,17 +516,14 @@ impl Controller {
 
     pub(super) fn open_power(&self) {
         let Some(ui) = self.ui() else { return };
-        let item = |label: String, danger: bool| crate::TvPowerItem {
-            label: label.into(),
-            danger,
-        };
-        ui.set_tv_power_items(ModelRc::new(VecModel::from(vec![
-            item(tr!("Exit to desktop"), false),
-            item(tr!("Quit RomP"), false),
-            item(tr!("Sleep"), false),
-            item(tr!("Restart"), true),
-            item(tr!("Shut down"), true),
-        ])));
+        let items: Vec<crate::TvPowerItem> = power_labels()
+            .iter()
+            .map(|(label, danger)| crate::TvPowerItem {
+                label: translate(label).into(),
+                danger: *danger,
+            })
+            .collect();
+        ui.set_tv_power_items(ModelRc::new(VecModel::from(items)));
         ui.set_tv_power_focus(0);
         ui.set_tv_power_confirm(-1);
         ui.set_tv_power_error("".into());
@@ -824,4 +822,35 @@ fn clock_text() -> String {
     let mut time = unsafe { std::mem::zeroed() };
     unsafe { windows_sys::Win32::System::SystemInformation::GetLocalTime(&mut time) };
     format!("{:02}:{:02}", time.wHour, time.wMinute)
+}
+
+fn power_labels() -> [(&'static str, bool); 5] {
+    [
+        (gettext_noop!("Switch to desktop mode"), false),
+        (gettext_noop!("Quit RomP"), false),
+        (gettext_noop!("Sleep"), false),
+        (gettext_noop!("Restart"), true),
+        (gettext_noop!("Shut down"), true),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_power_menu_offers_desktop_mode_first() {
+        let labels: Vec<_> = power_labels().iter().map(|(l, _)| *l).collect();
+        assert_eq!(
+            labels,
+            [
+                "Switch to desktop mode",
+                "Quit RomP",
+                "Sleep",
+                "Restart",
+                "Shut down"
+            ]
+        );
+        assert!(power_labels()[3].1 && power_labels()[4].1);
+    }
 }
