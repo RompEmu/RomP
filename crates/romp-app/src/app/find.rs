@@ -1,11 +1,27 @@
 use super::{on_ui, Controller, SCREEN_CONNECT};
 use crate::discover::{self, Found};
-use slint::{ModelRc, VecModel};
+use slint::{Model, ModelRc, VecModel};
+use std::rc::Rc;
 
 #[derive(Default)]
 pub(super) struct Finding {
     found: Vec<Found>,
     task: Option<tokio::task::AbortHandle>,
+    rows: Rc<VecModel<crate::FoundServer>>,
+}
+
+/// Changes rows in place, so a focused button in the list isn't destroyed under the controller.
+fn sync_rows<T: Clone + PartialEq + 'static>(model: &VecModel<T>, rows: Vec<T>) {
+    while model.row_count() > rows.len() {
+        model.remove(model.row_count() - 1);
+    }
+    for (i, row) in rows.into_iter().enumerate() {
+        match model.row_data(i) {
+            Some(old) if old == row => {}
+            Some(_) => model.set_row_data(i, row),
+            None => model.push(row),
+        }
+    }
 }
 
 /// A server's name and address as listed; one found by address alone has no name of its own.
@@ -77,7 +93,9 @@ impl Controller {
                 }
             })
             .collect();
-        ui.set_servers(ModelRc::new(VecModel::from(rows)));
+        let model = self.finding.borrow().rows.clone();
+        sync_rows(&model, rows);
+        ui.set_servers(ModelRc::from(model));
     }
 
     pub(super) fn server_chosen(&self, index: usize) {
@@ -112,6 +130,15 @@ mod tests {
             version: "4.1.0".into(),
             addr: None,
         }
+    }
+
+    #[test]
+    fn the_server_list_updates_in_place() {
+        let model = VecModel::from(vec![1, 2]);
+        sync_rows(&model, vec![1, 5, 7]);
+        assert_eq!(model.iter().collect::<Vec<_>>(), [1, 5, 7]);
+        sync_rows(&model, vec![9]);
+        assert_eq!(model.iter().collect::<Vec<_>>(), [9]);
     }
 
     #[test]
