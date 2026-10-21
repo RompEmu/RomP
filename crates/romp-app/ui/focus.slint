@@ -18,3 +18,40 @@ export component FocusRing inherits Rectangle {
     border-width: Pad.tv ? 4px : 2px;
     border-color: Theme.accent;
 }
+
+/// Keeps controller focus inside a dialog: stepping past either end comes back in at the other.
+export component FocusTrap inherits Rectangle {
+    start := FocusScope {
+        width: 0;
+        height: 0;
+        enabled: Pad.tv;
+        focus-on-click: false;
+        focus-gained(reason) => {
+            if reason == FocusReason.tab-navigation {
+                if Pad.last-step < 0 {
+                    end.focus();
+                    Pad.step(-1);
+                } else {
+                    Pad.step(1);
+                }
+            }
+        }
+    }
+    @children
+    end := FocusScope {
+        width: 0;
+        height: 0;
+        enabled: Pad.tv;
+        focus-on-click: false;
+        focus-gained(reason) => {
+            if reason == FocusReason.tab-navigation {
+                if Pad.last-step > 0 {
+                    start.focus();
+                    Pad.step(1);
+                } else {
+                    Pad.step(-1);
+                }
+            }
+        }
+    }
+}

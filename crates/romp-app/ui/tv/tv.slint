@@ -64,6 +64,7 @@ export component TvShell inherits FocusScope {
     init => { self.focus(); }
     changed screen => { self.focus(); }
     changed notifications-open => { self.focus(); }
+    changed tab => { if root.tab != 3 { self.focus(); } }
     key-pressed(event) => {
         if root.key(event.text) { return accept; }
         return reject;
