@@ -1,6 +1,8 @@
 export global Pad {
     in property <bool> tv;
     callback step(int);
+    callback field(bool, int, bool, bool);
+    callback field-text(string);
 
     /// Up and Down move focus like Tab in TV mode; inside a popup this isn't reached, so the popup gets them.
     public function capture(event: KeyEvent) -> EventResult {
