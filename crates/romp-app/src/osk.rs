@@ -1,0 +1,217 @@
+use crate::navigation::Dir;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layout {
+    Letters,
+    Symbols,
+    Address,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cap {
+    Text(&'static str),
+    Shift,
+    Layout,
+    Space,
+    Delete,
+    Done,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Typed {
+    Insert(String),
+    Delete,
+    Done,
+    Nothing,
+}
+
+const LETTERS: [&str; 4] = ["1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,.-"];
+const SYMBOLS: [&str; 4] = ["1234567890", "!@#$%^&*()", "-_=+[]{};:", "/\\?<>,.~|\""];
+const ADDRESS: [&str; 4] = ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
+const ADDRESS_TOP: [&str; 6] = [".local", ":", "/", ".", "-", "_"];
+const BOTTOM: [Cap; 5] = [Cap::Shift, Cap::Layout, Cap::Space, Cap::Delete, Cap::Done];
+
+/// Every key on a row of one-character keys; all of them are ASCII.
+fn keys(row: &'static str) -> Vec<Cap> {
+    (0..row.len()).map(|i| Cap::Text(&row[i..i + 1])).collect()
+}
+
+#[derive(Debug, Clone)]
+pub struct Keyboard {
+    pub layout: Layout,
+    pub shift: bool,
+    pub row: usize,
+    pub col: usize,
+}
+
+impl Keyboard {
+    pub fn new(layout: Layout) -> Self {
+        Self {
+            layout,
+            shift: false,
+            row: 0,
+            col: 0,
+        }
+    }
+
+    pub fn rows(&self) -> Vec<Vec<Cap>> {
+        let mut rows: Vec<Vec<Cap>> = match self.layout {
+            Layout::Letters => LETTERS.iter().map(|r| keys(r)).collect(),
+            Layout::Symbols => SYMBOLS.iter().map(|r| keys(r)).collect(),
+            Layout::Address => std::iter::once(ADDRESS_TOP.iter().map(|t| Cap::Text(t)).collect())
+                .chain(ADDRESS.iter().map(|r| keys(r)))
+                .collect(),
+        };
+        rows.push(BOTTOM.to_vec());
+        rows
+    }
+
+    pub fn focused(&self) -> Cap {
+        self.rows()[self.row][self.col]
+    }
+
+    fn clamp(&mut self) {
+        let rows = self.rows();
+        self.row = self.row.min(rows.len() - 1);
+        self.col = self.col.min(rows[self.row].len() - 1);
+    }
+
+    pub fn step(&mut self, dir: Dir) {
+        let rows = self.rows();
+        let len = rows[self.row].len();
+        match dir {
+            Dir::Left => self.col = (self.col + len - 1) % len,
+            Dir::Right => self.col = (self.col + 1) % len,
+            Dir::Up => self.row = self.row.saturating_sub(1),
+            Dir::Down => self.row = (self.row + 1).min(rows.len() - 1),
+        }
+        self.clamp();
+    }
+
+    pub fn cycle(&mut self) {
+        self.layout = match self.layout {
+            Layout::Letters => Layout::Symbols,
+            Layout::Symbols => Layout::Address,
+            Layout::Address => Layout::Letters,
+        };
+        self.shift = false;
+        self.clamp();
+    }
+
+    pub fn press(&mut self) -> Typed {
+        match self.focused() {
+            cap @ Cap::Text(_) => {
+                let typed = shown(cap, self.shift);
+                self.shift = false;
+                Typed::Insert(typed)
+            }
+            Cap::Shift => {
+                self.shift = !self.shift;
+                Typed::Nothing
+            }
+            Cap::Layout => {
+                self.cycle();
+                Typed::Nothing
+            }
+            Cap::Space => Typed::Insert(" ".into()),
+            Cap::Delete => Typed::Delete,
+            Cap::Done => Typed::Done,
+        }
+    }
+}
+
+/// What a key types, capitalised under shift.
+pub fn shown(cap: Cap, shift: bool) -> String {
+    match cap {
+        Cap::Text(t) if shift => t.to_uppercase(),
+        Cap::Text(t) => t.to_string(),
+        _ => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::navigation::Dir;
+
+    #[test]
+    fn moving_wraps_along_a_row_and_stops_at_the_top() {
+        let mut k = Keyboard::new(Layout::Letters);
+        k.step(Dir::Left);
+        assert_eq!((k.row, k.col), (0, 9));
+        k.step(Dir::Right);
+        assert_eq!((k.row, k.col), (0, 0));
+        k.step(Dir::Up);
+        assert_eq!(k.row, 0);
+    }
+
+    #[test]
+    fn moving_down_onto_a_shorter_row_lands_on_its_last_key() {
+        let mut k = Keyboard::new(Layout::Letters);
+        k.col = 9;
+        for _ in 0..4 {
+            k.step(Dir::Down);
+        }
+        assert_eq!(k.focused(), Cap::Done);
+        k.step(Dir::Down);
+        assert_eq!(k.row, 4);
+    }
+
+    #[test]
+    fn letters_type_and_shift_capitalises_one() {
+        let mut k = Keyboard::new(Layout::Letters);
+        k.row = 1;
+        assert_eq!(k.press(), Typed::Insert("q".into()));
+        k.row = 4;
+        k.col = 0;
+        assert_eq!(k.press(), Typed::Nothing);
+        assert!(k.shift);
+        k.row = 1;
+        assert_eq!(k.press(), Typed::Insert("Q".into()));
+        assert_eq!(k.press(), Typed::Insert("q".into()));
+    }
+
+    #[test]
+    fn the_bottom_row_spaces_deletes_and_finishes() {
+        let mut k = Keyboard::new(Layout::Letters);
+        k.row = 4;
+        k.col = 2;
+        assert_eq!(k.press(), Typed::Insert(" ".into()));
+        k.col = 3;
+        assert_eq!(k.press(), Typed::Delete);
+        k.col = 4;
+        assert_eq!(k.press(), Typed::Done);
+    }
+
+    #[test]
+    fn layouts_cycle_and_keep_the_focus_on_the_keyboard() {
+        let mut k = Keyboard::new(Layout::Letters);
+        k.shift = true;
+        k.cycle();
+        assert_eq!(k.layout, Layout::Symbols);
+        assert!(!k.shift);
+        k.row = 3;
+        k.col = 9;
+        k.cycle();
+        assert_eq!(k.layout, Layout::Address);
+        assert_eq!((k.row, k.col), (3, 8));
+        k.cycle();
+        assert_eq!(k.layout, Layout::Letters);
+    }
+
+    #[test]
+    fn the_address_layout_starts_with_what_addresses_need() {
+        let mut k = Keyboard::new(Layout::Address);
+        assert_eq!(k.press(), Typed::Insert(".local".into()));
+        k.col = 1;
+        assert_eq!(k.press(), Typed::Insert(":".into()));
+        assert_eq!(k.rows().len(), 6);
+    }
+
+    #[test]
+    fn every_row_has_keys() {
+        for layout in [Layout::Letters, Layout::Symbols, Layout::Address] {
+            assert!(Keyboard::new(layout).rows().iter().all(|r| !r.is_empty()));
+        }
+    }
+}
