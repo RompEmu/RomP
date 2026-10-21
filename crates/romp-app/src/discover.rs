@@ -6,8 +6,14 @@ use url::Url;
 
 pub const NAMES: [&str; 4] = ["romm.local", "romm", "romm.lan", "romm.home"];
 pub const SCAN_TIME: Duration = Duration::from_secs(5);
-const PROBE_TIMEOUT: Duration = Duration::from_millis(1500);
-const PARALLEL: usize = 128;
+/// Addresses with nothing on them don't answer at all, so each try gives up quickly; a RomM
+/// server on the same network answers in well under that.
+const PROBE_TIMEOUT: Duration = Duration::from_millis(1000);
+/// Enough at once to try four networks within the scan's five seconds.
+const PARALLEL: usize = 256;
+const VIRTUAL: [&str; 7] = [
+    "docker", "br-", "veth", "vmnet", "vboxnet", "bridge", "utun",
+];
 const MAX_NETWORKS: usize = 4;
 
 /// A RomM server that answered, and the address it answered on.
@@ -58,11 +64,20 @@ pub fn networks(addrs: &[Ipv4Addr]) -> Vec<[u8; 3]> {
     nets
 }
 
+/// Hosts of every network in turn, so a scan cut short has covered each one as far.
 pub fn network_candidates(nets: &[[u8; 3]]) -> Vec<Url> {
-    nets.iter()
-        .flat_map(|[a, b, c]| (1..=254u8).map(move |d| format!("http://{a}.{b}.{c}.{d}:8080/")))
+    (1..=254u8)
+        .flat_map(|d| {
+            nets.iter()
+                .map(move |[a, b, c]| format!("http://{a}.{b}.{c}.{d}:8080/"))
+        })
         .filter_map(|s| Url::parse(&s).ok())
         .collect()
+}
+
+/// Networks made for containers, virtual machines and VPNs, where RomM's own server isn't.
+pub fn is_virtual(interface: &str) -> bool {
+    VIRTUAL.iter().any(|prefix| interface.starts_with(prefix))
 }
 
 /// Adds a server unless it's already listed; one reached both by name and by address keeps the name.
@@ -133,7 +148,7 @@ pub fn local_addrs() -> Vec<Ipv4Addr> {
     if_addrs::get_if_addrs()
         .unwrap_or_default()
         .into_iter()
-        .filter(|i| !i.is_loopback())
+        .filter(|i| !i.is_loopback() && !is_virtual(&i.name))
         .filter_map(|i| match i.ip() {
             IpAddr::V4(ip) => Some(ip),
             IpAddr::V6(_) => None,
@@ -180,6 +195,33 @@ mod tests {
         assert_eq!(urls.len(), 254);
         assert_eq!(urls[0].as_str(), "http://192.168.1.1:8080/");
         assert_eq!(urls[253].as_str(), "http://192.168.1.254:8080/");
+    }
+
+    #[test]
+    fn networks_are_scanned_side_by_side() {
+        let urls = network_candidates(&[[192, 168, 1], [10, 0, 0]]);
+        assert_eq!(urls[0].as_str(), "http://192.168.1.1:8080/");
+        assert_eq!(urls[1].as_str(), "http://10.0.0.1:8080/");
+        assert_eq!(urls[2].as_str(), "http://192.168.1.2:8080/");
+        assert_eq!(urls.len(), 508);
+    }
+
+    #[test]
+    fn virtual_machine_and_container_networks_are_skipped() {
+        for name in [
+            "docker0",
+            "br-1a2b",
+            "veth12",
+            "vmnet8",
+            "vboxnet0",
+            "bridge100",
+            "utun3",
+        ] {
+            assert!(is_virtual(name), "{name}");
+        }
+        for name in ["en0", "eth0", "wlan0", "wlp2s0", "Ethernet", "Wi-Fi"] {
+            assert!(!is_virtual(name), "{name}");
+        }
     }
 
     fn found(url: &str, addr: &str) -> Found {
