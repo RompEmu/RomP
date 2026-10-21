@@ -11,6 +11,7 @@ import { BigPictureHome } from "big_picture/big_picture_home.slint";
 import { BigPictureGrid, BigPictureTiles } from "big_picture/big_picture_grid.slint";
 import { BigPictureGame } from "big_picture/big_picture_game.slint";
 import { BigPicturePower } from "big_picture/big_picture_power.slint";
+import { BigPictureSearch } from "big_picture/big_picture_search.slint";
 import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, ProgressIndicator, ScrollView, Slider, Spinner, Switch } from "std-widgets.slint";
 
 export struct SidebarEntry { header: bool, key: string, name: string, initial: string, count: int, icon: image, has-icon: bool, tint: bool, glyph: string, expanded: bool, can-add: bool, editable: bool, note: bool }
@@ -3802,6 +3803,7 @@ export component AppWindow inherits Window {
     in-out property <bool> big-picture;
     in-out property <int> big-picture-tab;
     in property <bool> big-picture-grid-open;
+    in property <bool> big-picture-search-field;
     in property <string> big-picture-grid-title;
     in property <[BigPictureShelf]> big-picture-shelves;
     in property <int> big-picture-row: -1;
@@ -4420,6 +4422,15 @@ export component AppWindow inherits Window {
             button-clicked(id) => { root.big-picture-game-button(id); }
             panel-clicked(i) => { root.big-picture-game-panel-clicked(i); }
         }
+        if root.screen == 2 && !root.big-picture-grid-open && root.big-picture-tab == 3: BigPictureSearch {
+            query <=> root.search;
+            field-focused: root.big-picture-search-field && !root.big-picture-in-bar;
+            rows: root.rows;
+            focus-row: root.grid-focus-row;
+            edited(text) => { root.search-edited(text); }
+            columns-changed(n) => { root.columns-changed(n); }
+            open-game(id) => { root.open-game(id); }
+        }
         if root.screen == 2 && root.big-picture-grid-open: BigPictureGrid {
             title: root.big-picture-grid-title;
             rows: root.rows;
@@ -4437,7 +4448,7 @@ export component AppWindow inherits Window {
             has-hero-art: root.big-picture-has-hero-art;
             shelf-clicked(row, i) => { root.big-picture-shelf-clicked(row, i); }
         }
-        if root.screen == 2 && !root.big-picture-grid-open && root.big-picture-tab != 0: BigPictureTiles {
+        if root.screen == 2 && !root.big-picture-grid-open && (root.big-picture-tab == 1 || root.big-picture-tab == 2): BigPictureTiles {
             title: root.big-picture-tab == 1 ? @tr("Consoles") : @tr("Collections");
             tiles: root.big-picture-tiles;
             focus-row: root.big-picture-tiles-row;
