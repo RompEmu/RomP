@@ -1,3 +1,4 @@
+use super::big_picture::{BAR_ITEMS, BIG_PICTURE_TABS, TAB_SEARCH};
 use super::{with_controller, Controller, SCREEN_GAME, SCREEN_LIBRARY, SCREEN_SETTINGS};
 use crate::gamepads::Button;
 use crate::gettext_noop;
@@ -200,6 +201,7 @@ impl Controller {
             in_bar: ui.get_big_picture_in_bar(),
             grid_open: ui.get_big_picture_grid_open(),
             tab: ui.get_big_picture_tab(),
+            search_field: ui.get_big_picture_search_field(),
         })
     }
 
@@ -247,7 +249,7 @@ impl Controller {
             match button {
                 L | R => {
                     let tab = (ui.get_big_picture_tab() + tab_step(button, crate::i18n::rtl()))
-                        .rem_euclid(3);
+                        .rem_euclid(BIG_PICTURE_TABS);
                     if ui.get_screen() == SCREEN_GAME {
                         self.big_picture_back_from_game();
                     }
@@ -255,6 +257,9 @@ impl Controller {
                     return;
                 }
                 START => return self.open_settings(),
+                X if view != BigPictureView::Game => {
+                    return self.big_picture_tab_clicked(TAB_SEARCH)
+                }
                 _ => {}
             }
         }
@@ -284,10 +289,15 @@ impl Controller {
                     ui.set_big_picture_bar_item((ui.get_big_picture_bar_item() - 1).max(0))
                 }
                 (_, Some(Dir::Right)) => {
-                    ui.set_big_picture_bar_item((ui.get_big_picture_bar_item() + 1).min(5))
+                    ui.set_big_picture_bar_item(
+                        (ui.get_big_picture_bar_item() + 1).min(BAR_ITEMS - 1),
+                    );
                 }
                 (_, Some(Dir::Down)) => {
                     ui.set_big_picture_in_bar(false);
+                    if ui.get_big_picture_tab() == TAB_SEARCH {
+                        ui.set_big_picture_search_field(true);
+                    }
                     if ui.get_big_picture_tab() == 0 && !ui.get_big_picture_grid_open() {
                         self.big_picture_move_home(Dir::Down);
                     }
@@ -359,6 +369,42 @@ impl Controller {
                         }
                     }
                     (B, _) => self.close_big_picture_grid(),
+                    _ => {}
+                }
+            }
+            BigPictureView::SearchField => match (button, dir) {
+                (_, Some(Dir::Up)) => {
+                    ui.set_big_picture_search_field(false);
+                    ui.set_big_picture_in_bar(true);
+                    ui.set_big_picture_bar_item(TAB_SEARCH);
+                }
+                (_, Some(Dir::Down)) => self.big_picture_search_results(),
+                (A, _) => {
+                    self.osk_open();
+                }
+                (B, _) => self.big_picture_tab_clicked(0),
+                _ => {}
+            },
+            BigPictureView::SearchResults => {
+                let columns = self.library.borrow().columns.max(1);
+                match (button, dir) {
+                    (_, Some(Dir::Up)) if self.nav_card.get().unwrap_or(0) < columns => {
+                        ui.set_big_picture_search_field(true);
+                    }
+                    (_, Some(dir)) => {
+                        self.move_card(dir);
+                        self.big_picture_grid_covers();
+                    }
+                    (A, _) => {
+                        let id = self
+                            .nav_card
+                            .get()
+                            .and_then(|i| self.library.borrow().games.get(i).map(|g| g.id));
+                        if let Some(id) = id {
+                            self.open_game(id);
+                        }
+                    }
+                    (B, _) => ui.set_big_picture_search_field(true),
                     _ => {}
                 }
             }
@@ -562,6 +608,8 @@ pub(super) enum BigPictureView {
     Game,
     Bar,
     Power,
+    SearchField,
+    SearchResults,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -572,6 +620,7 @@ struct BigPictureFlags {
     in_bar: bool,
     grid_open: bool,
     tab: i32,
+    search_field: bool,
 }
 
 fn big_picture_view_for(f: BigPictureFlags) -> BigPictureView {
@@ -585,6 +634,10 @@ fn big_picture_view_for(f: BigPictureFlags) -> BigPictureView {
         BigPictureView::Bar
     } else if f.grid_open {
         BigPictureView::Grid
+    } else if f.tab == TAB_SEARCH && f.search_field {
+        BigPictureView::SearchField
+    } else if f.tab == TAB_SEARCH {
+        BigPictureView::SearchResults
     } else if f.tab != 0 {
         BigPictureView::Tiles
     } else {
@@ -632,6 +685,15 @@ fn big_picture_hints(view: BigPictureView, family: Family) -> Vec<Hint> {
             (back, gettext_noop!("Close")),
         ],
         BigPictureView::Notifications => vec![(back, gettext_noop!("Close"))],
+        BigPictureView::SearchField => vec![
+            (confirm, gettext_noop!("Type")),
+            (back, gettext_noop!("Back")),
+        ],
+        BigPictureView::SearchResults => vec![
+            (confirm, gettext_noop!("Open")),
+            (back, gettext_noop!("Back")),
+            (tabs, gettext_noop!("Switch tabs")),
+        ],
     }
 }
 
@@ -791,6 +853,7 @@ mod tests {
             in_bar: false,
             grid_open: false,
             tab: 0,
+            search_field: false,
         }
     }
 
@@ -846,6 +909,52 @@ mod tests {
             ..on_home()
         };
         assert_eq!(big_picture_view_for(game), BigPictureView::Game);
+    }
+
+    #[test]
+    fn the_search_tab_has_a_field_and_results() {
+        let search = BigPictureFlags {
+            tab: 3,
+            search_field: true,
+            ..on_home()
+        };
+        assert_eq!(big_picture_view_for(search), BigPictureView::SearchField);
+        assert_eq!(
+            big_picture_view_for(BigPictureFlags {
+                search_field: false,
+                ..search
+            }),
+            BigPictureView::SearchResults
+        );
+        assert_eq!(
+            big_picture_view_for(BigPictureFlags {
+                in_bar: true,
+                ..search
+            }),
+            BigPictureView::Bar
+        );
+        assert_eq!(
+            big_picture_view_for(BigPictureFlags {
+                tab: 1,
+                ..on_home()
+            }),
+            BigPictureView::Tiles
+        );
+    }
+
+    #[test]
+    fn search_hints() {
+        let actions = |view| {
+            big_picture_hints(view, Family::Xbox)
+                .into_iter()
+                .map(|(_, a)| a)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(actions(BigPictureView::SearchField), ["Type", "Back"]);
+        assert_eq!(
+            actions(BigPictureView::SearchResults),
+            ["Open", "Back", "Switch tabs"]
+        );
     }
 
     #[test]

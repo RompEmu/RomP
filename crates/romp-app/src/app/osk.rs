@@ -1,5 +1,5 @@
 use super::navigation::visual_dir;
-use super::Controller;
+use super::{Controller, SCREEN_LIBRARY};
 use crate::i18n::translate;
 use crate::osk::{osk_action, shown, Cap, Keyboard, Layout, OskAction, Typed};
 use slint::platform::Key;
@@ -165,7 +165,15 @@ impl Controller {
     }
 
     /// What finishing typing does beyond submitting the field.
-    fn osk_done(&self) {}
+    fn osk_done(&self) {
+        let on_search = self.ui().is_some_and(|ui| {
+            ui.get_screen() == SCREEN_LIBRARY
+                && ui.get_big_picture_tab() == super::big_picture::TAB_SEARCH
+        });
+        if on_search {
+            self.big_picture_search_results();
+        }
+    }
 }
 
 fn label(cap: Cap, shift: bool) -> String {

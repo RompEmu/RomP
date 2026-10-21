@@ -11,6 +11,9 @@ use std::time::{Duration, SystemTime};
 use tr::tr;
 
 pub(super) const TILE_COLUMNS: usize = 5;
+pub(super) const TAB_SEARCH: i32 = 3;
+pub(super) const BIG_PICTURE_TABS: i32 = 4;
+pub(super) const BAR_ITEMS: i32 = 7;
 const HERO_DELAY: Duration = Duration::from_millis(250);
 const BIG_PICTURE_MONITOR_KEY: &str = "big_picture_monitor";
 /// Keeps the focused tile this many tiles from the start of its shelf while scrolling.
@@ -89,6 +92,9 @@ impl Controller {
         ui.set_big_picture(false);
         ui.global::<crate::Pad>().set_big_picture(false);
         self.osk_close();
+        if ui.get_big_picture_tab() == TAB_SEARCH {
+            self.clear_big_picture_search();
+        }
         ui.set_big_picture_power_open(false);
         self.show_pointer(&ui, true);
         ui.window().set_fullscreen(false);
@@ -653,21 +659,51 @@ impl Controller {
 
     pub(super) fn big_picture_tab_clicked(&self, tab: i32) {
         let Some(ui) = self.ui() else { return };
+        if clears_search(ui.get_big_picture_tab(), tab) {
+            self.clear_big_picture_search();
+        }
         ui.set_big_picture_tab(tab);
         ui.set_big_picture_grid_open(false);
         ui.set_big_picture_bar_item(tab);
-        if tab == 0 {
-            self.big_picture_focus_changed();
-        } else {
-            self.show_big_picture_tiles();
+        match tab {
+            0 => self.big_picture_focus_changed(),
+            TAB_SEARCH => self.open_big_picture_search(),
+            _ => self.show_big_picture_tiles(),
         }
+    }
+
+    fn open_big_picture_search(&self) {
+        let Some(ui) = self.ui() else { return };
+        self.nav_card.set(None);
+        self.select("all".into());
+        ui.set_big_picture_in_bar(false);
+        ui.set_big_picture_search_field(true);
+    }
+
+    pub(super) fn clear_big_picture_search(&self) {
+        if let Some(ui) = self.ui() {
+            ui.set_search("".into());
+            ui.set_big_picture_search_field(false);
+        }
+        self.set_search(String::new());
+    }
+
+    /// From the search field to the first result, when there are any.
+    pub(super) fn big_picture_search_results(&self) {
+        let Some(ui) = self.ui() else { return };
+        if self.library.borrow().games.is_empty() || ui.get_search().is_empty() {
+            return;
+        }
+        ui.set_big_picture_search_field(false);
+        self.focus_card(Some(0));
+        self.big_picture_grid_covers();
     }
 
     pub(super) fn big_picture_bar_clicked(&self, item: i32) {
         match item {
-            0..=2 => self.big_picture_tab_clicked(item),
-            3 => self.open_notifications(),
-            4 => self.open_settings(),
+            0..=TAB_SEARCH => self.big_picture_tab_clicked(item),
+            4 => self.open_notifications(),
+            5 => self.open_settings(),
             _ => self.open_power(),
         }
     }
@@ -834,6 +870,10 @@ fn clock_text() -> String {
     format!("{:02}:{:02}", time.wHour, time.wMinute)
 }
 
+fn clears_search(from: i32, to: i32) -> bool {
+    from == TAB_SEARCH && to != TAB_SEARCH
+}
+
 fn power_labels() -> [(&'static str, bool); 5] {
     [
         (gettext_noop!("Switch to desktop mode"), false),
@@ -847,6 +887,14 @@ fn power_labels() -> [(&'static str, bool); 5] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn leaving_search_clears_the_query() {
+        assert!(clears_search(TAB_SEARCH, 0));
+        assert!(clears_search(TAB_SEARCH, 1));
+        assert!(!clears_search(TAB_SEARCH, TAB_SEARCH));
+        assert!(!clears_search(0, 1));
+    }
 
     #[test]
     fn the_power_menu_offers_desktop_mode_first() {
