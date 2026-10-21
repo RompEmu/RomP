@@ -994,7 +994,7 @@ impl Controller {
         }
     }
 
-    fn set_search(&self, text: String) {
+    pub(super) fn set_search(&self, text: String) {
         self.library.borrow_mut().filter.search = text;
         self.reload_games();
     }
