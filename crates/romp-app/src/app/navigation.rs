@@ -5,7 +5,7 @@ use crate::i18n::translate;
 use crate::input::{A, B, DOWN, L, LEFT, R, RIGHT, START, UP, X, Y};
 use crate::mapping::BUTTONS;
 use crate::navigation::{move_in_grid, Dir};
-use crate::pad_keys::SETTINGS_SECTIONS;
+use crate::pad_keys::{Place, SETTINGS_SECTIONS};
 use crate::pad_labels::{badge, Badge, Family};
 use slint::platform::Key;
 use slint::ComponentHandle;
@@ -61,13 +61,15 @@ impl Controller {
 
     fn update_pad_hints(&self, family: Option<Family>) {
         let Some(ui) = self.ui() else { return };
-        let tv = self.tv.get() && ui.get_screen() != SCREEN_SETTINGS;
-        let hints = match family {
+        let place = self.pad_place(&ui);
+        let shell = self.tv.get() && place.is_none();
+        let hints = match (family, place) {
             _ if ui.get_dialog_open() || ui.get_remap_open() => Vec::new(),
-            Some(family) if tv => tv_hints(self.tv_view(&ui), family),
-            None if tv => keyboard_hints(),
-            Some(family) => hints(ui.get_screen(), family, shoulder_menu(&ui)),
-            None => Vec::new(),
+            (Some(family), Some(place)) => pad_hints(place, family),
+            (Some(family), None) if shell => tv_hints(self.tv_view(&ui), family),
+            (None, None) if shell => keyboard_hints(),
+            (Some(family), None) => hints(ui.get_screen(), family, shoulder_menu(&ui)),
+            (None, _) => Vec::new(),
         };
         if *self.pad_hints.borrow() == hints {
             return;
@@ -101,6 +103,12 @@ impl Controller {
     fn nav_button(&self, button: u32) {
         let button = crate::mapping::as_seen(button, crate::i18n::rtl());
         let Some(ui) = self.ui() else { return };
+        if let Some(place) = self.pad_place(&ui) {
+            return self.pad_button(button, place, &ui);
+        }
+        if self.tv.get() && self.remap_waiting.get().is_some() {
+            return;
+        }
         if ui.get_dialog_open() {
             if button == B {
                 self.close_dialog();
@@ -113,7 +121,7 @@ impl Controller {
             }
             return;
         }
-        if self.tv.get() && ui.get_screen() != SCREEN_SETTINGS {
+        if self.tv.get() && matches!(ui.get_screen(), SCREEN_LIBRARY | SCREEN_GAME) {
             return self.tv_button(button, &ui);
         }
         match (ui.get_screen(), button) {
@@ -607,6 +615,25 @@ fn tv_hints(view: TvView, family: Family) -> Vec<Hint> {
     }
 }
 
+fn pad_hints(place: Place, family: Family) -> Vec<Hint> {
+    let key = |button: Button| badge(family, button);
+    let mut hints = vec![
+        (
+            vec![Badge::Text(gettext_noop!("D-pad"))],
+            gettext_noop!("Move"),
+        ),
+        (vec![key(family.confirm())], gettext_noop!("Choose")),
+        (vec![key(family.back())], gettext_noop!("Back")),
+    ];
+    if place == Place::Settings {
+        hints.push((
+            vec![key(Button::LeftTrigger), key(Button::RightTrigger)],
+            gettext_noop!("Change section"),
+        ));
+    }
+    hints
+}
+
 fn keyboard_hints() -> Vec<Hint> {
     vec![
         (
@@ -790,6 +817,25 @@ mod tests {
         assert_eq!(tv_key(&key(Key::Escape)), Some(B));
         assert_eq!(tv_key(&key(Key::Tab)), Some(R));
         assert_eq!(tv_key("q"), None);
+    }
+
+    #[test]
+    fn key_driven_places_name_their_buttons() {
+        let actions = |place| {
+            pad_hints(place, Family::Xbox)
+                .into_iter()
+                .map(|(_, action)| action)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            actions(Place::Settings),
+            ["Move", "Choose", "Back", "Change section"]
+        );
+        assert_eq!(actions(Place::Setup), ["Move", "Choose", "Back"]);
+        assert_eq!(
+            pad_hints(Place::Settings, Family::Xbox)[1].0,
+            [Badge::Text("A")]
+        );
     }
 
     #[test]

@@ -63,6 +63,7 @@ impl Controller {
             ui.set_tv_tiles(ModelRc::from(state.tiles_model.clone()));
         }
         ui.set_tv(true);
+        ui.global::<crate::Pad>().set_tv(true);
         ui.set_tv_tab(0);
         ui.set_tv_grid_open(false);
         ui.set_tv_row(-1);
@@ -85,6 +86,7 @@ impl Controller {
             return;
         }
         ui.set_tv(false);
+        ui.global::<crate::Pad>().set_tv(false);
         ui.set_tv_power_open(false);
         self.show_pointer(&ui, true);
         ui.window().set_fullscreen(false);

@@ -9,6 +9,7 @@ mod notifications;
 mod patches;
 mod play_status;
 mod playthroughs;
+mod pad_keys;
 mod save_sync;
 mod screenshots;
 mod settings;
@@ -561,6 +562,8 @@ impl Controller {
         ui.on_play_game_installing(|| with_controller(|c| c.play_game_installing()));
         ui.on_tv_start_over(|| with_controller(|c| c.start_over()));
         ui.on_enter_tv(|| with_controller(|c| c.enter_tv()));
+        ui.global::<crate::Pad>()
+            .on_step(|step| with_controller(|c| c.pad_step(step)));
         ui.on_tv_shelf_clicked(|row, i| {
             with_controller(|c| c.tv_shelf_clicked(row.max(0) as usize, i.max(0) as usize));
         });
