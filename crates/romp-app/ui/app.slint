@@ -1,6 +1,6 @@
 import { Locale, Row, Theme } from "theme.slint";
 import { Fact, GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey, Shot, FoundServer, BigPictureKey, BigPictureKeyRow, BigPicturePowerItem, BigPictureShelf, BigPictureTile } from "shared.slint";
-import { FocusRing, KeyActivator } from "focus.slint";
+import { FocusRing, FocusTrap, KeyActivator } from "focus.slint";
 import { Pad } from "pad.slint";
 import { TextField } from "text_field.slint";
 import { BigPictureKeyboard } from "big_picture/big_picture_keyboard.slint";
@@ -275,6 +275,8 @@ component Welcome inherits SetupFrame {
             clicked => { root.start(); }
         }
     }
+    property <bool> big-picture: Pad.big-picture;
+    changed big-picture => { if self.big-picture { start-button.focus(); } }
     init => { if Pad.big-picture { start-button.focus(); } }
 }
 
@@ -432,6 +434,8 @@ component Pairing inherits SetupFrame {
         Rectangle { horizontal-stretch: 1; }
         if root.failed: Button { text: @tr("Try again"); primary: true; clicked => { root.retry(); } }
     }
+    property <bool> big-picture: Pad.big-picture;
+    changed big-picture => { if self.big-picture { pairing-back.focus(); } }
     init => { if Pad.big-picture { pairing-back.focus(); } }
 }
 
@@ -2561,6 +2565,10 @@ component SettingsPage inherits FocusScope {
     init => { self.focus(); }
     changed section => { self.focus(); }
     changed ra-signed-in => { self.focus(); }
+    // A rebuilt list drops the control the controller was on; without focus the D-pad does nothing.
+    changed devices => { if Pad.big-picture { self.focus(); } }
+    changed looks => { if Pad.big-picture { self.focus(); } }
+    changed consoles => { if Pad.big-picture { self.focus(); } }
     capture-key-pressed(event) => { return Pad.capture(event); }
     key-pressed(event) => {
         if event.text == Key.Escape && !root.remap-open {
@@ -3175,176 +3183,80 @@ component RemapDialog inherits Rectangle {
                 }
                 return reject;
             }
-            remap-box := VerticalLayout {
-                padding: 20px;
-                spacing: 12px;
-                Text { horizontal-alignment: Locale.start; text: root.title; font-size: Theme.font-subtitle; font-weight: 700; }
-                Text { horizontal-alignment: Locale.start; text: root.hint; color: Theme.text-secondary; wrap: word-wrap; }
-                HorizontalLayout {
+            FocusTrap {
+                remap-box := VerticalLayout {
+                    padding: 20px;
                     spacing: 12px;
-                    alignment: stretch;
-                    if root.console-shown: VerticalLayout {
-                        horizontal-stretch: 1;
-                        alignment: start;
-                        spacing: 6px;
-                        Text { horizontal-alignment: Locale.start; text: @tr("Controls for"); color: Theme.text-secondary; }
-                        ConsolePicker {
-                            choices: root.consoles;
-                            current: root.console-name;
-                            selected: root.console;
-                            search(query) => { root.console-search(query); }
-                            chosen(i) => {
-                                root.console-chosen(i);
-                                remap-keys.focus();
-                            }
-                        }
-                    }
-                    if root.labels-shown: VerticalLayout {
-                        horizontal-stretch: 1;
-                        alignment: start;
-                        spacing: 6px;
-                        Text { horizontal-alignment: Locale.start; text: @tr("Button labels"); color: Theme.text-secondary; }
-                        ComboBox {
-                            height: 36px;
-                            model: root.label-choices;
-                            current-index: root.labels;
-                            selected => { root.labels-chosen(self.current-index); }
-                        }
-                        Text {
-                            horizontal-alignment: Locale.start;
-                            text: @tr("For controllers that say they're another kind.");
-                            color: Theme.text-muted;
-                            font-size: Theme.font-small;
-                            wrap: word-wrap;
-                        }
-                    }
-                }
-                if root.showing-photo: VerticalLayout {
-                    spacing: 8px;
+                    Text { horizontal-alignment: Locale.start; text: root.title; font-size: Theme.font-subtitle; font-weight: 700; }
+                    Text { horizontal-alignment: Locale.start; text: root.hint; color: Theme.text-secondary; wrap: word-wrap; }
                     HorizontalLayout {
-                        spacing: 8px;
-                        stage := Rectangle {
-                            vertical-stretch: 1;
-                            min-height: 100px;
-                            preferred-height: root.photo-console == "nes" ? 244px : 302px;
-                            background: white;
-                            border-radius: Theme.radius-large;
-                            clip: true;
-                            photo := Image {
-                                width: min(parent.width - 16px, (parent.height - 8px) * self.source.width / self.source.height);
-                                height: self.width * self.source.height / self.source.width;
-                                x: (parent.width - self.width) / 2;
-                                y: (parent.height - self.height) / 2;
-                                source: root.photo-image;
-                                for row[i] in root.rows: Rectangle {
-                                    visible: row.photo-x >= 0;
-                                    width: row.shoulder ? photo.width * 0.075 : self.height;
-                                    height: photo.width * row.hit-size / 960;
-                                    x: photo.width * row.photo-x / 960 - self.width / 2;
-                                    y: photo.width * row.photo-y / 960 - self.height / 2;
-                                    border-radius: self.height / 2;
-                                    property <bool> highlighted: row.waiting || touch.has-hover || keys.has-focus;
-                                    border-width: self.highlighted ? 2px : 0px;
-                                    border-color: Theme.accent;
-                                    background: row.waiting ? Theme.accent-soft-strong
-                                        : self.highlighted ? Theme.accent-soft : transparent;
-                                    accessible-role: button;
-                                    accessible-label: @tr("{} bound to {}", row.name, row.binding);
-                                    accessible-action-default => { root.pick-photo(i); }
-                                    if row.shoulder: Rectangle {
-                                        width: 22px;
-                                        height: 15px;
-                                        x: (parent.width - self.width) / 2;
-                                        y: 0px;
-                                        border-radius: 4px;
-                                        border-width: 1px;
-                                        border-color: #b6bcc6;
-                                        background: #f7f8fa;
-                                        Text {
-                                            text: row.name;
-                                            color: #38404c;
-                                            font-size: Theme.font-caption;
-                                            font-weight: 600;
-                                            horizontal-alignment: center;
-                                            vertical-alignment: center;
-                                        }
-                                    }
-                                    touch := TouchArea {
-                                        mouse-cursor: pointer;
-                                        clicked => { root.pick-photo(i); }
-                                    }
-                                    keys := KeyActivator { activate => { root.pick-photo(i); } }
-                                    Tooltip { text: @markdown("\{row.name} · \{row.binding}"); }
-                                }
-                            }
-                            Rectangle {
-                                border-radius: stage.border-radius;
-                                border-width: 1px;
-                                border-color: Theme.border-subtle;
-                                background: @linear-gradient(150deg, #64799a06, #64799a14);
-                            }
-                        }
-                        if root.extra-controls: ScrollView {
-                            width: min(158px, root.width * 0.26);
-                            min-height: 0px;
-                            content-width: self.visible-width;
-                            content-height: extra-buttons.preferred-height;
-                            extra-buttons := VerticalLayout {
-                                width: parent.width;
-                                for row[i] in root.rows: Rectangle {
-                                    height: row.photo-x < 0 ? 40px : 0px;
-                                    if row.photo-x < 0: Button {
-                                        height: 36px;
-                                        width: parent.width;
-                                        text: row.waiting ? @tr("Press…") : row.name;
-                                        clicked => { root.pick-photo(i); }
-                                        Tooltip { text: @markdown("\{row.name} · \{row.binding}"); }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Text {
-                        horizontal-alignment: center;
-                        color: Theme.text-secondary;
-                        text: root.last-picked >= 0 && root.last-picked < root.rows.length
-                            ? root.rows[root.last-picked].name + "  ·  " + (root.rows[root.last-picked].waiting ? @tr("Press…") : root.rows[root.last-picked].binding)
-                            : @tr("Choose a button on the controller");
-                    }
-                }
-                if !root.showing-photo: ScrollView {
-                    vertical-stretch: 1;
-                    min-height: 200px;
-                    preferred-height: remap-list.preferred-height;
-                    content-width: self.visible-width;
-                    content-height: remap-list.preferred-height;
-                    remap-list := VerticalLayout {
-                        width: parent.width;
-                        for row[i] in root.rows: SettingRow {
-                            divider: i > 0;
-                            label: row.name;
-                            highlight: row.waiting;
-                            Button {
-                                width: 190px;
-                                text: row.waiting ? @tr("Press…") : row.binding;
-                                clicked => {
-                                    root.pick(i);
+                        spacing: 12px;
+                        alignment: stretch;
+                        if root.console-shown: VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: start;
+                            spacing: 6px;
+                            Text { horizontal-alignment: Locale.start; text: @tr("Controls for"); color: Theme.text-secondary; }
+                            ConsolePicker {
+                                choices: root.consoles;
+                                current: root.console-name;
+                                selected: root.console;
+                                search(query) => { root.console-search(query); }
+                                chosen(i) => {
+                                    root.console-chosen(i);
                                     remap-keys.focus();
                                 }
                             }
                         }
+                        if root.labels-shown: VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: start;
+                            spacing: 6px;
+                            Text { horizontal-alignment: Locale.start; text: @tr("Button labels"); color: Theme.text-secondary; }
+                            ComboBox {
+                                height: 36px;
+                                model: root.label-choices;
+                                current-index: root.labels;
+                                selected => { root.labels-chosen(self.current-index); }
+                            }
+                            Text {
+                                horizontal-alignment: Locale.start;
+                                text: @tr("For controllers that say they're another kind.");
+                                color: Theme.text-muted;
+                                font-size: Theme.font-small;
+                                wrap: word-wrap;
+                            }
+                        }
                     }
-                }
-                Row {
-                    spacing: 10px;
-                    if root.photo-console != "": Button {
-                        text: root.showing-photo ? @tr("Show list") : @tr("Show controller");
-                        enabled: !root.waiting;
-                        clicked => { root.prefer-list = !root.prefer-list; }
+                    ScrollView {
+                        vertical-stretch: 1;
+                        min-height: 200px;
+                        preferred-height: remap-list.preferred-height;
+                        content-width: self.visible-width;
+                        content-height: remap-list.preferred-height;
+                        remap-list := VerticalLayout {
+                            width: parent.width;
+                            for row[i] in root.rows: SettingRow {
+                                divider: i > 0;
+                                label: row.name;
+                                highlight: row.waiting;
+                                Button {
+                                    width: 190px;
+                                    text: row.waiting ? @tr("Press…") : row.binding;
+                                    clicked => {
+                                        root.pick(i);
+                                        remap-keys.focus();
+                                    }
+                                }
+                            }
+                        }
                     }
-                    Button { text: @tr("Reset to default"); clicked => { root.reset(); } }
-                    Rectangle { horizontal-stretch: 1; }
-                    Button { text: @tr("Done"); primary: true; clicked => { root.close(); } }
+                    Row {
+                        spacing: 10px;
+                        Button { text: @tr("Reset to default"); clicked => { root.reset(); } }
+                        Rectangle { horizontal-stretch: 1; }
+                        Button { text: @tr("Done"); primary: true; clicked => { root.close(); } }
+                    }
                 }
             }
         }
@@ -3381,26 +3293,28 @@ component Dialog inherits Rectangle {
             border-radius: 10px;
             border-width: 1px;
             border-color: Theme.surface-selected;
-            box := VerticalLayout {
-                padding: 20px;
-                spacing: 12px;
-                Text { horizontal-alignment: Locale.start; text: root.title; font-size: Theme.font-subtitle; font-weight: 700; }
-                if root.message != "": Text { horizontal-alignment: Locale.start; text: root.message; color: Theme.text-secondary; wrap: word-wrap; }
-                if root.asks-name: TextField {
-                    opens-keyboard: true;
-                    text <=> root.value;
-                    accepted => { if root.value != "" { root.accepted(root.value); } }
-                    init => { self.focus(); }
-                }
-                Row {
-                    alignment: end;
-                    spacing: 10px;
-                    Button { text: @tr("Cancel"); clicked => { root.cancelled(); } }
-                    Button {
-                        text: root.confirm-label;
-                        primary: !root.destructive;
-                        enabled: !root.asks-name || root.value != "";
-                        clicked => { root.accepted(root.value); }
+            FocusTrap {
+                box := VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Text { horizontal-alignment: Locale.start; text: root.title; font-size: Theme.font-subtitle; font-weight: 700; }
+                    if root.message != "": Text { horizontal-alignment: Locale.start; text: root.message; color: Theme.text-secondary; wrap: word-wrap; }
+                    if root.asks-name: TextField {
+                        opens-keyboard: true;
+                        text <=> root.value;
+                        accepted => { if root.value != "" { root.accepted(root.value); } }
+                        init => { self.focus(); }
+                    }
+                    Row {
+                        alignment: end;
+                        spacing: 10px;
+                        Button { text: @tr("Cancel"); clicked => { root.cancelled(); } }
+                        Button {
+                            text: root.confirm-label;
+                            primary: !root.destructive;
+                            enabled: !root.asks-name || root.value != "";
+                            clicked => { root.accepted(root.value); }
+                        }
                     }
                 }
             }

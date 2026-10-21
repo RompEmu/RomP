@@ -5,7 +5,10 @@ import { Pad } from "pad.slint";
 export component TextField inherits LineEdit {
     in property <int> keyboard: 0;
     in property <bool> opens-keyboard;
-    changed has-focus => {
+    property <bool> big-picture: Pad.big-picture;
+    changed has-focus => { self.report(); }
+    changed big-picture => { if self.has-focus { self.report(); } }
+    function report() {
         if Pad.big-picture {
             Pad.field(self.has-focus, self.keyboard, self.opens-keyboard, self.input-type == InputType.password);
             Pad.field-text(self.text);
