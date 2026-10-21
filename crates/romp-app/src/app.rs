@@ -1,6 +1,7 @@
 mod achievements;
 mod activity;
 mod collections;
+mod find;
 mod game;
 mod installs;
 mod navigation;
@@ -175,6 +176,7 @@ struct Controller {
     remap_consoles: RefCell<Vec<(String, String)>>,
     remap_console_query: RefCell<String>,
     osk: RefCell<osk::OskState>,
+    finding: RefCell<find::Finding>,
     nav_card: Cell<Option<usize>>,
     nav_repeat: RefCell<crate::navigation::Repeater>,
     pad_hints: RefCell<Vec<navigation::Hint>>,
@@ -313,6 +315,7 @@ pub fn run(tv: bool) -> anyhow::Result<()> {
         remap_consoles: RefCell::new(Vec::new()),
         remap_console_query: RefCell::new(String::new()),
         osk: RefCell::default(),
+        finding: RefCell::default(),
         nav_card: Cell::new(None),
         nav_repeat: RefCell::default(),
         pad_hints: RefCell::default(),
@@ -491,6 +494,9 @@ impl Controller {
         ui.on_play_game_installing(|| with_controller(|c| c.play_game_installing()));
         ui.on_tv_start_over(|| with_controller(|c| c.start_over()));
         ui.on_enter_tv(|| with_controller(|c| c.enter_tv()));
+        ui.on_find_servers(|| with_controller(|c| c.find_servers()));
+        ui.on_server_chosen(|i| with_controller(|c| c.server_chosen(i as usize)));
+        ui.on_type_address(|| with_controller(|c| c.type_address()));
         let pad = ui.global::<crate::Pad>();
         pad.on_step(|step| with_controller(|c| c.pad_step(step)));
         pad.on_field(|focused, layout, opens, password| {
@@ -585,7 +591,7 @@ impl Controller {
         });
     }
 
-    fn connect(&self) {
+    pub(super) fn connect(&self) {
         let Some(ui) = self.ui() else { return };
         let candidates = match server_candidates(&ui.get_server_url()) {
             Ok(c) => c,
@@ -707,7 +713,11 @@ impl Controller {
         }
         *pairing = Pairing::default();
         if let Some(ui) = self.ui() {
-            ui.set_screen(SCREEN_CONNECT);
+            ui.set_screen(if self.tv.get() {
+                SCREEN_FIND
+            } else {
+                SCREEN_CONNECT
+            });
         }
     }
 
