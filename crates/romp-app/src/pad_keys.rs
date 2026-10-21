@@ -62,6 +62,11 @@ pub fn pad_key(button: u32, place: Place, rtl: bool) -> PadKey {
     }
 }
 
+/// A wait for a keyboard key only ends on a keyboard, so the controller needs a way out of it.
+pub fn cancels_key_wait(button: u32, waiting_for_key: bool) -> bool {
+    waiting_for_key && button == B
+}
+
 /// LB moves to the tab on the left, which is the next one when tabs run right to left.
 fn section_step(button: u32, rtl: bool) -> i32 {
     if (button == L) != rtl {
@@ -169,6 +174,13 @@ mod tests {
     #[test]
     fn pad_keys_wait_while_remapping() {
         assert_eq!(place_for(SCREEN_SETTINGS, false, true, true), None);
+    }
+
+    #[test]
+    fn b_gives_up_waiting_for_a_keyboard_key() {
+        assert!(cancels_key_wait(B, true));
+        assert!(!cancels_key_wait(B, false));
+        assert!(!cancels_key_wait(A, true));
     }
 
     #[test]
