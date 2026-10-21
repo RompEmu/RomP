@@ -48,6 +48,7 @@ impl Controller {
         }
         if self.tv.get() {
             self.update_tv_pointer();
+            self.check_osk();
         }
         let pressed = self
             .nav_repeat
@@ -109,13 +110,24 @@ impl Controller {
         if self.tv.get() && self.osk_button(button) {
             return;
         }
-        if self.tv.get() && button == A && self.osk.borrow().field_focused() && self.osk_open() {
+        if self.tv.get() && button == A && self.osk_open() {
             return;
         }
         if let Some(place) = self.pad_place(&ui) {
             return self.pad_button(button, place, &ui);
         }
         if self.tv.get() && self.remap_waiting.get().is_some() {
+            let device = self.remap_device.borrow().clone();
+            let waiting_for_key = matches!(
+                device.as_deref(),
+                Some(crate::players::KEYBOARD | super::settings::SHORTCUTS)
+            );
+            if crate::pad_keys::cancels_key_wait(button, waiting_for_key) {
+                self.remap_key(
+                    char::from(Key::Escape).to_string(),
+                    crate::mapping::Mods::default(),
+                );
+            }
             return;
         }
         if ui.get_dialog_open() {
@@ -213,6 +225,9 @@ impl Controller {
     }
 
     pub(super) fn tv_key_pressed(&self, text: &str) -> bool {
+        if self.pressing.get() {
+            return false;
+        }
         let Some(ui) = self.ui() else { return false };
         let f11 = char::from(Key::F11).to_string();
         let escape = char::from(Key::Escape).to_string();

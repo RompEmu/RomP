@@ -5,13 +5,45 @@ use crate::osk::{osk_action, shown, Cap, Keyboard, Layout, OskAction, Typed};
 use slint::platform::Key;
 use slint::{ModelRc, VecModel};
 
+/// Where a text field was focused. Slint doesn't say when a focused field is destroyed, so a
+/// field counts only while the screen it was on is still showing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) struct Context {
+    screen: i32,
+    dialog: bool,
+    remap: bool,
+    tab: i32,
+    power: bool,
+    notifications: bool,
+    section: i32,
+    ra_signed_in: bool,
+}
+
+impl Context {
+    pub(super) fn of(ui: &crate::AppWindow) -> Self {
+        Self {
+            screen: ui.get_screen(),
+            dialog: ui.get_dialog_open(),
+            remap: ui.get_remap_open(),
+            tab: ui.get_tv_tab(),
+            power: ui.get_tv_power_open(),
+            notifications: ui.get_notifications_open(),
+            section: ui.get_settings_section(),
+            ra_signed_in: ui.get_ra_signed_in(),
+        }
+    }
+}
+
 struct Field {
     layout: Layout,
     password: bool,
+    context: Context,
 }
 
 pub(super) struct OskState {
     field: Option<Field>,
+    /// Fields report gaining focus before the one they took it from reports losing it.
+    focused: usize,
     open: bool,
     keyboard: Keyboard,
     text: String,
@@ -21,6 +53,7 @@ impl Default for OskState {
     fn default() -> Self {
         Self {
             field: None,
+            focused: 0,
             open: false,
             keyboard: Keyboard::new(Layout::Letters),
             text: String::new(),
@@ -29,8 +62,24 @@ impl Default for OskState {
 }
 
 impl OskState {
-    pub(super) fn field_focused(&self) -> bool {
-        self.field.is_some()
+    fn focus(&mut self, field: Field) {
+        if self.field.as_ref().map(|f| f.context) != Some(field.context) {
+            self.focused = 0;
+        }
+        self.focused += 1;
+        self.field = Some(field);
+    }
+
+    fn blur(&mut self) {
+        self.focused = self.focused.saturating_sub(1);
+        if self.focused == 0 {
+            self.field = None;
+            self.open = false;
+        }
+    }
+
+    fn live(&self, now: Context) -> bool {
+        self.focused > 0 && self.field.as_ref().is_some_and(|f| f.context == now)
     }
 
     pub(super) fn is_open(&self) -> bool {
@@ -40,18 +89,38 @@ impl OskState {
 
 impl Controller {
     pub(super) fn osk_field(&self, focused: bool, layout: i32, opens: bool, password: bool) {
+        let Some(ui) = self.ui() else { return };
         if !focused {
-            self.osk.borrow_mut().field = None;
-            return self.osk_close();
+            self.osk.borrow_mut().blur();
+            if !self.osk.borrow().is_open() {
+                ui.set_osk_open(false);
+            }
+            return;
         }
         let layout = if layout == 2 {
             Layout::Address
         } else {
             Layout::Letters
         };
-        self.osk.borrow_mut().field = Some(Field { layout, password });
+        self.osk.borrow_mut().focus(Field {
+            layout,
+            password,
+            context: Context::of(&ui),
+        });
         if opens {
             self.osk_open();
+        }
+    }
+
+    pub(super) fn field_focused(&self) -> bool {
+        self.ui()
+            .is_some_and(|ui| self.osk.borrow().live(Context::of(&ui)))
+    }
+
+    /// Closes the keyboard once its field has gone with the screen it was on.
+    pub(super) fn check_osk(&self) {
+        if self.osk.borrow().is_open() && !self.field_focused() {
+            self.osk_close();
         }
     }
 
@@ -62,6 +131,9 @@ impl Controller {
 
     /// Opens the keyboard for the focused text field, if there is one.
     pub(super) fn osk_open(&self) -> bool {
+        if !self.field_focused() {
+            return false;
+        }
         let mut osk = self.osk.borrow_mut();
         let Some(layout) = osk.field.as_ref().map(|f| f.layout) else {
             return false;
@@ -119,6 +191,7 @@ impl Controller {
 
     /// Whether the keyboard took the press.
     pub(super) fn osk_button(&self, button: u32) -> bool {
+        self.check_osk();
         if !self.osk.borrow().open {
             return false;
         }
@@ -183,5 +256,63 @@ fn label(cap: Cap, shift: bool) -> String {
         Cap::Space => translate(crate::gettext_noop!("Space")),
         Cap::Delete => "⌫".into(),
         Cap::Done => translate(crate::gettext_noop!("Done")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn settings() -> Context {
+        Context {
+            screen: crate::app::SCREEN_SETTINGS,
+            ..Context::default()
+        }
+    }
+
+    fn field(context: Context, password: bool) -> Field {
+        Field {
+            layout: Layout::Letters,
+            password,
+            context,
+        }
+    }
+
+    #[test]
+    fn moving_from_one_field_to_the_next_keeps_the_new_one() {
+        let mut osk = OskState::default();
+        osk.focus(field(settings(), false));
+        osk.focus(field(settings(), true));
+        osk.blur();
+        assert!(osk.live(settings()));
+        assert!(osk.field.as_ref().is_some_and(|f| f.password));
+        osk.blur();
+        assert!(!osk.live(settings()));
+    }
+
+    #[test]
+    fn a_field_whose_screen_went_away_is_forgotten() {
+        let mut osk = OskState::default();
+        osk.focus(field(settings(), false));
+        let home = Context {
+            screen: crate::app::SCREEN_LIBRARY,
+            ..Context::default()
+        };
+        assert!(!osk.live(home));
+        let in_dialog = Context {
+            dialog: true,
+            ..settings()
+        };
+        assert!(!osk.live(in_dialog));
+    }
+
+    #[test]
+    fn a_field_on_a_new_screen_starts_the_count_again() {
+        let mut osk = OskState::default();
+        osk.focus(field(settings(), false));
+        let connect = Context::default();
+        osk.focus(field(connect, false));
+        osk.blur();
+        assert!(!osk.live(connect));
     }
 }
