@@ -24,6 +24,7 @@ mod input;
 mod installs;
 mod keyboard;
 mod layout;
+mod library;
 mod licenses;
 mod logs;
 mod looks;
