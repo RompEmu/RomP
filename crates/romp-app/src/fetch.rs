@@ -143,12 +143,17 @@ pub async fn download_files(
     }
     if let Some(library) = library {
         if let Some(launch) = in_library(library.root, &rom, pick, &files) {
+            tracing::info!(rom = rom.id, file = %launch.display(), "found in RomM's library folder, so not downloaded");
             return Ok(Downloaded {
                 launch,
                 fetched: false,
                 choices,
             });
         }
+        let looked = files
+            .first()
+            .and_then(|f| crate::library::file_in(library.root, &f.file));
+        tracing::info!(rom = rom.id, looked = ?looked, "not all in RomM's library folder");
         if library.only {
             return Err(DownloadError::NotInLibrary);
         }
