@@ -380,6 +380,12 @@ impl Controller {
             with_controller(|c| c.assign_player(key.to_string(), player));
         });
         ui.on_clear_images(|| with_controller(|c| c.clear_images()));
+        ui.on_set_library_folder(|folder| {
+            let folder = folder.trim().to_string();
+            with_controller(move |c| {
+                c.set_library_folder((!folder.is_empty()).then(|| Path::new(&folder)));
+            });
+        });
         ui.on_choose_library_folder(|| with_controller(|c| c.choose_library_folder()));
         ui.on_clear_library_folder(|| with_controller(|c| c.set_library_folder(None)));
         ui.on_prefs_changed(|| with_controller(|c| c.prefs_changed()));
@@ -1025,8 +1031,10 @@ impl Controller {
         lib.recent.clear();
         lib.wanted.lock().unwrap().clear();
         let total = lib.games.len();
-        let folder = self.library_folder();
-        let in_library = |path: Option<&str>| match (&folder, path) {
+        // A game in a library folder that can't be opened now is, for now, only on the server.
+        let set = self.library_folder_set();
+        let open = set.as_deref().is_some_and(Path::is_dir);
+        let inside = |path: Option<&str>| match (&set, path) {
             (Some(folder), Some(path)) => crate::library::contains(folder, Path::new(path)),
             _ => false,
         };
@@ -1043,8 +1051,8 @@ impl Controller {
                         platform: g.platform.clone().into(),
                         cover: Image::default(),
                         has_cover: false,
-                        downloaded: g.downloaded,
-                        in_library: in_library(g.local_path.as_deref()),
+                        downloaded: g.downloaded && (open || !inside(g.local_path.as_deref())),
+                        in_library: open && inside(g.local_path.as_deref()),
                         focused: focus == Some(start + j),
                         favorite: g.favorite,
                         versions: g.versions as i32,

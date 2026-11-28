@@ -663,8 +663,9 @@ msgid ""
 "Only for when this computer can open RomM's library folder itself: RomM runs "
 "here, or its library is mounted here. Choose the folder that holds RomM's "
 "roms folder, and games found in it play from there instead of being "
-"downloaded. RomP never changes that folder, and its own downloads stay where "
-"they are."
+"downloaded. RomP only reads that folder, and its own downloads stay where "
+"they are. Emulators run in RomP's sandbox, which stops them writing there on "
+"macOS and, as far as the system allows, on Windows and Linux."
 msgstr ""
 
 #: crates/romp-app/ui/app.slint

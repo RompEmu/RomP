@@ -471,7 +471,11 @@ msgid "That folder holds RomP's own files, so it can't be RomM's library. Nothin
 msgstr ""
 
 #: crates/romp-app/src/app/settings.rs
-msgid "This folder doesn't look like RomM's library: it has no roms folder. It's kept as set, in case it's a share that isn't connected now."
+msgid "This folder can't be opened right now. Until it can, RomP downloads games as if no folder was set."
+msgstr ""
+
+#: crates/romp-app/src/app/settings.rs
+msgid "This folder doesn't look like RomM's library: it has no roms folder."
 msgstr ""
 
 #: crates/romp-app/src/app/settings.rs

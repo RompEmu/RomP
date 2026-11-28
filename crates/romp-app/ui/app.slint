@@ -2203,6 +2203,7 @@ component SettingsPage inherits FocusScope {
     callback clear-images();
     in property <string> library-folder;
     in property <string> library-note;
+    callback set-library-folder(string);
     callback choose-library-folder();
     callback clear-library-folder();
     callback show-folder();
@@ -2499,19 +2500,22 @@ component SettingsPage inherits FocusScope {
                         Rectangle { height: 8px; }
                         Text { horizontal-alignment: Locale.start; text: @tr("RomM's library on this computer"); font-size: Theme.font-body-large; font-weight: 700; }
                         WrappedText {
-                            text: @tr("Only for when this computer can open RomM's library folder itself: RomM runs here, or its library is mounted here. Choose the folder that holds RomM's roms folder, and games found in it play from there instead of being downloaded. RomP never changes that folder, and its own downloads stay where they are.");
+                            text: @tr("Only for when this computer can open RomM's library folder itself: RomM runs here, or its library is mounted here. Choose the folder that holds RomM's roms folder, and games found in it play from there instead of being downloaded. RomP only reads that folder, and its own downloads stay where they are. Emulators run in RomP's sandbox, which stops them writing there on macOS and, as far as the system allows, on Windows and Linux.");
                             font-size: Theme.font-small;
                             text-color: Theme.text-muted;
                         }
                         Row {
                             spacing: 10px;
-                            Text {
+                            // Typed as well as chosen: not every Linux desktop has a folder dialog.
+                            library-field := LineEdit {
                                 horizontal-stretch: 1;
-                                horizontal-alignment: Locale.start;
-                                vertical-alignment: center;
-                                text: root.library-folder != "" ? root.library-folder : @tr("Not set");
-                                color: root.library-folder != "" ? Theme.text-strong : Theme.text-muted;
-                                overflow: elide;
+                                text: root.library-folder;
+                                placeholder-text: @tr("Not set");
+                                accessible-label: @tr("RomM's library on this computer");
+                                accepted(text) => { root.set-library-folder(text); }
+                                // Typing ends the binding above, so a folder chosen or cleared is put back by hand.
+                                changed shown => { self.text = self.shown; }
+                                property <string> shown: root.library-folder;
                             }
                             Button { text: @tr("Choose folder…"); clicked => { root.choose-library-folder(); } }
                             Button { text: @tr("Clear"); enabled: root.library-folder != ""; clicked => { root.clear-library-folder(); } }
@@ -3227,6 +3231,7 @@ export component AppWindow inherits Window {
     callback clear-images();
     in property <string> settings-library-folder;
     in property <string> settings-library-note;
+    callback set-library-folder(string);
     callback choose-library-folder();
     callback clear-library-folder();
     callback show-folder();
@@ -3660,6 +3665,7 @@ export component AppWindow inherits Window {
             clear-images => { root.clear-images(); }
             library-folder: root.settings-library-folder;
             library-note: root.settings-library-note;
+            set-library-folder(folder) => { root.set-library-folder(folder); }
             choose-library-folder => { root.choose-library-folder(); }
             clear-library-folder => { root.clear-library-folder(); }
             show-folder => { root.show-folder(); }

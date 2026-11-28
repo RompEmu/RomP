@@ -905,14 +905,17 @@ impl Controller {
 
     fn show_library_folder(&self) {
         let Some(ui) = self.ui() else { return };
-        let folder = self.library_folder();
+        let folder = self.library_folder_set();
         let note = match &folder {
             _ if self.library_folder_refused.take() => tr!(
                 "That folder holds RomP's own files, so it can't be RomM's library. Nothing was changed."
             ),
-            Some(folder) if !crate::library::looks_like_romm(folder) => tr!(
-                "This folder doesn't look like RomM's library: it has no roms folder. It's kept as set, in case it's a share that isn't connected now."
+            Some(folder) if !folder.is_dir() => tr!(
+                "This folder can't be opened right now. Until it can, RomP downloads games as if no folder was set."
             ),
+            Some(folder) if !crate::library::looks_like_romm(folder) => {
+                tr!("This folder doesn't look like RomM's library: it has no roms folder.")
+            }
             _ => String::new(),
         };
         let shown = folder.map(|f| f.to_string_lossy().into_owned());
@@ -929,7 +932,7 @@ impl Controller {
         let start = self.library_folder();
         self.shared.rt.spawn(async move {
             let mut dialog = rfd::AsyncFileDialog::new();
-            if let Some(start) = start.filter(|folder| folder.is_dir()) {
+            if let Some(start) = start {
                 dialog = dialog.set_directory(start);
             }
             let folder = dialog.pick_folder().await.map(|f| f.path().to_path_buf());

@@ -81,10 +81,16 @@ impl Controller {
         self.downloading.borrow().as_ref().map(|(id, _, _)| *id)
     }
 
-    /// RomM's library folder on this computer, when one is set for this server.
-    pub(super) fn library_folder(&self) -> Option<PathBuf> {
+    /// The folder set as RomM's library on this computer for this server, reachable or not.
+    pub(super) fn library_folder_set(&self) -> Option<PathBuf> {
         let server = self.server();
         self.shared.store.lock().unwrap().library_folder(&server)
+    }
+
+    /// RomM's library folder, when it's set and can be opened. A folder that's gone, moved or
+    /// not mounted counts as not set, until it's back.
+    pub(super) fn library_folder(&self) -> Option<PathBuf> {
+        self.library_folder_set().filter(|folder| folder.is_dir())
     }
 
     /// Whether the game plays from RomM's library folder, and not from a copy of RomP's.
@@ -358,7 +364,10 @@ impl Controller {
                     platform: g.platform.clone().into(),
                     has_cover: image.is_some(),
                     cover: image.unwrap_or_default(),
-                    downloaded: g.local_path.is_some(),
+                    downloaded: g
+                        .local_path
+                        .as_deref()
+                        .is_some_and(|p| Path::new(p).exists()),
                     in_library: self.is_in_library(g.local_path.as_deref()),
                     focused: false,
                     favorite: false,
