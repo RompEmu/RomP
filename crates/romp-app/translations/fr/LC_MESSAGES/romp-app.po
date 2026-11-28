@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
-"PO-Revision-Date: 2026-11-12 15:04\n"
+"PO-Revision-Date: 2026-11-28 20:53\n"
 "Last-Translator: \n"
 "Language-Team: French\n"
 "Language: fr_FR\n"
@@ -144,6 +144,10 @@ msgid "{n} version"
 msgid_plural "{n} versions"
 msgstr[0] ""
 msgstr[1] ""
+
+#: crates/romp-app/ui/app.slint
+msgid "In RomM's library"
+msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "On server"
@@ -628,6 +632,26 @@ msgstr "Vider le cache des images"
 #: crates/romp-app/ui/app.slint
 msgid "Show folder"
 msgstr "Afficher le dossier"
+
+#: crates/romp-app/ui/app.slint
+msgid "RomM's library on this computer"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Only for when this computer can open RomM's library folder itself: RomM runs here, or its library is mounted here. Choose the folder that holds RomM's roms folder, and games found in it play from there instead of being downloaded. RomP only reads that folder, and its own downloads stay where they are. Emulators run in RomP's sandbox, which stops them writing there on macOS and, as far as the system allows, on Windows and Linux."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Not set"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Choose folder…"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Clear"
+msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "Settings for each console's emulator. Changes apply the next time you start a game."
