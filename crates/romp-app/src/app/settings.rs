@@ -241,6 +241,7 @@ impl Controller {
         }
         if section == SECTION_STORAGE {
             self.measure_storage();
+            self.show_library_folder();
         }
         if section == SECTION_CONSOLES {
             self.show_consoles();
@@ -900,6 +901,49 @@ impl Controller {
         )));
         ui.set_settings_storage_total(human_size(total as i64).into());
         ui.set_settings_storage_busy(false);
+    }
+
+    fn show_library_folder(&self) {
+        let Some(ui) = self.ui() else { return };
+        let folder = self.library_folder();
+        let note = match &folder {
+            Some(folder) if !crate::library::looks_like_romm(folder) => tr!(
+                "This folder doesn't look like RomM's library: it has no roms folder. It's kept as set, in case it's a share that isn't connected now."
+            ),
+            _ => String::new(),
+        };
+        let shown = folder.map(|f| f.to_string_lossy().into_owned());
+        ui.set_settings_library_folder(shown.unwrap_or_default().into());
+        ui.set_settings_library_note(note.into());
+    }
+
+    /// Asks which folder RomM's library is in, with the system's own folder dialog.
+    pub(super) fn choose_library_folder(&self) {
+        let start = self.library_folder();
+        self.shared.rt.spawn(async move {
+            let mut dialog = rfd::AsyncFileDialog::new();
+            if let Some(start) = start.filter(|folder| folder.is_dir()) {
+                dialog = dialog.set_directory(start);
+            }
+            if let Some(folder) = dialog.pick_folder().await {
+                let folder = folder.path().to_path_buf();
+                on_ui(move |c| c.set_library_folder(Some(&folder)));
+            }
+        });
+    }
+
+    /// Sets where RomM's library is on this computer, or clears it.
+    pub(super) fn set_library_folder(&self, folder: Option<&std::path::Path>) {
+        if self.running.borrow().is_some() || self.preparing.get() {
+            return;
+        }
+        let server = self.server();
+        self.shared
+            .store
+            .lock()
+            .unwrap()
+            .set_library_folder(&server, folder);
+        self.show_library_folder();
     }
 
     pub(super) fn clear_images(&self) {

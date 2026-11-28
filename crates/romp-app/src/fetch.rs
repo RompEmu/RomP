@@ -59,11 +59,18 @@ fn plays_in_place(platform: &str) -> bool {
     platform != crate::xemu::PLATFORM && platform != crate::rpcs3::PLATFORM
 }
 
+/// Where a game's files go, and where they may already be.
+#[derive(Debug, Clone, Copy)]
+pub struct Folders<'a> {
+    /// RomP's own games folder for this server.
+    pub roms: &'a Path,
+    pub library: Option<Library<'a>>,
+}
+
 pub async fn download_files(
     client: &Client,
     rom_id: i64,
-    roms_dir: &Path,
-    library: Option<Library<'_>>,
+    folders: Folders<'_>,
     only: Option<&[i64]>,
     pick: Option<&Path>,
     progress: &(dyn Fn(u64, u64) + Send + Sync),
@@ -89,8 +96,13 @@ pub async fn download_files(
         Some(_) => pick,
         None => pick.or(choices.first().map(PathBuf::as_path)),
     };
-    let dir = roms_dir.join(&rom.platform_slug).join(rom.id.to_string());
-    let library = library.filter(|_| plays_in_place(&rom.platform_slug));
+    let dir = folders
+        .roms
+        .join(&rom.platform_slug)
+        .join(rom.id.to_string());
+    let library = folders
+        .library
+        .filter(|_| plays_in_place(&rom.platform_slug));
     let mut fetched = false;
     let files: Vec<_> = match pick {
         Some(pick) => {
@@ -302,8 +314,10 @@ mod tests {
         let first = download_files(
             &client,
             7,
-            dir.path(),
-            None,
+            Folders {
+                roms: dir.path(),
+                library: None,
+            },
             Some(&[1]),
             None,
             &|_, _| {},
@@ -315,8 +329,10 @@ mod tests {
         let again = download_files(
             &client,
             7,
-            dir.path(),
-            None,
+            Folders {
+                roms: dir.path(),
+                library: None,
+            },
             Some(&[1]),
             None,
             &|_, _| {},
@@ -355,8 +371,10 @@ mod tests {
         let launch = download_files(
             &client,
             7,
-            dir.path(),
-            None,
+            Folders {
+                roms: dir.path(),
+                library: None,
+            },
             Some(&[2]),
             None,
             &|_, _| {},
@@ -428,8 +446,10 @@ mod tests {
         download_files(
             &client,
             7,
-            roms,
-            Some(library),
+            Folders {
+                roms,
+                library: Some(library),
+            },
             None,
             pick.map(Path::new),
             &|_, _| {},
@@ -547,8 +567,10 @@ mod tests {
         let done = download_files(
             &client,
             7,
-            dir.path(),
-            None,
+            Folders {
+                roms: dir.path(),
+                library: None,
+            },
             None,
             Some(Path::new("Original.zip")),
             &|_, _| {},
@@ -590,8 +612,10 @@ mod tests {
         let done = download_files(
             &client,
             7,
-            dir.path(),
-            None,
+            Folders {
+                roms: dir.path(),
+                library: None,
+            },
             None,
             None,
             &|_, _| {},
@@ -639,8 +663,10 @@ mod tests {
         let done = download_files(
             &client,
             7,
-            dir.path(),
-            None,
+            Folders {
+                roms: dir.path(),
+                library: None,
+            },
             None,
             Some(Path::new("translation/T.m3u")),
             &|_, _| {},
@@ -685,8 +711,10 @@ mod tests {
         let launch = download_files(
             &client,
             7,
-            dir.path(),
-            None,
+            Folders {
+                roms: dir.path(),
+                library: None,
+            },
             None,
             None,
             &|d, t| *last.lock().unwrap() = (d, t),
@@ -724,8 +752,10 @@ mod tests {
         let err = download_files(
             &client,
             7,
-            dir.path(),
-            None,
+            Folders {
+                roms: dir.path(),
+                library: None,
+            },
             None,
             None,
             &|_, _| {},
@@ -752,8 +782,10 @@ mod tests {
         let err = download_files(
             &client,
             7,
-            dir.path(),
-            None,
+            Folders {
+                roms: dir.path(),
+                library: None,
+            },
             None,
             None,
             &|_, _| {},
@@ -786,8 +818,10 @@ mod tests {
         let launch = download_files(
             &client,
             8,
-            dir.path(),
-            None,
+            Folders {
+                roms: dir.path(),
+                library: None,
+            },
             None,
             None,
             &|_, _| {},

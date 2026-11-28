@@ -20,7 +20,7 @@ export struct KeyHint { keys: string, action: string }
 export struct PadKey { text: string, shape: string }
 export struct PadHint { keys: [PadKey], action: string }
 export struct RemapRow { name: string, binding: string, waiting: bool }
-export struct GameCard { id: int, title: string, platform: string, cover: image, has-cover: bool, downloaded: bool, focused: bool, favorite: bool, versions: int, aspect: float }
+export struct GameCard { id: int, title: string, platform: string, cover: image, has-cover: bool, downloaded: bool, in-library: bool, focused: bool, favorite: bool, versions: int, aspect: float }
 export struct GameRow { cards: [GameCard], shelf: float }
 export struct Fact { label: string, value: string }
 export struct Shot { image: image, loaded: bool }
@@ -723,7 +723,7 @@ component Card inherits Rectangle {
             spacing: 4px;
             Text { horizontal-alignment: Locale.start; text: root.game.platform; overflow: elide; color: Theme.text-muted; font-size: Theme.font-small; horizontal-stretch: 1; }
             Text { horizontal-alignment: Locale.start;
-                text: root.game.downloaded ? @tr("Downloaded") : @tr("On server");
+                text: root.game.in-library ? @tr("In RomM's library") : root.game.downloaded ? @tr("Downloaded") : @tr("On server");
                 color: root.game.downloaded ? Theme.success : Theme.text-muted;
                 font-size: Theme.font-small;
                 font-weight: root.game.downloaded ? 600 : 400;
@@ -1565,6 +1565,7 @@ component GamePage inherits FocusScope {
     in property <float> cover-aspect: 0.71;
     in property <bool> has-cover;
     in property <bool> downloaded;
+    in property <bool> in-library;
     in property <bool> busy;
     in property <bool> playable;
     in property <bool> can-download;
@@ -1700,7 +1701,7 @@ component GamePage inherits FocusScope {
                             if root.busy: ProgressIndicator { width: 220px; progress: root.progress; }
                             if root.busy: Button { text: @tr("Cancel"); clicked => { root.cancel(); } }
                             if root.downloaded && !root.busy: Button { text: @tr("Play"); primary: true; clicked => { root.play(); } }
-                            if root.downloaded && !root.busy: Button { text: @tr("Delete download"); clicked => { root.delete(); } }
+                            if root.downloaded && !root.in-library && !root.busy: Button { text: @tr("Delete download"); clicked => { root.delete(); } }
                             if root.show-collections: Button {
                                 text: root.favorite ? @tr("♥ In favorites") : @tr("♡ Add to favorites");
                                 enabled: root.can-edit-collections;
@@ -2200,6 +2201,10 @@ component SettingsPage inherits FocusScope {
     callback pair-again();
     callback assign(string, int);
     callback clear-images();
+    in property <string> library-folder;
+    in property <string> library-note;
+    callback choose-library-folder();
+    callback clear-library-folder();
     callback show-folder();
     callback section-changed(int);
 
@@ -2491,6 +2496,27 @@ component SettingsPage inherits FocusScope {
                             Button { text: @tr("Clear image cache"); clicked => { root.clear-images(); } }
                             Button { text: @tr("Show folder"); clicked => { root.show-folder(); } }
                         }
+                        Rectangle { height: 8px; }
+                        Text { horizontal-alignment: Locale.start; text: @tr("RomM's library on this computer"); font-size: Theme.font-body-large; font-weight: 700; }
+                        WrappedText {
+                            text: @tr("Only for when this computer can open RomM's library folder itself: RomM runs here, or its library is mounted here. Choose the folder that holds RomM's roms folder, and games found in it play from there instead of being downloaded. RomP never changes that folder, and its own downloads stay where they are.");
+                            font-size: Theme.font-small;
+                            text-color: Theme.text-muted;
+                        }
+                        Row {
+                            spacing: 10px;
+                            Text {
+                                horizontal-stretch: 1;
+                                horizontal-alignment: Locale.start;
+                                vertical-alignment: center;
+                                text: root.library-folder != "" ? root.library-folder : @tr("Not set");
+                                color: root.library-folder != "" ? Theme.text-strong : Theme.text-muted;
+                                overflow: elide;
+                            }
+                            Button { text: @tr("Choose folder…"); clicked => { root.choose-library-folder(); } }
+                            Button { text: @tr("Clear"); enabled: root.library-folder != ""; clicked => { root.clear-library-folder(); } }
+                        }
+                        if root.library-note != "": WrappedText { text: root.library-note; font-size: Theme.font-small; text-color: Theme.warning; }
                     }
                     if root.section == 4: VerticalLayout {
                         spacing: 16px;
@@ -3199,6 +3225,10 @@ export component AppWindow inherits Window {
     in property <bool> settings-storage-busy;
     callback assign-player(string, int);
     callback clear-images();
+    in property <string> settings-library-folder;
+    in property <string> settings-library-note;
+    callback choose-library-folder();
+    callback clear-library-folder();
     callback show-folder();
     callback show-log();
     callback copy-log();
@@ -3286,6 +3316,7 @@ export component AppWindow inherits Window {
     in property <float> game-cover-aspect: 0.71;
     in property <bool> has-game-cover;
     in property <bool> game-downloaded;
+    in property <bool> game-in-library;
     in property <bool> game-busy;
     in property <bool> game-playable;
     in property <bool> game-can-download;
@@ -3540,6 +3571,7 @@ export component AppWindow inherits Window {
             cover-aspect: root.game-cover-aspect;
             has-cover: root.has-game-cover;
             downloaded: root.game-downloaded;
+            in-library: root.game-in-library;
             busy: root.game-busy;
             playable: root.game-playable;
             can-download: root.game-can-download;
@@ -3626,6 +3658,10 @@ export component AppWindow inherits Window {
             pair-again => { root.pair-again(); }
             assign(key, player) => { root.assign-player(key, player); }
             clear-images => { root.clear-images(); }
+            library-folder: root.settings-library-folder;
+            library-note: root.settings-library-note;
+            choose-library-folder => { root.choose-library-folder(); }
+            clear-library-folder => { root.clear-library-folder(); }
             show-folder => { root.show-folder(); }
             section-changed(i) => { root.settings-section-changed(i); }
         }

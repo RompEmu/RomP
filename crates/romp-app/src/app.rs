@@ -375,6 +375,8 @@ impl Controller {
             with_controller(|c| c.assign_player(key.to_string(), player));
         });
         ui.on_clear_images(|| with_controller(|c| c.clear_images()));
+        ui.on_choose_library_folder(|| with_controller(|c| c.choose_library_folder()));
+        ui.on_clear_library_folder(|| with_controller(|c| c.set_library_folder(None)));
         ui.on_prefs_changed(|| with_controller(|c| c.prefs_changed()));
         ui.on_controller_options_changed(|| with_controller(|c| c.controller_options_changed()));
         ui.on_customize(|device| with_controller(|c| c.customize(device.to_string())));
@@ -1018,6 +1020,11 @@ impl Controller {
         lib.recent.clear();
         lib.wanted.lock().unwrap().clear();
         let total = lib.games.len();
+        let folder = self.library_folder();
+        let in_library = |path: Option<&str>| match (&folder, path) {
+            (Some(folder), Some(path)) => crate::library::contains(folder, Path::new(path)),
+            _ => false,
+        };
         let rows: Vec<GameRow> = (0..row_count(total, lib.columns))
             .map(|r| {
                 let range = row_range(r, total, lib.columns);
@@ -1032,6 +1039,7 @@ impl Controller {
                         cover: Image::default(),
                         has_cover: false,
                         downloaded: g.downloaded,
+                        in_library: in_library(g.local_path.as_deref()),
                         focused: focus == Some(start + j),
                         favorite: g.favorite,
                         versions: g.versions as i32,

@@ -49,6 +49,8 @@ pub(super) fn playable(platform_slug: &str) -> bool {
 pub(super) enum Origin {
     Page,
     Install(String),
+    /// A quiet look in RomM's library folder as a game's page opens: nothing is downloaded.
+    Library,
 }
 
 pub(super) fn downloaded_path(detail: &GameDetail) -> Option<PathBuf> {
@@ -60,12 +62,16 @@ pub(super) fn downloaded_path(detail: &GameDetail) -> Option<PathBuf> {
 }
 
 fn download_dir(detail: &GameDetail) -> Option<PathBuf> {
-    let roms = paths::roms_dir().canonicalize().ok()?;
-    let file = PathBuf::from(detail.local_path.as_deref()?)
-        .canonicalize()
-        .ok()?;
+    download_dir_in(&paths::roms_dir(), detail.local_path.as_deref()?, detail.id)
+}
+
+/// The folder a game was downloaded into, to delete. Only ever inside RomP's own games folder:
+/// a game that plays from RomM's library folder has none.
+fn download_dir_in(roms: &Path, local_path: &str, id: i64) -> Option<PathBuf> {
+    let roms = roms.canonicalize().ok()?;
+    let file = PathBuf::from(local_path).canonicalize().ok()?;
     let parts: Vec<_> = file.strip_prefix(&roms).ok()?.components().collect();
-    let id = detail.id.to_string();
+    let id = id.to_string();
     let depth = (1..=2).find(|&i| parts.get(i).is_some_and(|c| c.as_os_str() == id.as_str()))?;
     Some(parts[..=depth].iter().fold(roms, |dir, c| dir.join(c)))
 }
@@ -73,6 +79,41 @@ fn download_dir(detail: &GameDetail) -> Option<PathBuf> {
 impl Controller {
     pub(super) fn downloading_id(&self) -> Option<i64> {
         self.downloading.borrow().as_ref().map(|(id, _, _)| *id)
+    }
+
+    /// RomM's library folder on this computer, when one is set for this server.
+    pub(super) fn library_folder(&self) -> Option<PathBuf> {
+        let server = self.server();
+        self.shared.store.lock().unwrap().library_folder(&server)
+    }
+
+    /// Whether the game plays from RomM's library folder, and not from a copy of RomP's.
+    pub(super) fn plays_from_library(&self, detail: &GameDetail) -> bool {
+        match (self.library_folder(), downloaded_path(detail)) {
+            (Some(folder), Some(path)) => crate::library::contains(&folder, &path),
+            _ => false,
+        }
+    }
+
+    fn is_in_library(&self, path: Option<&str>) -> bool {
+        match (self.library_folder(), path) {
+            (Some(folder), Some(path)) => crate::library::contains(&folder, Path::new(path)),
+            _ => false,
+        }
+    }
+
+    /// Looks for the open game in RomM's library folder, so its page says Play without a click.
+    pub(super) fn look_in_library(&self) {
+        let Some(detail) = self.current_game() else {
+            return;
+        };
+        let worth_it = self.library_folder().is_some()
+            && !self.offline.get()
+            && downloaded_path(&detail).is_none()
+            && playable(&detail.platform_slug);
+        if worth_it {
+            self.start_download(detail, Origin::Library, None);
+        }
     }
 
     pub(super) fn server(&self) -> String {
@@ -145,6 +186,7 @@ impl Controller {
         self.load_play_stats(id);
         self.load_similar(id);
         self.load_file_choices(id);
+        self.look_in_library();
     }
 
     pub(super) fn with_game<T>(&self, id: i64, f: impl FnOnce(&GameState) -> T) -> Option<T> {
@@ -278,6 +320,7 @@ impl Controller {
                     has_cover: image.is_some(),
                     cover: image.unwrap_or_default(),
                     downloaded: g.local_path.is_some(),
+                    in_library: self.is_in_library(g.local_path.as_deref()),
                     focused: false,
                     favorite: false,
                     versions: 1,
@@ -334,7 +377,10 @@ impl Controller {
             }
         }
         let playable = playable(&detail.platform_slug);
-        let busy = self.downloading_id() == Some(detail.id);
+        let busy = matches!(
+            self.downloading.borrow().as_ref(),
+            Some((id, _, origin)) if *id == detail.id && *origin != Origin::Library
+        );
         ui.set_game_title(detail.title.clone().into());
         ui.set_game_category(
             details::category(detail.platform_category.as_deref().unwrap_or_default())
@@ -346,16 +392,24 @@ impl Controller {
         ui.set_game_reason(reason.unwrap_or_default().into());
         ui.set_game_cover_aspect(details::box_aspect(&detail.platform_slug));
         ui.set_game_summary(detail.summary.clone().unwrap_or_default().into());
-        ui.set_game_facts(ModelRc::new(VecModel::from(
-            details::facts(&detail)
-                .into_iter()
-                .map(|(label, value)| crate::Fact {
-                    label: crate::i18n::translate(label).into(),
-                    value: value.into(),
-                })
-                .collect::<Vec<_>>(),
-        )));
+        let in_library = self.plays_from_library(&detail);
+        let mut facts: Vec<crate::Fact> = details::facts(&detail)
+            .into_iter()
+            .map(|(label, value)| crate::Fact {
+                label: crate::i18n::translate(label).into(),
+                value: value.into(),
+            })
+            .collect();
+        // Said beside the size: the game takes no space of RomP's own.
+        if in_library {
+            facts.push(crate::Fact {
+                label: tr!("Plays from").into(),
+                value: tr!("RomM's library on this computer").into(),
+            });
+        }
+        ui.set_game_facts(ModelRc::new(VecModel::from(facts)));
         ui.set_game_downloaded(downloaded_path(&detail).is_some());
+        ui.set_game_in_library(in_library);
         ui.set_game_busy(busy);
         if busy {
             ui.set_game_progress(self.download_fraction.get());
@@ -457,18 +511,22 @@ impl Controller {
         let cancel = Arc::new(AtomicBool::new(false));
         *self.downloading.borrow_mut() = Some((detail.id, cancel.clone(), origin.clone()));
         self.download_fraction.set(0.0);
-        if self.current_game().map(|g| g.id) == Some(detail.id) {
+        let looking = origin == Origin::Library;
+        if !looking && self.current_game().map(|g| g.id) == Some(detail.id) {
             if let Some(ui) = self.ui() {
                 ui.set_game_progress(0.0);
                 ui.set_game_status(tr!("Downloading…").into());
             }
         }
+        let library = self.library_folder();
         self.refresh_game_page(false);
         let covers = self.shared.covers.clone();
         let id = detail.id;
         let store = self.shared.store.clone();
         let pick = match origin {
-            Origin::Page => store.lock().unwrap().chosen_file(id).map(PathBuf::from),
+            Origin::Page | Origin::Library => {
+                store.lock().unwrap().chosen_file(id).map(PathBuf::from)
+            }
             Origin::Install(_) => None,
         };
         self.shared.rt.spawn(async move {
@@ -483,8 +541,13 @@ impl Controller {
             let downloaded = download_files(
                 &client,
                 id,
-                &roms,
-                None,
+                crate::fetch::Folders {
+                    roms: &roms,
+                    library: library.as_deref().map(|root| crate::fetch::Library {
+                        root,
+                        only: looking,
+                    }),
+                },
                 only.as_deref(),
                 pick.as_deref(),
                 &progress,
@@ -569,8 +632,10 @@ impl Controller {
             .map_or(Origin::Page, |(_, _, origin)| origin);
         let romm_cancelled = match &origin {
             Origin::Install(id) => self.installs.borrow().cancelled_by_romm(id),
-            Origin::Page => false,
+            Origin::Page | Origin::Library => false,
         };
+        // A look that found nothing leaves the page as it was, Download button and all.
+        let nothing_found = origin == Origin::Library && result.is_err();
         let outcome = match &result {
             Ok(_) => Ok(fetched),
             Err(DownloadError::Cancelled) => Err(None),
@@ -596,7 +661,7 @@ impl Controller {
             }
             Err(e) => e.to_string(),
         };
-        if self.current_game().map(|g| g.id) == Some(id) {
+        if !nothing_found && self.current_game().map(|g| g.id) == Some(id) {
             if let Some(ui) = self.ui() {
                 ui.set_game_status(status.into());
             }
@@ -604,7 +669,7 @@ impl Controller {
         self.refresh_game_page(true);
         match origin {
             Origin::Install(request_id) => self.install_finished(request_id, outcome),
-            Origin::Page => self.pump_installs(),
+            Origin::Page | Origin::Library => self.pump_installs(),
         }
     }
 
@@ -1099,6 +1164,7 @@ impl Controller {
         if let Some(detail) = self.current_game() {
             self.show_save_slots(&detail);
         }
+        self.look_in_library();
     }
 
     pub(super) fn choose_version(&self, index: usize) {
@@ -1522,6 +1588,10 @@ impl Controller {
         if self.running.borrow().is_some() || self.preparing.get() {
             return self.game_status(detail.id, tr!("Close the running game first."));
         }
+        // RomM's own files are never RomP's to delete, whatever asked for it.
+        if self.plays_from_library(&detail) {
+            return;
+        }
         if let Some(dir) = download_dir(&detail) {
             let _ = std::fs::remove_dir_all(dir);
         }
@@ -1532,6 +1602,7 @@ impl Controller {
             .set_local_path(detail.id, None);
         self.game_status(detail.id, String::new());
         self.refresh_game_page(true);
+        self.look_in_library();
     }
 }
 
@@ -1545,4 +1616,28 @@ fn save_look(
         .lock()
         .unwrap()
         .set(&crate::looks::store_key(platform), &json);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_game_in_romps_own_folder_has_a_download_to_delete() {
+        let (romp, romm) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let put = |root: &Path, rel: &str| {
+            let file = root.join(rel);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(&file, b"game").unwrap();
+            file.to_string_lossy().into_owned()
+        };
+        let own = put(romp.path(), "server-1/snes/7/Game.sfc");
+        assert_eq!(
+            download_dir_in(romp.path(), &own, 7),
+            Some(romp.path().canonicalize().unwrap().join("server-1/snes/7"))
+        );
+        let romms = put(romm.path(), "roms/snes/7/Game.sfc");
+        assert_eq!(download_dir_in(romp.path(), &romms, 7), None);
+        assert!(romm.path().join("roms/snes/7/Game.sfc").exists());
+    }
 }

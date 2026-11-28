@@ -5,7 +5,7 @@ pub use collections::{CollectionItem, CollectionKind, CollectionRecord};
 use crate::romm::types::{Platform, PlayStatus, Progress, Rom, RomMetadata};
 use crate::versions;
 use rusqlite::{params, Connection};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlatformItem {
@@ -28,6 +28,8 @@ pub struct GameItem {
     pub favorite: bool,
     /// How many ROMs are versions of this game, itself included.
     pub versions: i64,
+    /// Where the game is on this computer: RomP's download, or RomM's own library folder.
+    pub local_path: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -181,6 +183,10 @@ fn json_column<T: serde::de::DeserializeOwned + Default>(text: Option<String>) -
 
 fn non_empty(s: &Option<String>) -> Option<&str> {
     s.as_deref().filter(|s| !s.is_empty())
+}
+
+fn library_folder_key(server: &str) -> String {
+    format!("library_folder:{}", crate::paths::server_key(server))
 }
 
 impl Store {
@@ -663,7 +669,7 @@ impl Store {
                  )
                  SELECT g.id, g.title, COALESCE(p.name, ''), g.cover_small, g.local_path IS NOT NULL,
                         g.group_favorite, COALESCE(p.slug, ''),
-                        1 + (SELECT COUNT(*) FROM ({linked}))
+                        1 + (SELECT COUNT(*) FROM ({linked})), g.local_path
                  FROM ranked g LEFT JOIN platforms p ON p.id = g.platform_id
                  WHERE (g.n = 1 OR (?3 = 0 AND g.picked = 1))
                    AND (?3 = 0 OR g.local_path IS NOT NULL)
@@ -702,6 +708,7 @@ impl Store {
                     favorite: r.get(5)?,
                     platform_slug: r.get(6)?,
                     versions: r.get(7)?,
+                    local_path: r.get(8)?,
                 })
             },
         )
@@ -780,6 +787,35 @@ impl Store {
                 |r| r.get(0),
             )
             .ok()
+    }
+
+    /// RomM's library folder on this computer, for one server: games found in it play from it.
+    pub fn library_folder(&self, server: &str) -> Option<PathBuf> {
+        self.get(&library_folder_key(server)).map(PathBuf::from)
+    }
+
+    /// Sets or clears RomM's library folder for a server. Games recorded as being in the folder
+    /// it was before are no longer anywhere, until they're looked for again.
+    pub fn set_library_folder(&self, server: &str, folder: Option<&Path>) {
+        let key = library_folder_key(server);
+        if let Some(old) = self.get(&key) {
+            let inside = format!(
+                "{}{}",
+                old.trim_end_matches(['/', '\\']),
+                std::path::MAIN_SEPARATOR
+            );
+            self.conn
+                .execute(
+                    "UPDATE games SET local_path = NULL
+                     WHERE substr(local_path, 1, length(?1)) = ?1",
+                    [&inside],
+                )
+                .expect("forget library paths");
+        }
+        match folder {
+            Some(folder) => self.set(&key, &folder.to_string_lossy()),
+            None => self.remove(&key),
+        }
     }
 
     pub fn rebase_local_paths(&self, old: &str, new: &str) -> usize {
@@ -1272,6 +1308,25 @@ mod tests {
         s.set_file_choices(7, &files[..1]);
         assert!(s.file_choices(7).is_empty());
         assert!(s.knows_file_choices(7));
+    }
+
+    #[test]
+    fn changing_romms_library_folder_forgets_the_games_found_in_the_old_one() {
+        let mut s = seeded();
+        let sep = std::path::MAIN_SEPARATOR;
+        let old = format!("{sep}mnt{sep}romm");
+        s.set_library_folder("https://a.example", Some(Path::new(&old)));
+        assert_eq!(
+            s.library_folder("https://a.example"),
+            Some(PathBuf::from(&old))
+        );
+        assert_eq!(s.library_folder("https://b.example"), None);
+        s.set_local_path(10, Some(&format!("{old}{sep}roms{sep}snes{sep}Zelda.sfc")));
+        s.set_local_path(11, Some(&format!("{old}-copy{sep}Chrono.sfc")));
+        s.set_library_folder("https://a.example", None);
+        assert_eq!(s.library_folder("https://a.example"), None);
+        assert_eq!(s.game(10).unwrap().local_path, None);
+        assert!(s.game(11).unwrap().local_path.is_some());
     }
 
     #[test]
