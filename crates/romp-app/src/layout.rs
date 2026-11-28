@@ -162,11 +162,15 @@ pub fn launch_target(rom: &RomDetail, files: &[(PathBuf, u64)]) -> Option<Launch
             return Some(Launch::File(zips.swap_remove(0)));
         }
     }
-    files
-        .iter()
-        .filter(|(p, _)| !is_extra(p, &rom.platform_slug))
-        .min_by(|(a, sa), (b, sb)| depth(a).cmp(&depth(b)).then(sb.cmp(sa)).then(a.cmp(b)))
-        .map(|(p, _)| Launch::File(p.clone()))
+    let pick = |extras: bool| {
+        files
+            .iter()
+            .filter(|(p, _)| extras || !is_extra(p, &rom.platform_slug))
+            .min_by(|(a, sa), (b, sb)| depth(a).cmp(&depth(b)).then(sb.cmp(sa)).then(a.cmp(b)))
+            .map(|(p, _)| Launch::File(p.clone()))
+    };
+    // A game that is nothing but extras is still the game: the list of extras is a guess.
+    pick(false).or_else(|| pick(true))
 }
 
 /// Files RomM keeps beside a game that never start it.
@@ -543,6 +547,21 @@ mod tests {
                 PathBuf::from("Sonic - Hack.md")
             ]
         );
+    }
+
+    #[test]
+    fn a_game_that_is_only_extras_still_starts() {
+        let mut r = rom(false, vec![]);
+        r.platform_slug = "snes".into();
+        let files = [
+            (PathBuf::from("small.txt"), 10),
+            (PathBuf::from("Game.txt"), 4_000),
+        ];
+        assert_eq!(
+            launch_target(&r, &files),
+            Some(Launch::File("Game.txt".into()))
+        );
+        assert_eq!(launch_target(&r, &[]), None);
     }
 
     #[test]
@@ -998,7 +1017,6 @@ mod tests {
             launch_target(&r, &files),
             Some(Launch::File(PathBuf::from("game.bin")))
         );
-        assert_eq!(launch_target(&r, &[(PathBuf::from("notes.txt"), 1)]), None);
     }
 
     #[test]
