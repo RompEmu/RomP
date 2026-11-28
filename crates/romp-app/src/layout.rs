@@ -64,14 +64,37 @@ const EXTRAS: [&str; 22] = [
     "gif", "bmp", "xml", "sfv", "md5", "sha1", "srm", "sav", "log",
 ];
 
+/// Extensions that are an extra elsewhere and the game itself on these consoles: `.md` is how
+/// Mega Drive dumps are named, not Markdown.
+const GAMES_NAMED_LIKE_EXTRAS: [(&str, &str); 2] = [("genesis", "md"), ("sega32", "md")];
+
+/// What a readme is called, whatever its extension: never a game, on those consoles too.
+const READMES: [&str; 10] = [
+    "readme",
+    "read me",
+    "changelog",
+    "changes",
+    "license",
+    "licence",
+    "credits",
+    "notes",
+    "history",
+    "authors",
+];
+
 /// Readmes, covers and the like. A PICO-8 cart saved as a picture (`.p8.png`) is the game.
-fn is_extra(p: &Path) -> bool {
+fn is_extra(p: &Path, platform: &str) -> bool {
     let pico8_cart = p.file_name().is_some_and(|n| {
         n.to_string_lossy()
             .to_ascii_lowercase()
             .ends_with(".p8.png")
     });
-    EXTRAS.contains(&ext(p).as_str()) && !pico8_cart
+    let ext = ext(p);
+    let readme = p
+        .file_stem()
+        .is_some_and(|s| READMES.contains(&s.to_string_lossy().to_ascii_lowercase().as_str()));
+    let a_game_here = GAMES_NAMED_LIKE_EXTRAS.contains(&(platform, ext.as_str())) && !readme;
+    EXTRAS.contains(&ext.as_str()) && !pico8_cart && !a_game_here
 }
 
 pub fn launch_target(rom: &RomDetail, files: &[(PathBuf, u64)]) -> Option<Launch> {
@@ -141,7 +164,7 @@ pub fn launch_target(rom: &RomDetail, files: &[(PathBuf, u64)]) -> Option<Launch
     }
     files
         .iter()
-        .filter(|(p, _)| !is_extra(p))
+        .filter(|(p, _)| !is_extra(p, &rom.platform_slug))
         .min_by(|(a, sa), (b, sb)| depth(a).cmp(&depth(b)).then(sb.cmp(sa)).then(a.cmp(b)))
         .map(|(p, _)| Launch::File(p.clone()))
 }
@@ -222,7 +245,10 @@ pub fn file_choices(rom: &RomDetail, files: &[PlannedFile]) -> Vec<PathBuf> {
         })
         .map(|f| f.rel_path.clone())
         .filter(|p| {
-            !is_extra(p) && !is_hidden(p) && !is_track(p, files) && !in_playlist_folder(p, files)
+            !is_extra(p, &rom.platform_slug)
+                && !is_hidden(p)
+                && !is_track(p, files)
+                && !in_playlist_folder(p, files)
         })
         .collect();
     if choices.len() < 2 {
@@ -420,6 +446,103 @@ mod tests {
         r.platform_slug = "snes".into();
         let planned = plan(&r).unwrap();
         file_choices(&r, &planned)
+    }
+
+    fn genesis(files: Vec<RomFile>) -> RomDetail {
+        let mut r = rom(files.len() > 1, files);
+        r.platform_slug = "genesis".into();
+        r.fs_path = "roms/genesis".into();
+        r.fs_name = "Gunstar Heroes (USA).md".into();
+        r
+    }
+
+    #[test]
+    fn a_genesis_game_named_md_is_the_game() {
+        let r = genesis(vec![]);
+        let files = [(PathBuf::from("Gunstar Heroes (USA).md"), 1_048_576)];
+        assert_eq!(
+            launch_target(&r, &files),
+            Some(Launch::File("Gunstar Heroes (USA).md".into()))
+        );
+        let mut on_32x = genesis(vec![]);
+        on_32x.platform_slug = "sega32".into();
+        assert!(launch_target(&on_32x, &[(PathBuf::from("Game.MD"), 9)]).is_some());
+    }
+
+    #[test]
+    fn a_readme_beside_a_genesis_game_is_not_the_game() {
+        let r = genesis(vec![]);
+        let files = [
+            (PathBuf::from("README.md"), 900),
+            (PathBuf::from("Gunstar Heroes (USA).md"), 1_048_576),
+        ];
+        assert_eq!(
+            launch_target(&r, &files),
+            Some(Launch::File("Gunstar Heroes (USA).md".into()))
+        );
+    }
+
+    #[test]
+    fn a_readme_is_never_the_genesis_game_wherever_it_is() {
+        let r = genesis(vec![]);
+        let files = [
+            (PathBuf::from("README.md"), 9_000_000),
+            (PathBuf::from("rom/Gunstar Heroes (USA).md"), 1_048_576),
+        ];
+        assert_eq!(
+            launch_target(&r, &files),
+            Some(Launch::File("rom/Gunstar Heroes (USA).md".into()))
+        );
+        let beside_a_bin = [
+            (PathBuf::from("Changelog.MD"), 9_000_000),
+            (PathBuf::from("Sonic.bin"), 524_288),
+        ];
+        assert_eq!(
+            launch_target(&r, &beside_a_bin),
+            Some(Launch::File("Sonic.bin".into()))
+        );
+    }
+
+    #[test]
+    fn a_readme_beside_one_genesis_game_makes_no_menu() {
+        let dir = "roms/genesis/Sonic";
+        let mut r = genesis(vec![file(1, dir, "Sonic.bin"), file(2, dir, "README.md")]);
+        r.fs_name = "Sonic".into();
+        let planned = plan(&r).unwrap();
+        assert!(file_choices(&r, &planned).is_empty());
+    }
+
+    #[test]
+    fn a_markdown_file_is_still_an_extra_on_other_consoles() {
+        let mut r = genesis(vec![]);
+        r.platform_slug = "snes".into();
+        let files = [
+            (PathBuf::from("README.md"), 9_000_000),
+            (PathBuf::from("Game.sfc"), 1),
+        ];
+        assert_eq!(
+            launch_target(&r, &files),
+            Some(Launch::File("Game.sfc".into()))
+        );
+    }
+
+    #[test]
+    fn genesis_hacks_named_md_are_offered() {
+        let dir = "roms/genesis/Sonic";
+        let mut r = genesis(vec![
+            file(1, dir, "Sonic (USA).md"),
+            file(2, dir, "Sonic - Hack.md"),
+            file(3, dir, "readme.txt"),
+        ]);
+        r.fs_name = "Sonic".into();
+        let planned = plan(&r).unwrap();
+        assert_eq!(
+            file_choices(&r, &planned),
+            [
+                PathBuf::from("Sonic (USA).md"),
+                PathBuf::from("Sonic - Hack.md")
+            ]
+        );
     }
 
     #[test]
