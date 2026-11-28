@@ -146,6 +146,10 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: crates/romp-app/ui/app.slint
+msgid "In RomM's library"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "On server"
 msgstr ""
 
@@ -648,6 +652,31 @@ msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "Show folder"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "RomM's library on this computer"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid ""
+"Only for when this computer can open RomM's library folder itself: RomM runs "
+"here, or its library is mounted here. Choose the folder that holds RomM's "
+"roms folder, and games found in it play from there instead of being "
+"downloaded. RomP never changes that folder, and its own downloads stay where "
+"they are."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Not set"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Choose folder…"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Clear"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
