@@ -1,7 +1,7 @@
 name: Smoke test
 
 # Plays a game in each packaged build. Release runs it on the packages it built, before
-# publishing; running it by hand builds the packages first.
+# publishing, and Nightly beside publishing; running it by hand builds the packages first.
 on:
   workflow_call:
   workflow_dispatch:
