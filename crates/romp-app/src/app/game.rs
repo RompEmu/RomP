@@ -107,11 +107,50 @@ impl Controller {
         let Some(detail) = self.current_game() else {
             return;
         };
-        let worth_it = self.library_folder().is_some()
-            && !self.offline.get()
+        let (Some(client), Some(folder)) = (self.client.borrow().clone(), self.library_folder())
+        else {
+            return;
+        };
+        let worth_it = !self.offline.get()
             && downloaded_path(&detail).is_none()
-            && playable(&detail.platform_slug);
-        if worth_it {
+            && playable(&detail.platform_slug)
+            && crate::fetch::plays_in_place(&detail.platform_slug);
+        if !worth_it {
+            return;
+        }
+        // Asked apart from downloads, so that a look never holds one up or is dropped for one.
+        let id = detail.id;
+        let pick = self.shared.store.lock().unwrap().chosen_file(id);
+        let roms = paths::server_roms_dir(client.base().as_str());
+        self.shared.rt.spawn(async move {
+            let folders = crate::fetch::Folders {
+                roms: &roms,
+                library: Some(crate::fetch::Library {
+                    root: &folder,
+                    only: true,
+                }),
+            };
+            let pick = pick.map(PathBuf::from);
+            let never = AtomicBool::new(false);
+            let found = download_files(
+                &client,
+                id,
+                folders,
+                None,
+                pick.as_deref(),
+                &|_, _| {},
+                &never,
+            );
+            if found.await.is_ok() {
+                on_ui(move |c| c.found_in_library(id));
+            }
+        });
+    }
+
+    /// Records a game found in RomM's folder, with its cover and BIOS, as a download would.
+    fn found_in_library(&self, id: i64) {
+        let detail = self.shared.store.lock().unwrap().game(id);
+        if let Some(detail) = detail.filter(|d| downloaded_path(d).is_none()) {
             self.start_download(detail, Origin::Library, None);
         }
     }

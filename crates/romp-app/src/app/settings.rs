@@ -907,6 +907,9 @@ impl Controller {
         let Some(ui) = self.ui() else { return };
         let folder = self.library_folder();
         let note = match &folder {
+            _ if self.library_folder_refused.take() => tr!(
+                "That folder holds RomP's own files, so it can't be RomM's library. Nothing was changed."
+            ),
             Some(folder) if !crate::library::looks_like_romm(folder) => tr!(
                 "This folder doesn't look like RomM's library: it has no roms folder. It's kept as set, in case it's a share that isn't connected now."
             ),
@@ -919,30 +922,47 @@ impl Controller {
 
     /// Asks which folder RomM's library is in, with the system's own folder dialog.
     pub(super) fn choose_library_folder(&self) {
+        // One dialog at a time, however often the button is pressed.
+        if self.choosing_library_folder.replace(true) {
+            return;
+        }
         let start = self.library_folder();
         self.shared.rt.spawn(async move {
             let mut dialog = rfd::AsyncFileDialog::new();
             if let Some(start) = start.filter(|folder| folder.is_dir()) {
                 dialog = dialog.set_directory(start);
             }
-            if let Some(folder) = dialog.pick_folder().await {
-                let folder = folder.path().to_path_buf();
-                on_ui(move |c| c.set_library_folder(Some(&folder)));
-            }
+            let folder = dialog.pick_folder().await.map(|f| f.path().to_path_buf());
+            on_ui(move |c| {
+                c.choosing_library_folder.set(false);
+                if let Some(folder) = folder {
+                    c.set_library_folder(Some(&folder));
+                }
+            });
         });
     }
 
     /// Sets where RomM's library is on this computer, or clears it.
     pub(super) fn set_library_folder(&self, folder: Option<&std::path::Path>) {
         if self.running.borrow().is_some() || self.preparing.get() {
+            if let Some(ui) = self.ui() {
+                ui.set_settings_library_note(tr!("Close the running game first.").into());
+            }
             return;
         }
-        let server = self.server();
-        self.shared
-            .store
-            .lock()
-            .unwrap()
-            .set_library_folder(&server, folder);
+        // RomP's own games would otherwise count as RomM's: nothing to delete them with, and
+        // forgotten when the folder is cleared.
+        let data = paths::data_dir();
+        let own = folder.is_some_and(|f| data.starts_with(f) || f.starts_with(&data));
+        self.library_folder_refused.set(own);
+        if !own {
+            let server = self.server();
+            self.shared
+                .store
+                .lock()
+                .unwrap()
+                .set_library_folder(&server, folder);
+        }
         self.show_library_folder();
     }
 

@@ -216,7 +216,7 @@ msgstr ""
 msgid "Installing the PS3 system software…"
 msgstr ""
 
-#: crates/romp-app/src/app/game.rs crates/romp-app/src/app/slots.rs
+#: crates/romp-app/src/app/game.rs crates/romp-app/src/app/settings.rs crates/romp-app/src/app/slots.rs
 msgid "Close the running game first."
 msgstr ""
 
@@ -464,6 +464,10 @@ msgstr ""
 
 #: crates/romp-app/src/app/settings.rs
 msgid "That takes two or three buttons held together. Try again."
+msgstr ""
+
+#: crates/romp-app/src/app/settings.rs
+msgid "That folder holds RomP's own files, so it can't be RomM's library. Nothing was changed."
 msgstr ""
 
 #: crates/romp-app/src/app/settings.rs

@@ -132,6 +132,9 @@ struct Controller {
     opengl_trying: Cell<Option<&'static str>>,
     /// What to tell the player once the game is back on OpenGL.
     graphics_notice: RefCell<Option<String>>,
+    /// Whether the folder last offered as RomM's library was turned down, to say so once.
+    library_folder_refused: Cell<bool>,
+    choosing_library_folder: Cell<bool>,
     downloaded_choice: Cell<bool>,
     icon_requests: RefCell<HashSet<String>>,
     running: RefCell<Option<crate::play::RunningGame>>,
@@ -258,6 +261,8 @@ pub fn run() -> anyhow::Result<()> {
         opengl_trial: Cell::new(None),
         opengl_trying: Cell::new(None),
         graphics_notice: RefCell::new(None),
+        library_folder_refused: Cell::new(false),
+        choosing_library_folder: Cell::new(false),
         downloaded_choice: Cell::new(false),
         icon_requests: RefCell::default(),
         running: RefCell::new(None),

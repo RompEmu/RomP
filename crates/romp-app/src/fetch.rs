@@ -55,7 +55,7 @@ pub struct Library<'a> {
 
 /// Whether a game may start from RomM's folder. xemu and RPCS3 run outside the sandbox that
 /// keeps an emulator from writing beside its game, so their games are downloaded.
-fn plays_in_place(platform: &str) -> bool {
+pub fn plays_in_place(platform: &str) -> bool {
     platform != crate::xemu::PLATFORM && platform != crate::rpcs3::PLATFORM
 }
 
@@ -100,6 +100,10 @@ pub async fn download_files(
         .roms
         .join(&rom.platform_slug)
         .join(rom.id.to_string());
+    // A look that can't end in the folder ends here, before anything could be downloaded.
+    if folders.library.is_some_and(|l| l.only) && !plays_in_place(&rom.platform_slug) {
+        return Err(DownloadError::NotInLibrary);
+    }
     let library = folders
         .library
         .filter(|_| plays_in_place(&rom.platform_slug));
@@ -141,9 +145,16 @@ pub async fn download_files(
     if files.is_empty() {
         return Err(DownloadError::Io("nothing to download".into()));
     }
-    if let Some(library) = library {
+    // A whole copy of RomP's own is kept and played: only what's missing is looked for in RomM's.
+    let own_copy = files.iter().all(|f| {
+        let size = f.file.file_size_bytes.max(0) as u64;
+        std::fs::metadata(dir.join(&f.rel_path)).is_ok_and(|m| m.is_file() && m.len() == size)
+    });
+    if let Some(library) = library.filter(|_| !own_copy) {
         if let Some(launch) = in_library(library.root, &rom, pick, &files) {
             tracing::info!(rom = rom.id, file = %launch.display(), "found in RomM's library folder, so not downloaded");
+            // What a paused download left in RomP's own folder would have no button to delete it.
+            let _ = tokio::fs::remove_dir_all(&dir).await;
             return Ok(Downloaded {
                 launch,
                 fetched: false,
@@ -154,9 +165,10 @@ pub async fn download_files(
             .first()
             .and_then(|f| crate::library::file_in(library.root, &f.file));
         tracing::info!(rom = rom.id, looked = ?looked, "not all in RomM's library folder");
-        if library.only {
-            return Err(DownloadError::NotInLibrary);
-        }
+    }
+    // A look never downloads, whatever it found or didn't.
+    if library.is_some_and(|l| l.only) {
+        return Err(DownloadError::NotInLibrary);
     }
     let total: u64 = files
         .iter()
@@ -538,11 +550,39 @@ mod tests {
             let server = romm_listing(console, "Game.iso", &[("", "Game.iso", 4)]).await;
             put(root, &format!("roms/{console}/Game.iso/Game.iso"), "disc");
             downloads(&server, 1).await;
-            let done = play(&server, roms.path(), Library { root, only: true }, None)
+            let looked = play(&server, roms.path(), Library { root, only: true }, None).await;
+            assert!(
+                matches!(looked, Err(DownloadError::NotInLibrary)),
+                "{console}"
+            );
+            let done = play(&server, roms.path(), Library { root, only: false }, None)
                 .await
                 .unwrap();
             assert!(done.launch.starts_with(roms.path()), "{console}");
         }
+    }
+
+    #[tokio::test]
+    async fn romps_own_whole_copy_is_kept_and_a_partial_one_gives_way_to_romms() {
+        let server = romm_listing("psx", "Arc", &[("", "Arc.cue", 4), ("", "Arc.bin", 4)]).await;
+        downloads(&server, 0).await;
+        let (roms, library) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let root = library.path();
+        put(root, "roms/psx/Arc/Arc.cue", "cue!");
+        put(root, "roms/psx/Arc/Arc.bin", "disc");
+        put(roms.path(), "psx/7/Arc.cue", "cue!");
+        let partial = play(&server, roms.path(), Library { root, only: false }, None)
+            .await
+            .unwrap();
+        assert_eq!(partial.launch, root.join("roms/psx/Arc/Arc.cue"));
+        assert!(!roms.path().join("psx/7").exists());
+        put(roms.path(), "psx/7/Arc.cue", "cue!");
+        put(roms.path(), "psx/7/Arc.bin", "disc");
+        let whole = play(&server, roms.path(), Library { root, only: false }, None)
+            .await
+            .unwrap();
+        assert_eq!(whole.launch, roms.path().join("psx/7/Arc.cue"));
+        assert!(root.join("roms/psx/Arc/Arc.bin").exists());
     }
 
     #[tokio::test]
