@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
 "Report-Msgid-Bugs-To: \n"
-"PO-Revision-Date: 2026-11-27 21:09\n"
+"PO-Revision-Date: 2026-11-28 20:53\n"
 "Last-Translator: \n"
 "Language-Team: Spanish\n"
 "Language: es_ES\n"
@@ -141,6 +141,14 @@ msgid "RetroAchievements did not accept the sign-in"
 msgstr "Retrasos no aceptaron el inicio de sesión"
 
 #: crates/romp-app/src/app/game.rs
+msgid "Plays from"
+msgstr ""
+
+#: crates/romp-app/src/app/game.rs
+msgid "RomM's library on this computer"
+msgstr ""
+
+#: crates/romp-app/src/app/game.rs
 msgid "RomP can't play {} games yet."
 msgstr "RomP no puede jugar {} partidas aún."
 
@@ -208,7 +216,7 @@ msgstr "{name} no tiene descarga para este ordenador"
 msgid "Installing the PS3 system software…"
 msgstr "Instalando el software del sistema PS3…"
 
-#: crates/romp-app/src/app/game.rs crates/romp-app/src/app/slots.rs
+#: crates/romp-app/src/app/game.rs crates/romp-app/src/app/settings.rs crates/romp-app/src/app/slots.rs
 msgid "Close the running game first."
 msgstr "Cierra el juego en ejecución primero."
 
@@ -456,6 +464,18 @@ msgstr ""
 
 #: crates/romp-app/src/app/settings.rs
 msgid "That takes two or three buttons held together. Try again."
+msgstr ""
+
+#: crates/romp-app/src/app/settings.rs
+msgid "That folder holds RomP's own files, so it can't be RomM's library. Nothing was changed."
+msgstr ""
+
+#: crates/romp-app/src/app/settings.rs
+msgid "This folder can't be opened right now. Until it can, RomP downloads games as if no folder was set."
+msgstr ""
+
+#: crates/romp-app/src/app/settings.rs
+msgid "This folder doesn't look like RomM's library: it has no roms folder."
 msgstr ""
 
 #: crates/romp-app/src/app/settings.rs
@@ -1109,6 +1129,10 @@ msgstr "Descarga cancelada"
 #: crates/romp-app/src/download.rs
 msgid "The server sent an invalid file path"
 msgstr "El servidor envió una ruta de archivo no válida"
+
+#: crates/romp-app/src/download.rs
+msgid "Not in RomM's library on this computer"
+msgstr ""
 
 #: crates/romp-app/src/download.rs
 msgid "This copy is in {0}'s own format ({1}), which RomP can't play. A {2} copy of the game would play."
