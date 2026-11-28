@@ -15,6 +15,8 @@ pub enum DownloadError {
     UnsafePath,
     Unpack(String),
     Foreign(Foreign),
+    /// Looked for in RomM's library folder only, and not all there.
+    NotInLibrary,
 }
 
 /// A game kept in another emulator's own format, which no core RomP runs can read.
@@ -35,6 +37,7 @@ impl std::fmt::Display for DownloadError {
             Self::Cancelled => f.write_str(&tr!("Download cancelled")),
             Self::UnsafePath => f.write_str(&tr!("The server sent an invalid file path")),
             Self::Unpack(e) => write!(f, "{e}"),
+            Self::NotInLibrary => f.write_str(&tr!("Not in RomM's library on this computer")),
             Self::Foreign(found) => f.write_str(&tr!(
                 "This copy is in {0}'s own format ({1}), which RomP can't play. A {2} copy of the game would play.",
                 found.owner,

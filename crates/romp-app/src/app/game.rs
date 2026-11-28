@@ -484,6 +484,7 @@ impl Controller {
                 &client,
                 id,
                 &roms,
+                None,
                 only.as_deref(),
                 pick.as_deref(),
                 &progress,
