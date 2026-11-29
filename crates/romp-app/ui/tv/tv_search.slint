@@ -10,7 +10,22 @@ export component TvSearch inherits FocusScope {
     callback edited(string);
     callback columns-changed(int);
     callback open-game(int);
+    /// Leaving the field with a physical key: -1 up to the bar, 1 down to the results.
+    callback leave-field(int);
     focus-on-tab-navigation: false;
+    // Taken before the field, which would use Up and Down to move its own cursor.
+    capture-key-pressed(event) => {
+        if !root.field-focused { return reject; }
+        if event.text == Key.UpArrow {
+            root.leave-field(-1);
+            return accept;
+        }
+        if event.text == Key.DownArrow || event.text == Key.Return {
+            root.leave-field(1);
+            return accept;
+        }
+        return reject;
+    }
     changed field-focused => {
         if self.field-focused { field.focus(); } else { self.focus(); }
     }
