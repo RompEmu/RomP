@@ -159,6 +159,12 @@ pub fn more_items(s: MoreState) -> Vec<MoreItem> {
     .collect()
 }
 
+/// Where a panel's focus goes once it has `count` rows, or `None` when it has none left to show.
+pub fn panel_focus(focus: i32, count: usize) -> Option<i32> {
+    let last = i32::try_from(count).ok()?.checked_sub(1).filter(|l| *l >= 0)?;
+    Some(focus.clamp(0, last))
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MainAction {
     Resume,
@@ -403,6 +409,14 @@ mod tests {
             ..remote
         };
         assert_eq!(main_action(unplayable), MainAction::Unavailable);
+    }
+
+    #[test]
+    fn a_panel_keeps_its_place_until_its_last_row_goes() {
+        assert_eq!(panel_focus(1, 3), Some(1));
+        assert_eq!(panel_focus(2, 2), Some(1), "the last row was deleted");
+        assert_eq!(panel_focus(-1, 2), Some(0));
+        assert_eq!(panel_focus(0, 0), None, "nothing left to show");
     }
 
     #[test]
