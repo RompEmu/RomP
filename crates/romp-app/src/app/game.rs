@@ -661,8 +661,8 @@ impl Controller {
         *self.downloading.borrow_mut() = Some((detail.id, cancel.clone(), origin.clone()));
         self.download_fraction.set(0.0);
         let looking = origin == Origin::Library;
-        if let Some(ui) = self.ui().filter(|_| !looking) {
-            ui.set_tv_activity(tr!("Downloading {}", detail.title).into());
+        if !looking {
+            self.tv_downloading(tr!("Downloading {}", detail.title));
         }
         if !looking && self.current_game().map(|g| g.id) == Some(detail.id) {
             if let Some(ui) = self.ui() {
@@ -783,9 +783,7 @@ impl Controller {
             .borrow_mut()
             .take()
             .map_or(Origin::Page, |(_, _, origin)| origin);
-        if let Some(ui) = self.ui() {
-            ui.set_tv_activity("".into());
-        }
+        self.tv_downloading(String::new());
         let romm_cancelled = match &origin {
             Origin::Install(id) => self.installs.borrow().cancelled_by_romm(id),
             Origin::Page | Origin::Library => false,
@@ -1755,7 +1753,8 @@ impl Controller {
             .is_none()
             .then(|| self.graphics_notice.take())
             .flatten();
-        if let Some(ui) = self.ui().filter(|_| self.tv.get()) {
+        let retrying = self.graphics_retry.get().is_some();
+        if let Some(ui) = self.ui().filter(|_| self.tv.get() && !retrying) {
             ui.set_tv_game_focus(0);
             ui.set_tv_game_panel(0);
             ui.window().set_fullscreen(true);
