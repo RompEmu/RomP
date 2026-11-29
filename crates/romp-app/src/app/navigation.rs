@@ -134,11 +134,13 @@ impl Controller {
         if let Some(place) = self.pad_place(&ui) {
             return self.pad_button(button, place, &ui);
         }
-        if self.tv.get() && self.remap_waiting.get().is_some() {
+        if let Some(row) = self.remap_waiting.get().filter(|_| self.tv.get()) {
             let device = self.remap_device.borrow().clone();
-            let waiting_for_key = matches!(
-                device.as_deref(),
-                Some(crate::players::KEYBOARD | super::settings::SHORTCUTS)
+            let waiting_for_key = crate::pad_keys::waits_for_key(
+                device.as_deref() == Some(crate::players::KEYBOARD),
+                device.as_deref() == Some(super::settings::SHORTCUTS),
+                row,
+                crate::mapping::HOTKEYS.len(),
             );
             if crate::pad_keys::cancels_key_wait(button, waiting_for_key) {
                 self.remap_key(

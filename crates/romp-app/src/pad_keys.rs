@@ -62,6 +62,13 @@ pub fn pad_key(button: u32, place: Place, rtl: bool) -> PadKey {
     }
 }
 
+/// Whether the controls dialog is waiting for a keyboard key. `row` is the row that waits; the
+/// row after the `hotkeys` shortcuts is the buttons that open the game menu, pressed on a
+/// controller.
+pub fn waits_for_key(keyboard: bool, shortcuts: bool, row: u32, hotkeys: usize) -> bool {
+    keyboard || (shortcuts && (row as usize) < hotkeys)
+}
+
 /// A wait for a keyboard key only ends on a keyboard, so the controller needs a way out of it.
 pub fn cancels_key_wait(button: u32, waiting_for_key: bool) -> bool {
     waiting_for_key && button == B
@@ -178,6 +185,13 @@ mod tests {
 
     #[test]
     fn b_gives_up_waiting_for_a_keyboard_key() {
+        assert!(waits_for_key(true, false, 0, 4), "a keyboard key for a player");
+        assert!(waits_for_key(false, true, 3, 4), "a keyboard shortcut");
+        assert!(
+            !waits_for_key(false, true, 4, 4),
+            "the row after the shortcuts takes controller buttons, B among them"
+        );
+        assert!(!waits_for_key(false, false, 0, 4), "a controller button");
         assert!(cancels_key_wait(B, true));
         assert!(!cancels_key_wait(B, false));
         assert!(!cancels_key_wait(A, true));
