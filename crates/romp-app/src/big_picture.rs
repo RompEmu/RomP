@@ -165,6 +165,8 @@ pub enum MainAction {
     Play,
     Download,
     Downloading,
+    /// RomP is looking for the game in RomM's library folder; the answer is a moment away.
+    Looking,
     Unavailable,
 }
 
@@ -175,6 +177,7 @@ pub struct PageState {
     pub playable: bool,
     pub can_download: bool,
     pub resumable: bool,
+    pub looking: bool,
 }
 
 pub fn main_action(s: PageState) -> MainAction {
@@ -186,6 +189,8 @@ pub fn main_action(s: PageState) -> MainAction {
         }
     } else if s.busy {
         MainAction::Downloading
+    } else if s.looking {
+        MainAction::Looking
     } else if s.playable && s.can_download {
         MainAction::Download
     } else {
@@ -370,6 +375,7 @@ mod tests {
             playable: true,
             can_download: true,
             resumable: false,
+            looking: false,
         };
         assert_eq!(main_action(base), MainAction::Play);
         let resumable = PageState {
@@ -397,6 +403,19 @@ mod tests {
             ..remote
         };
         assert_eq!(main_action(unplayable), MainAction::Unavailable);
+    }
+
+    #[test]
+    fn looking_in_romms_folder_is_not_unavailable() {
+        let s = PageState {
+            downloaded: false,
+            busy: false,
+            playable: true,
+            can_download: false,
+            resumable: false,
+            looking: true,
+        };
+        assert_eq!(main_action(s), MainAction::Looking);
     }
 
     #[test]
