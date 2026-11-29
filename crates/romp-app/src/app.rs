@@ -579,6 +579,9 @@ impl Controller {
         ui.on_big_picture_leave_search_field(|step| {
             with_controller(|c| c.big_picture_leave_search_field(step))
         });
+        ui.on_osk_key_clicked(|row, column| {
+            with_controller(|c| c.osk_key_clicked(row.max(0) as usize, column.max(0) as usize));
+        });
         ui.on_find_back(|| with_controller(|c| c.find_back()));
         let pad = ui.global::<crate::Pad>();
         pad.on_step(|step| with_controller(|c| c.pad_step(step)));
