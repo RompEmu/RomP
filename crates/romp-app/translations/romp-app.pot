@@ -190,6 +190,7 @@ msgid "favorite"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "{n} version"
 msgid_plural "{n} versions"
 msgstr[0] ""
@@ -740,6 +741,7 @@ msgstr ""
 msgid "Not set"
 msgstr ""
 
+#. The system's folder dialog can't be driven with a controller.
 #: crates/romp-app/ui/app.slint
 msgid "Choose folder…"
 msgstr ""

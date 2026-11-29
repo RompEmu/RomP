@@ -326,7 +326,7 @@ msgstr ""
 msgid "Never playing"
 msgstr ""
 
-#: crates/romp-app/src/app/play_status.rs crates/romp-app/src/app/collections.rs
+#: crates/romp-app/src/app/play_status.rs crates/romp-app/src/tv.rs crates/romp-app/src/app/collections.rs
 msgid "Now playing"
 msgstr ""
 
@@ -568,6 +568,10 @@ msgstr ""
 msgid "Continue playing"
 msgstr ""
 
+#: crates/romp-app/src/tv.rs crates/romp-app/src/app/collections.rs
+msgid "Backlog"
+msgstr ""
+
 #: crates/romp-app/src/tv.rs
 msgid "Recently added"
 msgstr ""
@@ -654,10 +658,6 @@ msgstr ""
 
 #: crates/romp-app/src/app/collections.rs
 msgid "For you"
-msgstr ""
-
-#: crates/romp-app/src/app/collections.rs
-msgid "Backlog"
 msgstr ""
 
 #: crates/romp-app/src/app/collections.rs crates/romp-app/src/storage.rs
@@ -747,6 +747,14 @@ msgid "A game"
 msgstr ""
 
 #: crates/romp-app/src/app/installs.rs
+msgid "Installed {}"
+msgstr ""
+
+#: crates/romp-app/src/app/installs.rs
+msgid "Couldn't install {}"
+msgstr ""
+
+#: crates/romp-app/src/app/installs.rs
 msgid "Paused on this device"
 msgstr ""
 
@@ -812,6 +820,14 @@ msgstr ""
 
 #: crates/romp-app/src/app/navigation.rs
 msgid "Type"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs crates/romp-app/src/app/tv.rs
+msgid "Play"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Change"
 msgstr ""
 
 #: crates/romp-app/src/app/navigation.rs crates/romp-app/src/app/osk.rs
@@ -881,10 +897,6 @@ msgid "Resume"
 msgstr ""
 
 #: crates/romp-app/src/app/tv.rs
-msgid "Play"
-msgstr ""
-
-#: crates/romp-app/src/app/tv.rs
 msgid "Download"
 msgstr ""
 
@@ -897,7 +909,23 @@ msgid "Not available"
 msgstr ""
 
 #: crates/romp-app/src/app/tv.rs
-msgid "Remove download"
+msgid "Version: {}"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "File: {}"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Status"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Status: {}"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Play and install a system"
 msgstr ""
 
 #: crates/romp-app/src/app/tv.rs
@@ -906,6 +934,28 @@ msgstr ""
 
 #: crates/romp-app/src/app/tv.rs
 msgid "Add to favorites"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Remove download"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "{n} version"
+msgid_plural "{n} versions"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/romp-app/src/app/tv.rs crates/romp-app/src/details.rs
+msgid "Version"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "File"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Downloaded"
 msgstr ""
 
 #: crates/romp-app/src/app/tv.rs
@@ -1222,10 +1272,6 @@ msgstr ""
 
 #: crates/romp-app/src/details.rs
 msgid "Rating"
-msgstr ""
-
-#: crates/romp-app/src/details.rs
-msgid "Version"
 msgstr ""
 
 #: crates/romp-app/src/details.rs
