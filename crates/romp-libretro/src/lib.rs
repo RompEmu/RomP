@@ -581,10 +581,10 @@ fn with_frontend<R: Default>(f: impl FnOnce(&mut dyn Frontend) -> R) -> R {
     })
 }
 
-thread_local! {
-    static SYSTEM_DIR: RefCell<Option<CString>> = const { RefCell::new(None) };
-    static SAVE_DIR:   RefCell<Option<CString>> = const { RefCell::new(None) };
-}
+// Not per thread: DOSBox Pure, for one, asks for its folders from its own emulation thread, and
+// without an answer falls back to the folder the program was started in.
+static SYSTEM_DIR: std::sync::Mutex<Option<CString>> = std::sync::Mutex::new(None);
+static SAVE_DIR: std::sync::Mutex<Option<CString>> = std::sync::Mutex::new(None);
 
 struct RawProvider(*mut dyn HwContextProvider);
 // SAFETY: install_hw_provider's caller keeps the pointee valid while installed.
@@ -729,10 +729,25 @@ pub fn take_pending_hw_reset() -> Option<unsafe extern "C" fn()> {
     HW_CONTEXT_RESET.lock().unwrap().take()
 }
 
+/// Hands a core one of its folders. The text stays where it is until the folders are set again,
+/// which is before a core loads.
+///
+/// # Safety
+/// `data` points at a `const char*` to fill in.
+unsafe fn answer_dir(dir: &std::sync::Mutex<Option<CString>>, data: *mut c_void) -> bool {
+    match dir.lock().unwrap().as_ref() {
+        Some(dir) => {
+            unsafe { *(data as *mut *const c_char) = dir.as_ptr() };
+            true
+        }
+        None => false,
+    }
+}
+
 pub fn set_core_dirs(system_dir: Option<&std::path::Path>, save_dir: Option<&std::path::Path>) {
     let to_cstring = |p: &std::path::Path| p.to_str().and_then(|s| CString::new(s).ok());
-    SYSTEM_DIR.with(|s| *s.borrow_mut() = system_dir.and_then(to_cstring));
-    SAVE_DIR.with(|s| *s.borrow_mut() = save_dir.and_then(to_cstring));
+    *SYSTEM_DIR.lock().unwrap() = system_dir.and_then(to_cstring);
+    *SAVE_DIR.lock().unwrap() = save_dir.and_then(to_cstring);
 }
 
 #[derive(Clone, Debug)]
@@ -1197,25 +1212,13 @@ unsafe extern "C" fn env_trampoline(cmd: c_uint, data: *mut c_void) -> bool {
             if data.is_null() {
                 return false;
             }
-            SYSTEM_DIR.with(|s| match s.borrow().as_ref() {
-                Some(dir) => {
-                    unsafe { *(data as *mut *const c_char) = dir.as_ptr() };
-                    true
-                }
-                None => false,
-            })
+            unsafe { answer_dir(&SYSTEM_DIR, data) }
         }
         sys::RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY => {
             if data.is_null() {
                 return false;
             }
-            SAVE_DIR.with(|s| match s.borrow().as_ref() {
-                Some(dir) => {
-                    unsafe { *(data as *mut *const c_char) = dir.as_ptr() };
-                    true
-                }
-                None => false,
-            })
+            unsafe { answer_dir(&SAVE_DIR, data) }
         }
         sys::RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE => {
             if data.is_null() {
@@ -1401,6 +1404,35 @@ unsafe extern "C" fn input_state_trampoline(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_core_gets_its_folders_from_whichever_thread_asks() {
+        set_core_dirs(
+            Some(std::path::Path::new("/romp/system")),
+            Some(std::path::Path::new("/romp/saves/7")),
+        );
+        let asked = |cmd: c_uint| {
+            std::thread::spawn(move || {
+                let mut dir: *const c_char = std::ptr::null();
+                let answered = unsafe { env_trampoline(cmd, (&raw mut dir).cast()) };
+                answered.then(|| {
+                    unsafe { CStr::from_ptr(dir) }
+                        .to_string_lossy()
+                        .into_owned()
+                })
+            })
+            .join()
+            .unwrap()
+        };
+        assert_eq!(
+            asked(sys::RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY).as_deref(),
+            Some("/romp/system")
+        );
+        assert_eq!(
+            asked(sys::RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY).as_deref(),
+            Some("/romp/saves/7")
+        );
+    }
 
     #[test]
     fn controller_info_lists_every_port_until_the_terminator() {
