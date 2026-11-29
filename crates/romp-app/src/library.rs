@@ -45,9 +45,24 @@ pub fn contains(root: &Path, path: &Path) -> bool {
     !root.as_os_str().is_empty() && path.starts_with(root)
 }
 
+/// What a game's cover says: whether it can be played from this computer now, and whether that
+/// is from RomM's folder. `inside` is whether its place is in the folder that is set, `open`
+/// whether that folder can be opened.
+pub fn marks(downloaded: bool, inside: bool, open: bool) -> (bool, bool) {
+    (downloaded && (open || !inside), open && inside)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_game_in_a_folder_that_cant_be_opened_is_only_on_the_server_for_now() {
+        assert_eq!(marks(true, false, false), (true, false), "RomP's own copy");
+        assert_eq!(marks(true, true, true), (true, true), "in RomM's folder");
+        assert_eq!(marks(true, true, false), (false, false), "folder not mounted");
+        assert_eq!(marks(false, false, true), (false, false));
+    }
 
     fn file(path: &str, name: &str, size: i64) -> RomFile {
         RomFile {
