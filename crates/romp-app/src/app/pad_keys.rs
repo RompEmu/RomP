@@ -1,6 +1,4 @@
-use super::{
-    with_controller, Controller, SCREEN_CONNECT, SCREEN_FIND, SCREEN_PAIRING, SCREEN_WELCOME,
-};
+use super::{with_controller, Controller, SCREEN_CONNECT, SCREEN_FIND, SCREEN_PAIRING};
 use crate::pad_keys::{pad_key, place_for, PadKey, Place, SETTINGS_SECTIONS};
 use slint::platform::{Key, WindowEvent};
 use slint::{ComponentHandle, SharedString};
@@ -48,10 +46,7 @@ impl Controller {
         match ui.get_screen() {
             SCREEN_PAIRING => self.cancel_pairing(),
             SCREEN_CONNECT => ui.set_screen(SCREEN_FIND),
-            SCREEN_FIND => {
-                self.stop_finding();
-                ui.set_screen(SCREEN_WELCOME);
-            }
+            SCREEN_FIND => self.find_back(),
             _ => {}
         }
     }
@@ -63,7 +58,12 @@ impl Controller {
         }
         let key = if step < 0 { Key::Backtab } else { Key::Tab };
         slint::Timer::single_shot(Duration::ZERO, move || {
-            with_controller(|c| c.press_key(char::from(key).into()));
+            with_controller(|c| {
+                // The dialog or screen the step was for may have closed in between.
+                if c.ui().is_some_and(|ui| c.pad_place(&ui).is_some()) {
+                    c.press_key(char::from(key).into());
+                }
+            });
         });
     }
 }

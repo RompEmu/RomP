@@ -48,6 +48,8 @@ pub(super) struct BigPictureState {
     pub tiles_model: Rc<VecModel<BigPictureTile>>,
     pub covers: std::collections::HashMap<i64, Image>,
     pub desktop: Option<Placement>,
+    /// The list and search the desktop was on, which Big Picture mode's grids and Search change.
+    pub desktop_view: Option<(String, String)>,
     pub clock: Option<Timer>,
     pub hero: Option<Timer>,
     pub guide_held: bool,
@@ -70,6 +72,13 @@ impl Controller {
         } else {
             saved()
         };
+        let search = ui.get_search().to_string();
+        self.big_picture_state.borrow_mut().desktop_view =
+            Some((self.selected.borrow().clone(), search.clone()));
+        if !search.is_empty() {
+            ui.set_search("".into());
+            self.set_search(String::new());
+        }
         crate::scale::set_factor(self.prefs.get().big_picture_scale_factor());
         self.move_to_big_picture_monitor(&ui);
         ui.window().set_fullscreen(true);
@@ -107,6 +116,12 @@ impl Controller {
         self.osk_close();
         if ui.get_big_picture_tab() == TAB_SEARCH {
             self.clear_big_picture_search();
+        }
+        let view = self.big_picture_state.borrow_mut().desktop_view.take();
+        if let Some((selected, search)) = view {
+            ui.set_search(search.as_str().into());
+            self.library.borrow_mut().filter.search = search;
+            self.select(selected);
         }
         if ui.get_screen() == SCREEN_FIND {
             self.stop_finding();
@@ -715,6 +730,18 @@ impl Controller {
             ui.set_big_picture_search_field(false);
         }
         self.set_search(String::new());
+    }
+
+    /// Up from the search field goes to the bar, Down to the results.
+    pub(super) fn big_picture_leave_search_field(&self, step: i32) {
+        if step > 0 {
+            return self.big_picture_search_results();
+        }
+        if let Some(ui) = self.ui() {
+            ui.set_big_picture_search_field(false);
+            ui.set_big_picture_in_bar(true);
+            ui.set_big_picture_bar_item(TAB_SEARCH);
+        }
     }
 
     /// From the search field to the first result, when there are any.

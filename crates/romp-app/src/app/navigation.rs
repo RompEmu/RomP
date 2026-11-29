@@ -405,12 +405,8 @@ impl Controller {
                 }
             }
             BigPictureView::SearchField => match (button, dir) {
-                (_, Some(Dir::Up)) => {
-                    ui.set_big_picture_search_field(false);
-                    ui.set_big_picture_in_bar(true);
-                    ui.set_big_picture_bar_item(TAB_SEARCH);
-                }
-                (_, Some(Dir::Down)) => self.big_picture_search_results(),
+                (_, Some(Dir::Up)) => self.big_picture_leave_search_field(-1),
+                (_, Some(Dir::Down)) => self.big_picture_leave_search_field(1),
                 (A, _) => {
                     self.osk_open();
                 }

@@ -349,6 +349,7 @@ component FindServer inherits SetupFrame {
     callback look();
     callback chosen(int);
     callback type-address();
+    callback back();
     step: 1;
     content-width: 460px;
     SetupTitle {
@@ -371,6 +372,7 @@ component FindServer inherits SetupFrame {
     }
     Row {
         spacing: 10px;
+        Button { text: @tr("Back"); clicked => { root.back(); } }
         Button { text: @tr("Look again"); enabled: !root.finding; clicked => { root.look(); } }
         Rectangle { horizontal-stretch: 1; }
         type-button := Button { text: @tr("Type an address"); clicked => { root.type-address(); } }
@@ -3225,9 +3227,14 @@ component RemapDialog inherits Rectangle {
                     root.close();
                     return accept;
                 }
+                // A new dialog has focus on itself; stepping back from there would leave it.
+                if Pad.big-picture && event.text == Key.Backtab && self.has-focus {
+                    remap-trap.enter-from-end();
+                    return accept;
+                }
                 return reject;
             }
-            FocusTrap {
+            remap-trap := FocusTrap {
                 remap-box := VerticalLayout {
                     padding: 20px;
                     spacing: 12px;
@@ -3326,6 +3333,11 @@ component Dialog inherits Rectangle {
                 root.cancelled();
                 return accept;
             }
+            // A new dialog has focus on itself; stepping back from there would leave it.
+            if Pad.big-picture && event.text == Key.Backtab && self.has-focus {
+                dialog-trap.enter-from-end();
+                return accept;
+            }
             return reject;
         }
         Rectangle {
@@ -3337,7 +3349,7 @@ component Dialog inherits Rectangle {
             border-radius: 10px;
             border-width: 1px;
             border-color: Theme.surface-selected;
-            FocusTrap {
+            dialog-trap := FocusTrap {
                 box := VerticalLayout {
                     padding: 20px;
                     spacing: 12px;
@@ -3721,6 +3733,7 @@ export component AppWindow inherits Window {
     callback find-servers();
     callback server-chosen(int);
     callback type-address();
+    callback find-back();
     callback retry-pairing();
 
     in property <string> user-label;
@@ -3843,6 +3856,7 @@ export component AppWindow inherits Window {
     callback big-picture-game-button(int);
     callback big-picture-game-panel-clicked(int);
     callback big-picture-key(string) -> bool;
+    callback big-picture-leave-search-field(int);
     in property <[string]> pref-languages;
     in-out property <int> pref-language;
     in-out property <int> pref-appearance;
@@ -4099,6 +4113,7 @@ export component AppWindow inherits Window {
         look => { root.find-servers(); }
         chosen(i) => { root.server-chosen(i); }
         type-address => { root.type-address(); }
+        back => { root.find-back(); }
     }
     if root.screen == 1: Pairing {
         icon: root.app-icon;
@@ -4276,7 +4291,7 @@ export component AppWindow inherits Window {
             choose-file(index) => { root.choose-game-file(index); }
         }
         if root.screen == 4: SettingsPage {
-            back-label: root.heading;
+            back-label: root.big-picture ? @tr("Big Picture mode") : root.heading;
             open-link(url) => { root.open-url(url); }
             remap-open: root.remap-open;
             section <=> root.settings-section;
@@ -4446,6 +4461,7 @@ export component AppWindow inherits Window {
             edited(text) => { root.search-edited(text); }
             columns-changed(n) => { root.columns-changed(n); }
             open-game(id) => { root.open-game(id); }
+            leave-field(step) => { root.big-picture-leave-search-field(step); }
         }
         if root.screen == 2 && root.big-picture-grid-open: BigPictureGrid {
             title: root.big-picture-grid-title;

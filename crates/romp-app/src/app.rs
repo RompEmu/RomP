@@ -576,6 +576,10 @@ impl Controller {
         ui.on_find_servers(|| with_controller(|c| c.find_servers()));
         ui.on_server_chosen(|i| with_controller(|c| c.server_chosen(i as usize)));
         ui.on_type_address(|| with_controller(|c| c.type_address()));
+        ui.on_big_picture_leave_search_field(|step| {
+            with_controller(|c| c.big_picture_leave_search_field(step))
+        });
+        ui.on_find_back(|| with_controller(|c| c.find_back()));
         let pad = ui.global::<crate::Pad>();
         pad.on_step(|step| with_controller(|c| c.pad_step(step)));
         pad.on_field(|focused, layout, opens, password| {

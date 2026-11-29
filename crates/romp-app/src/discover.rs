@@ -88,9 +88,8 @@ pub fn add(list: &mut Vec<Found>, found: Found) {
         return;
     }
     let same = found.addr.and_then(|addr| {
-        list.iter().position(|f| {
-            f.addr.is_some_and(|a| a.ip() == addr.ip()) && f.version == found.version
-        })
+        list.iter()
+            .position(|f| f.addr.is_some_and(|a| a.ip() == addr.ip()) && f.version == found.version)
     });
     match same {
         Some(i) if found.by_name() && !list[i].by_name() => list[i] = found,
