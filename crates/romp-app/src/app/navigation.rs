@@ -1,4 +1,8 @@
 use super::big_picture::{BAR_ITEMS, BIG_PICTURE_TABS, TAB_SEARCH};
+use super::big_picture::{
+    PANEL_ACHIEVEMENTS, PANEL_CONFLICT, PANEL_FILES, PANEL_MORE, PANEL_SLOTS, PANEL_STATUS,
+    PANEL_VERSIONS,
+};
 use super::{with_controller, Controller, SCREEN_GAME, SCREEN_LIBRARY, SCREEN_SETTINGS};
 use crate::gamepads::Button;
 use crate::gettext_noop;
@@ -70,6 +74,17 @@ impl Controller {
             (None, _) if self.osk.borrow().is_open() => Vec::new(),
             _ if ui.get_dialog_open() || ui.get_remap_open() => Vec::new(),
             (Some(family), Some(place)) => pad_hints(place, family),
+            (Some(family), None) if shell && self.big_picture_view(&ui) == BigPictureView::Game => {
+                let slot = ui
+                    .get_game_save_slots()
+                    .row_data(ui.get_big_picture_game_panel_focus().max(0) as usize);
+                big_picture_game_hints(
+                    ui.get_big_picture_game_panel(),
+                    family,
+                    slot.is_some_and(|s| !s.in_game) && !ui.get_game_busy(),
+                    ui.get_game_slots_hardcore(),
+                )
+            }
             (Some(family), None) if shell => big_picture_hints(self.big_picture_view(&ui), family),
             (None, None) if shell => keyboard_hints(),
             (Some(family), None) => hints(ui.get_screen(), family, shoulder_menu(&ui)),
@@ -429,13 +444,15 @@ impl Controller {
         let panel = ui.get_big_picture_game_panel();
         if panel != 0 {
             let focus = ui.get_big_picture_game_panel_focus();
+            let list = matches!(panel, PANEL_VERSIONS | PANEL_FILES | PANEL_STATUS);
             let count = match panel {
-                1 => ui.get_game_save_slots().row_count(),
-                2 => ui.get_game_achievements().row_count(),
-                super::big_picture::PANEL_CONFLICT => 2,
+                PANEL_SLOTS => ui.get_game_save_slots().row_count(),
+                PANEL_ACHIEVEMENTS => ui.get_game_achievements().row_count(),
+                PANEL_CONFLICT => 2,
+                _ if list => ui.get_big_picture_game_list().row_count(),
                 _ => ui.get_big_picture_game_more().row_count(),
             } as i32;
-            let across = matches!(panel, 1 | super::big_picture::PANEL_CONFLICT);
+            let across = matches!(panel, PANEL_SLOTS | PANEL_CONFLICT);
             let step = match dir {
                 Some(Dir::Left) if across => -1,
                 Some(Dir::Right) if across => 1,
@@ -447,8 +464,10 @@ impl Controller {
                 ui.set_big_picture_game_panel_focus((focus + step).clamp(0, (count - 1).max(0)));
             } else if button == A {
                 self.big_picture_game_panel_clicked(focus.max(0) as usize);
-            } else if button == B && panel == super::big_picture::PANEL_CONFLICT {
+            } else if button == B && panel == PANEL_CONFLICT {
                 self.big_picture_back_from_game();
+            } else if button == B && list {
+                self.close_big_picture_game_list();
             } else if button == B {
                 ui.set_big_picture_game_panel(0);
             }
@@ -686,11 +705,7 @@ fn big_picture_hints(view: BigPictureView, family: Family) -> Vec<Hint> {
             (confirm, gettext_noop!("Choose")),
             (tabs, gettext_noop!("Switch tabs")),
         ],
-        BigPictureView::Game => vec![
-            (confirm, gettext_noop!("Choose")),
-            (back, gettext_noop!("Back")),
-            (vec![key(Button::North)], gettext_noop!("Favorite")),
-        ],
+        BigPictureView::Game => big_picture_game_hints(0, family, false, false),
         BigPictureView::Power => vec![
             (confirm, gettext_noop!("Choose")),
             (back, gettext_noop!("Close")),
@@ -704,6 +719,41 @@ fn big_picture_hints(view: BigPictureView, family: Family) -> Vec<Hint> {
             (confirm, gettext_noop!("Open")),
             (back, gettext_noop!("Back")),
             (tabs, gettext_noop!("Switch tabs")),
+        ],
+    }
+}
+
+/// What the controller does on the Big Picture game page, by the panel that is open.
+fn big_picture_game_hints(
+    panel: i32,
+    family: Family,
+    slot_deletable: bool,
+    hardcore: bool,
+) -> Vec<Hint> {
+    let key = |button: Button| badge(family, button);
+    let confirm = |action| (vec![key(family.confirm())], action);
+    let back = (vec![key(family.back())], gettext_noop!("Back"));
+    match panel {
+        PANEL_SLOTS => {
+            let mut hints = Vec::new();
+            // A hardcore game never starts from a save state.
+            if !hardcore {
+                hints.push(confirm(gettext_noop!("Play")));
+            }
+            if slot_deletable {
+                hints.push((vec![key(default_physical(Y))], gettext_noop!("Delete")));
+            }
+            hints.push(back);
+            hints
+        }
+        PANEL_ACHIEVEMENTS => vec![back],
+        PANEL_CONFLICT => vec![confirm(gettext_noop!("Choose"))],
+        PANEL_STATUS => vec![confirm(gettext_noop!("Change")), back],
+        PANEL_MORE | PANEL_VERSIONS | PANEL_FILES => vec![confirm(gettext_noop!("Choose")), back],
+        _ => vec![
+            confirm(gettext_noop!("Choose")),
+            back,
+            (vec![key(Button::North)], gettext_noop!("Favorite")),
         ],
     }
 }
@@ -853,6 +903,29 @@ mod tests {
         assert_eq!(
             big_picture_hints(BigPictureView::Home, Family::Xbox)[0].0,
             [Badge::Text("A")]
+        );
+    }
+
+    #[test]
+    fn the_big_picture_game_page_names_what_its_panels_do() {
+        let actions = |panel, deletable, hardcore| {
+            big_picture_game_hints(panel, Family::Xbox, deletable, hardcore)
+                .into_iter()
+                .map(|(_, action)| action)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(actions(0, false, false), ["Choose", "Back", "Favorite"]);
+        assert_eq!(actions(PANEL_VERSIONS, false, false), ["Choose", "Back"]);
+        assert_eq!(actions(PANEL_STATUS, false, false), ["Change", "Back"]);
+        assert_eq!(
+            actions(PANEL_SLOTS, true, false),
+            ["Play", "Delete", "Back"]
+        );
+        assert_eq!(actions(PANEL_SLOTS, false, false), ["Play", "Back"]);
+        assert_eq!(actions(PANEL_SLOTS, true, true), ["Delete", "Back"]);
+        assert_eq!(
+            big_picture_game_hints(PANEL_SLOTS, Family::Xbox, true, false)[1].0,
+            [Badge::Text("X")]
         );
     }
 

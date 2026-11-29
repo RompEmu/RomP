@@ -1,5 +1,5 @@
 import { Locale, Row, Theme } from "theme.slint";
-import { Fact, GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey, Shot, FoundServer, BigPictureKey, BigPictureKeyRow, BigPicturePowerItem, BigPictureShelf, BigPictureTile } from "shared.slint";
+import { Fact, GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey, Shot, FoundServer, BigPictureKey, BigPictureKeyRow, BigPictureListRow, BigPicturePowerItem, BigPictureShelf, BigPictureTile } from "shared.slint";
 import { FocusRing, FocusTrap, KeyActivator } from "focus.slint";
 import { Pad } from "pad.slint";
 import { TextField } from "text_field.slint";
@@ -3636,7 +3636,7 @@ component AboutDialog inherits Rectangle {
     }
 }
 
-export { FoundServer, Fact, GameCard, GameRow, NotificationRow, PadHint, PadKey, Shot, BigPictureKey, BigPictureKeyRow, BigPicturePowerItem, BigPictureShelf, BigPictureTile }
+export { FoundServer, Fact, GameCard, GameRow, NotificationRow, PadHint, PadKey, Shot, BigPictureKey, BigPictureKeyRow, BigPictureListRow, BigPicturePowerItem, BigPictureShelf, BigPictureTile }
 
 export component AppWindow inherits Window {
     default-font-family: Locale.font;
@@ -3786,6 +3786,10 @@ export component AppWindow inherits Window {
     in property <int> big-picture-game-panel;
     in property <int> big-picture-game-panel-focus;
     in property <[string]> big-picture-game-more;
+    in-out property <[BigPictureListRow]> big-picture-game-list;
+    in property <string> big-picture-game-list-title;
+    in property <string> big-picture-game-category;
+    in property <string> big-picture-game-subtitle;
     callback enter-big-picture();
     callback big-picture-shelf-clicked(int, int);
     callback big-picture-tile-clicked(string);
@@ -4364,8 +4368,8 @@ export component AppWindow inherits Window {
         key(text) => { return root.big-picture-key(text); }
         if root.screen == 3: BigPictureGame {
             title: root.game-title;
-            category: root.game-category;
-            subtitle: root.game-subtitle;
+            category: root.big-picture-game-category;
+            subtitle: root.big-picture-game-subtitle;
             stats: root.game-stats;
             summary: root.game-summary;
             facts: root.game-facts;
@@ -4384,6 +4388,8 @@ export component AppWindow inherits Window {
             achievements: root.game-achievements;
             achievements-summary: root.game-achievements-summary;
             more-items: root.big-picture-game-more;
+            list: root.big-picture-game-list;
+            list-title: root.big-picture-game-list-title;
             conflict-text: root.conflict-text;
             button-clicked(id) => { root.big-picture-game-button(id); }
             panel-clicked(i) => { root.big-picture-game-panel-clicked(i); }

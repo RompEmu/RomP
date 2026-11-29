@@ -10,6 +10,7 @@ export struct Shot { image: image, loaded: bool }
 export struct BigPictureShelf { title: string, cards: [GameCard], more: bool, scroll: int, see-all-focused: bool }
 export struct BigPictureTile { key: string, name: string, detail: string, image: image, has-image: bool, focused: bool }
 export struct BigPicturePowerItem { label: string, danger: bool }
+export struct BigPictureListRow { label: string, checked: bool, detail: string }
 
 export component PadBadge inherits Rectangle {
     in property <PadKey> key;
