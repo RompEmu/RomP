@@ -31,6 +31,7 @@ impl Controller {
     fn nav_tick(&self) {
         if self.running.borrow().is_some() {
             self.nav_repeat.borrow_mut().update(0, DPAD, Instant::now());
+            self.tv_pointer_rest();
             return;
         }
         let (inputs, family) = {
@@ -53,6 +54,7 @@ impl Controller {
         if self.tv.get() {
             self.update_tv_pointer();
             self.check_osk();
+            self.tv_pointer_tick(&inputs, buttons & DPAD != 0);
         }
         let pressed = self
             .nav_repeat
