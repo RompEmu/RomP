@@ -28,6 +28,25 @@ pub enum Typed {
 const LETTERS: [&str; 4] = ["1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,.-"];
 const SYMBOLS: [&str; 4] = ["1234567890", "!@#$%^&*()", "-_=+[]{};:", "/\\?<>,.~|\""];
 const ADDRESS: [&str; 4] = ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
+impl Layout {
+    fn next(self) -> Self {
+        match self {
+            Self::Letters => Self::Symbols,
+            Self::Symbols => Self::Address,
+            Self::Address => Self::Letters,
+        }
+    }
+
+    /// What the key that changes layout says: the layout it leads to.
+    pub fn next_label(self) -> &'static str {
+        match self.next() {
+            Self::Letters => "ABC",
+            Self::Symbols => "?123",
+            Self::Address => ".:/",
+        }
+    }
+}
+
 const ADDRESS_TOP: [&str; 6] = [".local", ":", "/", ".", "-", "_"];
 const BOTTOM: [Cap; 5] = [Cap::Shift, Cap::Layout, Cap::Space, Cap::Delete, Cap::Done];
 
@@ -89,11 +108,7 @@ impl Keyboard {
     }
 
     pub fn cycle(&mut self) {
-        self.layout = match self.layout {
-            Layout::Letters => Layout::Symbols,
-            Layout::Symbols => Layout::Address,
-            Layout::Address => Layout::Letters,
-        };
+        self.layout = self.layout.next();
         self.shift = false;
         self.clamp();
     }
@@ -163,6 +178,16 @@ pub fn osk_action(button: u32) -> OskAction {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_layout_key_names_the_layout_it_leads_to() {
+        let mut k = Keyboard::new(Layout::Letters);
+        assert_eq!(k.layout.next_label(), "?123");
+        k.cycle();
+        assert_eq!(k.layout.next_label(), ".:/");
+        k.cycle();
+        assert_eq!(k.layout.next_label(), "ABC");
+    }
     use crate::navigation::Dir;
 
     #[test]
