@@ -464,6 +464,8 @@ impl Controller {
                 ui.set_big_picture_game_panel_focus((focus + step).clamp(0, (count - 1).max(0)));
             } else if button == A {
                 self.big_picture_game_panel_clicked(focus.max(0) as usize);
+            } else if button == Y && panel == PANEL_SLOTS {
+                self.big_picture_delete_slot();
             } else if button == B && panel == PANEL_CONFLICT {
                 self.big_picture_back_from_game();
             } else if button == B && list {
