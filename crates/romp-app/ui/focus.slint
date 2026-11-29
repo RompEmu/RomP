@@ -21,6 +21,11 @@ export component FocusRing inherits Rectangle {
 
 /// Keeps controller focus inside a dialog: stepping past either end comes back in at the other.
 export component FocusTrap inherits Rectangle {
+    /// Steps in from the far end: for a Backtab that arrives before anything inside has focus.
+    public function enter-from-end() {
+        end.focus();
+        Pad.step(-1);
+    }
     start := FocusScope {
         width: 0;
         height: 0;

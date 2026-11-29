@@ -1,4 +1,4 @@
-use super::{on_ui, Controller, SCREEN_CONNECT};
+use super::{on_ui, Controller, SCREEN_CONNECT, SCREEN_WELCOME};
 use crate::discover::{self, Found};
 use slint::{Model, ModelRc, VecModel};
 use std::rc::Rc;
@@ -123,6 +123,13 @@ impl Controller {
         self.stop_finding();
         ui.set_server_url(url.trim_end_matches('/').into());
         self.connect();
+    }
+
+    pub(super) fn find_back(&self) {
+        self.stop_finding();
+        if let Some(ui) = self.ui() {
+            ui.set_screen(SCREEN_WELCOME);
+        }
     }
 
     pub(super) fn type_address(&self) {

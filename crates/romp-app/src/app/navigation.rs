@@ -397,12 +397,8 @@ impl Controller {
                 }
             }
             TvView::SearchField => match (button, dir) {
-                (_, Some(Dir::Up)) => {
-                    ui.set_tv_search_field(false);
-                    ui.set_tv_in_bar(true);
-                    ui.set_tv_bar_item(TAB_SEARCH);
-                }
-                (_, Some(Dir::Down)) => self.tv_search_results(),
+                (_, Some(Dir::Up)) => self.tv_leave_search_field(-1),
+                (_, Some(Dir::Down)) => self.tv_leave_search_field(1),
                 (A, _) => {
                     self.osk_open();
                 }
