@@ -426,7 +426,7 @@ msgstr ""
 msgid "Never playing"
 msgstr ""
 
-#: crates/romp-app/src/app/play_status.rs crates/romp-app/src/app/collections.rs
+#: crates/romp-app/src/app/play_status.rs crates/romp-app/src/tv.rs crates/romp-app/src/app/collections.rs
 msgid "Now playing"
 msgstr ""
 
@@ -700,6 +700,10 @@ msgstr ""
 msgid "Continue playing"
 msgstr ""
 
+#: crates/romp-app/src/tv.rs crates/romp-app/src/app/collections.rs
+msgid "Backlog"
+msgstr ""
+
 #: crates/romp-app/src/tv.rs
 msgid "Recently added"
 msgstr ""
@@ -790,10 +794,6 @@ msgstr ""
 
 #: crates/romp-app/src/app/collections.rs
 msgid "For you"
-msgstr ""
-
-#: crates/romp-app/src/app/collections.rs
-msgid "Backlog"
 msgstr ""
 
 #: crates/romp-app/src/app/collections.rs crates/romp-app/src/storage.rs
@@ -911,6 +911,14 @@ msgid "A game"
 msgstr ""
 
 #: crates/romp-app/src/app/installs.rs
+msgid "Installed {}"
+msgstr ""
+
+#: crates/romp-app/src/app/installs.rs
+msgid "Couldn't install {}"
+msgstr ""
+
+#: crates/romp-app/src/app/installs.rs
 msgid "Paused on this device"
 msgstr ""
 
@@ -976,6 +984,14 @@ msgstr ""
 
 #: crates/romp-app/src/app/navigation.rs
 msgid "Type"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs crates/romp-app/src/app/tv.rs
+msgid "Play"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Change"
 msgstr ""
 
 #: crates/romp-app/src/app/navigation.rs crates/romp-app/src/app/osk.rs
@@ -1904,10 +1920,6 @@ msgstr ""
 
 #: crates/romp-app/src/details.rs
 msgid "Rating"
-msgstr ""
-
-#: crates/romp-app/src/details.rs
-msgid "Version"
 msgstr ""
 
 #: crates/romp-app/src/details.rs
