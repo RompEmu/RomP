@@ -107,6 +107,13 @@ impl Keyboard {
         self.clamp();
     }
 
+    /// Moves to the key at `row` and `col`, or the nearest one there is.
+    pub fn focus(&mut self, row: usize, col: usize) {
+        self.row = row;
+        self.col = col;
+        self.clamp();
+    }
+
     pub fn cycle(&mut self) {
         self.layout = self.layout.next();
         self.shift = false;
@@ -178,6 +185,16 @@ pub fn osk_action(button: u32) -> OskAction {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_key_can_be_picked_directly() {
+        let mut k = Keyboard::new(Layout::Letters);
+        k.focus(1, 2);
+        assert_eq!((k.row, k.col), (1, 2));
+        assert_eq!(k.press(), Typed::Insert("e".into()));
+        k.focus(99, 99);
+        assert_eq!(k.press(), Typed::Done, "past the end is the last key");
+    }
 
     #[test]
     fn the_layout_key_names_the_layout_it_leads_to() {

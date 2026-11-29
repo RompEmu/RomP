@@ -3728,6 +3728,7 @@ export component AppWindow inherits Window {
     in property <bool> osk-open;
     in property <[TvKeyRow]> osk-rows;
     in property <string> osk-text;
+    callback osk-key-clicked(int, int);
     in property <string> dialog-title;
     in property <string> dialog-message;
     in property <bool> dialog-asks-name;
@@ -4194,6 +4195,7 @@ export component AppWindow inherits Window {
         rows: root.osk-rows;
         text: root.osk-text;
         hints: root.pad-hints;
+        key-clicked(row, column) => { root.osk-key-clicked(row, column); }
     }
     // The pointer a controller's right stick moves. Drawn last, over everything but popups.
     if root.tv: Rectangle {

@@ -503,6 +503,9 @@ impl Controller {
         ui.on_server_chosen(|i| with_controller(|c| c.server_chosen(i as usize)));
         ui.on_type_address(|| with_controller(|c| c.type_address()));
         ui.on_tv_leave_search_field(|step| with_controller(|c| c.tv_leave_search_field(step)));
+        ui.on_osk_key_clicked(|row, column| {
+            with_controller(|c| c.osk_key_clicked(row.max(0) as usize, column.max(0) as usize));
+        });
         ui.on_find_back(|| with_controller(|c| c.find_back()));
         let pad = ui.global::<crate::Pad>();
         pad.on_step(|step| with_controller(|c| c.pad_step(step)));
