@@ -696,6 +696,18 @@ msgstr ""
 msgid "In-game save"
 msgstr ""
 
+#: crates/romp-app/src/tv.rs
+msgid "Continue playing"
+msgstr ""
+
+#: crates/romp-app/src/tv.rs
+msgid "Recently added"
+msgstr ""
+
+#: crates/romp-app/src/tv.rs crates/romp-app/src/app/collections.rs crates/romp-app/src/app/tv.rs
+msgid "Favorites"
+msgstr ""
+
 #: crates/romp-app/src/app.rs
 msgid "The request was declined."
 msgstr ""
@@ -770,10 +782,6 @@ msgstr ""
 
 #: crates/romp-app/src/app/collections.rs
 msgid "All games"
-msgstr ""
-
-#: crates/romp-app/src/app/collections.rs crates/romp-app/src/tv.rs
-msgid "Favorites"
 msgstr ""
 
 #: crates/romp-app/src/app/collections.rs
@@ -862,7 +870,7 @@ msgstr ""
 msgid "The collection is removed from your RomM server. Its games stay in your library."
 msgstr ""
 
-#: crates/romp-app/src/app/collections.rs
+#: crates/romp-app/src/app/collections.rs crates/romp-app/src/app/navigation.rs
 msgid "Delete"
 msgstr ""
 
@@ -952,6 +960,50 @@ msgstr ""
 
 #: crates/romp-app/src/app/navigation.rs
 msgid "Change section"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Switch tabs"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Choose"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Close"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Type"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs crates/romp-app/src/app/osk.rs
+msgid "Space"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Letters and symbols"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs crates/romp-app/src/app/osk.rs
+msgid "Done"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Enter"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Esc"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Tab"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Exit TV mode"
 msgstr ""
 
 #: crates/romp-app/src/app/slots.rs
