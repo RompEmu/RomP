@@ -85,7 +85,10 @@ impl Controller {
                     ui.get_game_slots_hardcore(),
                 )
             }
-            (Some(family), None) if shell => tv_hints(self.tv_view(&ui), family),
+            (Some(family), None) if shell => {
+                let view = self.tv_view(&ui);
+                tv_hints(view, family, self.tv_can_surprise(view))
+            }
             (None, None) if shell => keyboard_hints(),
             (Some(family), None) => hints(ui.get_screen(), family, shoulder_menu(&ui)),
             (None, _) => Vec::new(),
@@ -284,6 +287,7 @@ impl Controller {
                 }
                 START => return self.open_settings(),
                 X if view != TvView::Game => return self.tv_tab_clicked(TAB_SEARCH),
+                Y if self.tv_can_surprise(view) => return self.tv_surprise(view),
                 _ => {}
             }
         }
@@ -427,6 +431,22 @@ impl Controller {
                 }
             }
             TvView::Game => self.tv_game_nav(button, dir.map(|d| visual_dir(d, rtl, false)), ui),
+        }
+    }
+
+    fn tv_can_surprise(&self, view: TvView) -> bool {
+        match view {
+            TvView::Home => !self.tv_shelf_in_focus().is_empty(),
+            TvView::Grid | TvView::SearchResults => !self.library.borrow().games.is_empty(),
+            _ => false,
+        }
+    }
+
+    fn tv_surprise(&self, view: TvView) {
+        if view == TvView::Home {
+            self.surprise_from(&self.tv_shelf_in_focus());
+        } else {
+            self.surprise();
         }
     }
 
@@ -677,22 +697,37 @@ pub(super) fn visual_dir(dir: Dir, rtl: bool, mirrored: bool) -> Dir {
     }
 }
 
-fn tv_hints(view: TvView, family: Family) -> Vec<Hint> {
+/// `surprise` says whether Surprise me has games to pick from where the focus is.
+fn tv_hints(view: TvView, family: Family, surprise: bool) -> Vec<Hint> {
     let key = |button: Button| badge(family, button);
     let confirm = vec![key(family.confirm())];
     let back = vec![key(family.back())];
     let tabs = vec![key(Button::LeftTrigger), key(Button::RightTrigger)];
+    let dice = surprise.then(|| (vec![key(default_physical(Y))], gettext_noop!("Surprise me")));
     match view {
-        TvView::Home | TvView::Tiles => vec![
+        TvView::Home => [
+            Some((confirm, gettext_noop!("Open"))),
+            dice,
+            Some((vec![key(Button::Start)], gettext_noop!("Settings"))),
+            Some((tabs, gettext_noop!("Switch tabs"))),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
+        TvView::Tiles => vec![
             (confirm, gettext_noop!("Open")),
             (vec![key(Button::Start)], gettext_noop!("Settings")),
             (tabs, gettext_noop!("Switch tabs")),
         ],
-        TvView::Grid => vec![
-            (confirm, gettext_noop!("Open")),
-            (back, gettext_noop!("Back")),
-            (tabs, gettext_noop!("Switch tabs")),
-        ],
+        TvView::Grid | TvView::SearchResults => [
+            Some((confirm, gettext_noop!("Open"))),
+            Some((back, gettext_noop!("Back"))),
+            dice,
+            Some((tabs, gettext_noop!("Switch tabs"))),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
         TvView::Bar => vec![
             (confirm, gettext_noop!("Choose")),
             (tabs, gettext_noop!("Switch tabs")),
@@ -706,11 +741,6 @@ fn tv_hints(view: TvView, family: Family) -> Vec<Hint> {
         TvView::SearchField => vec![
             (confirm, gettext_noop!("Type")),
             (back, gettext_noop!("Back")),
-        ],
-        TvView::SearchResults => vec![
-            (confirm, gettext_noop!("Open")),
-            (back, gettext_noop!("Back")),
-            (tabs, gettext_noop!("Switch tabs")),
         ],
     }
 }
@@ -870,7 +900,7 @@ mod tests {
     #[test]
     fn tv_hints_name_what_each_screen_does() {
         let actions = |view| {
-            tv_hints(view, Family::Xbox)
+            tv_hints(view, Family::Xbox, false)
                 .into_iter()
                 .map(|(_, action)| action)
                 .collect::<Vec<_>>()
@@ -879,8 +909,36 @@ mod tests {
         assert_eq!(actions(TvView::Game), ["Choose", "Back", "Favorite"]);
         assert_eq!(actions(TvView::Power), ["Choose", "Close"]);
         assert_eq!(
-            tv_hints(TvView::Home, Family::Xbox)[0].0,
+            tv_hints(TvView::Home, Family::Xbox, false)[0].0,
             [Badge::Text("A")]
+        );
+    }
+
+    #[test]
+    fn surprise_me_is_named_where_it_works() {
+        let actions = |view, on| {
+            tv_hints(view, Family::Xbox, on)
+                .into_iter()
+                .map(|(_, action)| action)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            actions(TvView::Home, true),
+            ["Open", "Surprise me", "Settings", "Switch tabs"]
+        );
+        assert_eq!(
+            actions(TvView::Home, false),
+            ["Open", "Settings", "Switch tabs"]
+        );
+        assert_eq!(
+            actions(TvView::Grid, true),
+            ["Open", "Back", "Surprise me", "Switch tabs"]
+        );
+        assert!(!actions(TvView::Bar, true).contains(&"Surprise me"));
+        assert!(!actions(TvView::Tiles, true).contains(&"Surprise me"));
+        assert_eq!(
+            tv_hints(TvView::Home, Family::Xbox, true)[1].0,
+            [Badge::Text("X")]
         );
     }
 
@@ -930,7 +988,7 @@ mod tests {
             ..on_home()
         };
         assert_eq!(tv_view_for(power), TvView::Power);
-        assert_eq!(tv_hints(TvView::Notifications, Family::Xbox)[0].1, "Close");
+        assert_eq!(tv_hints(TvView::Notifications, Family::Xbox, false)[0].1, "Close");
     }
 
     #[test]
@@ -998,7 +1056,7 @@ mod tests {
     #[test]
     fn search_hints() {
         let actions = |view| {
-            tv_hints(view, Family::Xbox)
+            tv_hints(view, Family::Xbox, false)
                 .into_iter()
                 .map(|(_, a)| a)
                 .collect::<Vec<_>>()

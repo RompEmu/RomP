@@ -18,7 +18,12 @@ impl Controller {
     /// Opens a random game from the ones the library shows.
     pub(super) fn surprise(&self) {
         let ids: Vec<i64> = self.library.borrow().games.iter().map(|g| g.id).collect();
-        if let Some(id) = pick(&ids, self.surprise_last.get(), roll()) {
+        self.surprise_from(&ids);
+    }
+
+    /// Opens a random game from `ids`.
+    pub(super) fn surprise_from(&self, ids: &[i64]) {
+        if let Some(id) = pick(ids, self.surprise_last.get(), roll()) {
             self.surprise_last.set(Some(id));
             self.open_game(id);
         }

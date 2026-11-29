@@ -922,6 +922,19 @@ impl Controller {
         self.show_tv_game_list(ui);
     }
 
+    /// The games of the Home shelf in focus, while the focus is on one of them and not on its
+    /// "see all" tile.
+    pub(super) fn tv_shelf_in_focus(&self) -> Vec<i64> {
+        let state = self.tv_state.borrow();
+        let Some((row, col)) = state.focus.current() else {
+            return Vec::new();
+        };
+        match state.shelves.get(row) {
+            Some(shelf) if col < shelf.games.len() => shelf.games.iter().map(|g| g.id).collect(),
+            _ => Vec::new(),
+        }
+    }
+
     /// Asks to delete the save state in focus, where the desktop page offers its trash button.
     pub(super) fn tv_delete_slot(&self) {
         let Some(ui) = self.ui() else { return };
