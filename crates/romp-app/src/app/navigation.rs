@@ -44,7 +44,7 @@ impl Controller {
         };
         self.update_pad_hints(family);
         let buttons = inputs.iter().fold(0u16, |b, p| b | p.menu.buttons);
-        let guide = inputs.iter().any(|p| p.opens_menu);
+        let guide = inputs.iter().any(|p| p.opens_power);
         let guide_pressed = guide && !self.tv_state.borrow().guide_held;
         self.tv_state.borrow_mut().guide_held = guide;
         if guide_pressed && self.tv.get() {

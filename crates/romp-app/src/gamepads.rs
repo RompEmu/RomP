@@ -45,6 +45,10 @@ pub struct PadInput {
     /// Whether this controller is held on what opens the game menu: the combination the player
     /// chose, or else Guide, or Select and Start together.
     pub opens_menu: bool,
+    /// Whether this controller is held on what opens TV mode's power menu: Guide, or the
+    /// combination the player chose. Select and Start are left out, since each does something
+    /// of its own there.
+    pub opens_power: bool,
 }
 
 /// A controller's buttons by where they sit. The names are the ones saved in mappings.
@@ -470,11 +474,13 @@ impl Gamepads {
                 } else {
                     combo.iter().all(|b| pad.pressed(*b))
                 };
+                let opens_power = pad.pressed(Button::Mode) || (!combo.is_empty() && opens_menu);
                 PadInput {
                     key,
                     state,
                     menu,
                     opens_menu,
+                    opens_power,
                 }
             })
             .collect()
