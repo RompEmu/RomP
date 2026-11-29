@@ -44,12 +44,26 @@ impl Controller {
     /// Shows the notes the first time this version reaches the library.
     pub(super) fn show_whats_new_if_due(&self) {
         let seen = self.shared.store.lock().unwrap().get(SEEN_KEY);
-        if !due(seen.as_deref(), VERSION, self.prefs.get().whats_new) {
+        if !due(
+            seen.as_deref(),
+            VERSION,
+            self.prefs.get().whats_new,
+            self.tv.get(),
+        ) {
             return;
         }
         self.shared.store.lock().unwrap().set(SEEN_KEY, VERSION);
         if !notes(CHANGELOG, VERSION).is_empty() {
             self.show_whats_new();
+        }
+    }
+
+    /// Takes the notes down as TV mode starts, to show again in desktop mode.
+    pub(super) fn hold_whats_new(&self) {
+        let Some(ui) = self.ui() else { return };
+        if ui.get_whats_new_open() {
+            ui.set_whats_new_open(false);
+            self.shared.store.lock().unwrap().set(SEEN_KEY, "");
         }
     }
 
