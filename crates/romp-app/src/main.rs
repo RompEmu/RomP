@@ -46,6 +46,7 @@ mod pico8;
 mod play;
 mod play_stats;
 mod players;
+mod pointer;
 mod ports;
 mod power;
 mod prefs;
