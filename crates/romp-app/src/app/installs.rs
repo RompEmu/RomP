@@ -275,12 +275,14 @@ impl Controller {
                 self.report_install(request, outcome, None);
                 if let Some((title, rom_id)) = &title {
                     self.show_install_card(title, *rom_id, &Stage::Done);
+                    self.tv_say(tr!("Installed {}", title));
                 }
             }
             (Err(Some(reason)), Some(request)) => {
                 self.report_install(request, InstallOutcome::Failed, Some(reason));
                 if let Some((title, rom_id)) = &title {
                     self.show_install_card(title, *rom_id, &Stage::Failed(reason.clone()));
+                    self.tv_say(tr!("Couldn't install {}", title));
                 }
             }
             // Paused here rather than withdrawn in RomM: RomM would otherwise keep it as taken
