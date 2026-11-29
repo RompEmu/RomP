@@ -55,6 +55,8 @@ pub(super) struct BigPictureState {
     pub guide_held: bool,
     pub pointer_hidden: bool,
     pub more: Vec<big_picture::MoreItem>,
+    pub pointer: crate::pointer::StickPointer,
+    pub pointer_at: Option<std::time::Instant>,
     pub said: Option<(String, Timer)>,
     pub downloading: String,
 }
@@ -112,6 +114,7 @@ impl Controller {
         if !self.big_picture.replace(false) {
             return;
         }
+        self.big_picture_pointer_rest();
         ui.set_big_picture(false);
         ui.global::<crate::Pad>().set_big_picture(false);
         self.osk_close();
@@ -976,6 +979,91 @@ impl Controller {
         ui.set_big_picture_game_panel(panel);
         ui.set_big_picture_game_panel_focus(focus.max(0));
         self.show_big_picture_game_list(ui);
+    }
+
+    /// Moves and clicks the pointer the right stick drives, and tells the window as a mouse would.
+    pub(super) fn big_picture_pointer_tick(
+        &self,
+        inputs: &[crate::gamepads::PadInput],
+        dpad: bool,
+    ) {
+        use crate::input::{L2, R2, R3};
+        use crate::pointer::{Click, Event};
+        use slint::platform::{PointerEventButton, WindowEvent};
+        const RIGHT_X: usize = 2;
+        const RIGHT_Y: usize = 3;
+        const LEFT_TRIGGER: usize = 4;
+        const RIGHT_TRIGGER: usize = 5;
+        let Some(ui) = self.ui() else { return };
+        let now = std::time::Instant::now();
+        // The stick pushed furthest wins, so a second controller lying still doesn't hold it back.
+        let axis = |at: usize| {
+            inputs
+                .iter()
+                .map(|p| f32::from(p.menu.axes[at]) / f32::from(i16::MAX))
+                .fold(0.0f32, |a, b| if b.abs() > a.abs() { b } else { a })
+        };
+        let held = |button: u32| inputs.iter().any(|p| p.menu.buttons & (1 << button) != 0);
+        let pulled = |at: usize| inputs.iter().any(|p| p.menu.axes[at] > i16::MAX / 2);
+        let clicks = [
+            held(R2) || held(R3) || pulled(RIGHT_TRIGGER),
+            held(L2) || pulled(LEFT_TRIGGER),
+        ];
+        let size = ui.window().size().to_logical(ui.window().scale_factor());
+        let (events, x, y, visible) = {
+            let mut state = self.big_picture_state.borrow_mut();
+            let elapsed = state
+                .pointer_at
+                .replace(now)
+                .map_or(Duration::ZERO, |t| now.duration_since(t))
+                .min(Duration::from_millis(100));
+            let events = state.pointer.tick(
+                (axis(RIGHT_X), axis(RIGHT_Y)),
+                clicks,
+                dpad,
+                elapsed,
+                (size.width, size.height),
+                now,
+            );
+            let p = &state.pointer;
+            (events, p.x, p.y, p.visible(now))
+        };
+        let position = slint::LogicalPosition::new(x, y);
+        let button = |click| match click {
+            Click::Left => PointerEventButton::Left,
+            Click::Right => PointerEventButton::Right,
+        };
+        for event in events {
+            ui.window().dispatch_event(match event {
+                Event::Moved => WindowEvent::PointerMoved { position },
+                Event::Pressed(click) => WindowEvent::PointerPressed {
+                    position,
+                    button: button(click),
+                },
+                Event::Released(click) => WindowEvent::PointerReleased {
+                    position,
+                    button: button(click),
+                },
+                Event::Left => WindowEvent::PointerExited,
+            });
+        }
+        if visible {
+            ui.set_big_picture_pointer_x(x);
+            ui.set_big_picture_pointer_y(y);
+        }
+        if ui.get_big_picture_pointer_shown() != visible {
+            ui.set_big_picture_pointer_shown(visible);
+        }
+    }
+
+    /// Takes the pointer away while a game plays, letting go of anything it held.
+    pub(super) fn big_picture_pointer_rest(&self) {
+        if self
+            .ui()
+            .is_some_and(|ui| ui.get_big_picture_pointer_shown())
+        {
+            self.big_picture_pointer_tick(&[], true);
+        }
     }
 
     /// Says something in the Big Picture bar for a while, ahead of any download it names.

@@ -3858,6 +3858,9 @@ export component AppWindow inherits Window {
     callback big-picture-game-panel-clicked(int);
     callback big-picture-key(string) -> bool;
     callback big-picture-leave-search-field(int);
+    in-out property <length> big-picture-pointer-x;
+    in-out property <length> big-picture-pointer-y;
+    in-out property <bool> big-picture-pointer-shown;
     in property <[string]> pref-languages;
     in-out property <int> pref-language;
     in-out property <int> pref-appearance;
@@ -4539,5 +4542,20 @@ export component AppWindow inherits Window {
         rows: root.osk-rows;
         text: root.osk-text;
         hints: root.pad-hints;
+    }
+    // The pointer a controller's right stick moves. Drawn last, over everything but popups.
+    if root.big-picture: Rectangle {
+        x: root.big-picture-pointer-x - self.width / 2;
+        y: root.big-picture-pointer-y - self.height / 2;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: Theme.accent;
+        border-width: 2px;
+        border-color: Theme.accent-foreground;
+        drop-shadow-blur: 6px;
+        drop-shadow-color: Theme.shadow;
+        opacity: root.big-picture-pointer-shown ? 1 : 0;
+        animate opacity { duration: 250ms; }
     }
 }
