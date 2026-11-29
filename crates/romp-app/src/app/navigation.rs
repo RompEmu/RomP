@@ -454,6 +454,8 @@ impl Controller {
                 ui.set_tv_game_panel_focus((focus + step).clamp(0, (count - 1).max(0)));
             } else if button == A {
                 self.tv_game_panel_clicked(focus.max(0) as usize);
+            } else if button == Y && panel == PANEL_SLOTS {
+                self.tv_delete_slot();
             } else if button == B && panel == PANEL_CONFLICT {
                 self.tv_back_from_game();
             } else if button == B && list {

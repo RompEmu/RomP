@@ -795,6 +795,14 @@ impl Controller {
         if !more.is_empty() {
             buttons.push(BUTTON_MORE);
         }
+        if ui.get_tv_game_panel() == PANEL_SLOTS {
+            let shown = buttons.contains(&BUTTON_SLOTS);
+            let count = ui.get_game_save_slots().row_count();
+            match tv::panel_focus(ui.get_tv_game_panel_focus(), count).filter(|_| shown) {
+                Some(focus) => ui.set_tv_game_panel_focus(focus),
+                None => ui.set_tv_game_panel(0),
+            }
+        }
         let focus = (ui.get_tv_game_focus() as usize).min(buttons.len() - 1);
         ui.set_tv_game_focus(focus as i32);
         ui.set_tv_game_buttons(ModelRc::new(VecModel::from(buttons)));
@@ -912,6 +920,16 @@ impl Controller {
         self.show_tv_game_list(ui);
     }
 
+    /// Asks to delete the save state in focus, where the desktop page offers its trash button.
+    pub(super) fn tv_delete_slot(&self) {
+        let Some(ui) = self.ui() else { return };
+        let focus = ui.get_tv_game_panel_focus().max(0) as usize;
+        let slot = ui.get_game_save_slots().row_data(focus);
+        if let Some(slot) = slot.filter(|s| !s.in_game && !ui.get_game_busy()) {
+            self.delete_slot(slot.slot);
+        }
+    }
+
     /// Back from a list panel to the more list, on the entry the panel was opened from.
     pub(super) fn close_tv_game_list(&self) {
         let Some(ui) = self.ui() else { return };
@@ -953,7 +971,9 @@ impl Controller {
         let Some(ui) = self.ui() else { return };
         match ui.get_tv_game_panel() {
             PANEL_SLOTS => {
-                if let Some(slot) = ui.get_game_save_slots().row_data(index) {
+                // A hardcore game never starts from a save state, as on the desktop page.
+                let slot = ui.get_game_save_slots().row_data(index);
+                if let Some(slot) = slot.filter(|_| !ui.get_game_slots_hardcore()) {
                     self.play_slot(slot.slot);
                 }
             }
