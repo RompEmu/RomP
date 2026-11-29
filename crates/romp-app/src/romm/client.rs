@@ -167,6 +167,21 @@ impl Client {
         }
     }
 
+    /// A client for one quick question, which never downloads: a scan makes hundreds of these.
+    pub(crate) fn for_probe(base: Url, timeout: Duration) -> Self {
+        let http = reqwest::Client::builder()
+            .connect_timeout(CONNECT_TIMEOUT)
+            .timeout(timeout)
+            .build()
+            .expect("http client");
+        Self {
+            base,
+            transfer: http.clone(),
+            http,
+            token: None,
+        }
+    }
+
     pub fn with_token(mut self, token: String) -> Self {
         self.token = Some(token);
         self
