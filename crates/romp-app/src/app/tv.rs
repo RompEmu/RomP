@@ -234,8 +234,10 @@ impl Controller {
                                 has_cover: cover.is_some(),
                                 cover: cover.unwrap_or_default(),
                                 downloaded: g.downloaded,
+                                in_library: self.is_in_library(g.local_path.as_deref()),
                                 focused: current == Some((row, i)),
                                 favorite: g.favorite,
+                                versions: g.versions as i32,
                                 aspect: crate::details::box_aspect(&g.platform_slug),
                             }
                         })
