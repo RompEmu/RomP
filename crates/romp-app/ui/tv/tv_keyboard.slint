@@ -5,6 +5,7 @@ export component TvKeyboard inherits Rectangle {
     in property <[TvKeyRow]> rows;
     in property <string> text;
     in property <[PadHint]> hints;
+    callback key-clicked(int, int);
     property <length> key: 52px;
     height: column.preferred-height;
     background: Theme.surface-raised;
@@ -28,10 +29,10 @@ export component TvKeyboard inherits Rectangle {
                 overflow: elide;
             }
         }
-        for row in root.rows: HorizontalLayout {
+        for row[r] in root.rows: HorizontalLayout {
             alignment: center;
             spacing: 6px;
-            for k in row.keys: Rectangle {
+            for k[c] in row.keys: Rectangle {
                 width: k.wide ? root.key * 2.6 : root.key;
                 height: root.key;
                 border-radius: Theme.radius;
@@ -42,6 +43,7 @@ export component TvKeyboard inherits Rectangle {
                     font-weight: k.focused ? 700 : 500;
                     color: k.focused ? Theme.accent-foreground : Theme.text;
                 }
+                TouchArea { clicked => { root.key-clicked(r, c); } }
             }
         }
         HorizontalLayout {

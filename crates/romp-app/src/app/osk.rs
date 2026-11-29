@@ -220,6 +220,20 @@ impl Controller {
         true
     }
 
+    /// A key pressed with a pointer: the keyboard's focus goes to it, as if moved there.
+    pub(super) fn osk_key_clicked(&self, row: usize, column: usize) {
+        if !self.osk.borrow().open {
+            return;
+        }
+        let typed = {
+            let mut osk = self.osk.borrow_mut();
+            osk.keyboard.focus(row, column);
+            osk.keyboard.press()
+        };
+        self.osk_typed(typed);
+        self.show_osk();
+    }
+
     fn osk_typed(&self, typed: Typed) {
         match typed {
             Typed::Insert(text) => {
