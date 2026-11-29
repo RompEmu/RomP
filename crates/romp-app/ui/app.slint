@@ -2856,7 +2856,7 @@ component ConsolePicker inherits Rectangle {
                         root.cursor = -1;
                     } else {
                         root.cursor = clamp(root.cursor + (event.text == Key.UpArrow ? -1 : 1), 0, root.choices.length - 1);
-                        picker-list.viewport-y = -clamp(root.cursor * 32px - 104px, 0px, max(0px, root.choices.length * 32px - picker-list.height));
+                        picker-list.content-y = -clamp(root.cursor * 32px - 104px, 0px, max(0px, root.choices.length * 32px - picker-list.height));
                         // The search box would take A for its keyboard in TV mode.
                         if Pad.tv { self.focus(); }
                     }

@@ -895,7 +895,11 @@ impl Controller {
                         .enumerate()
                         .map(|(i, f)| {
                             let here = downloaded.row_data(i).unwrap_or(false);
-                            let detail = if here { tr!("Downloaded") } else { String::new() };
+                            let detail = if here {
+                                tr!("Downloaded")
+                            } else {
+                                String::new()
+                            };
                             row(f, i as i32 == ui.get_game_file_index(), detail)
                         })
                         .collect(),

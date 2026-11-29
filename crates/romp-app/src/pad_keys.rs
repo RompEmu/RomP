@@ -185,7 +185,10 @@ mod tests {
 
     #[test]
     fn b_gives_up_waiting_for_a_keyboard_key() {
-        assert!(waits_for_key(true, false, 0, 4), "a keyboard key for a player");
+        assert!(
+            waits_for_key(true, false, 0, 4),
+            "a keyboard key for a player"
+        );
         assert!(waits_for_key(false, true, 3, 4), "a keyboard shortcut");
         assert!(
             !waits_for_key(false, true, 4, 4),

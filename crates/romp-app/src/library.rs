@@ -60,7 +60,11 @@ mod tests {
     fn a_game_in_a_folder_that_cant_be_opened_is_only_on_the_server_for_now() {
         assert_eq!(marks(true, false, false), (true, false), "RomP's own copy");
         assert_eq!(marks(true, true, true), (true, true), "in RomM's folder");
-        assert_eq!(marks(true, true, false), (false, false), "folder not mounted");
+        assert_eq!(
+            marks(true, true, false),
+            (false, false),
+            "folder not mounted"
+        );
         assert_eq!(marks(false, false, true), (false, false));
     }
 

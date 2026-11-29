@@ -82,11 +82,7 @@ pub fn shelves(sources: Sources) -> Vec<Shelf> {
         tr!("Now playing"),
         sources.now_playing,
     ));
-    out.extend(shelf(
-        ShelfKind::Backlog,
-        tr!("Backlog"),
-        sources.backlog,
-    ));
+    out.extend(shelf(ShelfKind::Backlog, tr!("Backlog"), sources.backlog));
     out.extend(shelf(
         ShelfKind::Added,
         tr!("Recently added"),
@@ -177,7 +173,10 @@ pub fn more_items(s: MoreState) -> Vec<MoreItem> {
 
 /// Where a panel's focus goes once it has `count` rows, or `None` when it has none left to show.
 pub fn panel_focus(focus: i32, count: usize) -> Option<i32> {
-    let last = i32::try_from(count).ok()?.checked_sub(1).filter(|l| *l >= 0)?;
+    let last = i32::try_from(count)
+        .ok()?
+        .checked_sub(1)
+        .filter(|l| *l >= 0)?;
     Some(focus.clamp(0, last))
 }
 
