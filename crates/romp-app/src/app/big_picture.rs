@@ -2,7 +2,7 @@ use super::{
     on_ui, with_controller, Controller, SCREEN_CONNECT, SCREEN_FIND, SCREEN_GAME, SCREEN_LIBRARY,
     SCREEN_SETTINGS,
 };
-use crate::big_picture::{self, MainAction, PageState, Sources};
+use crate::big_picture::{self, MainAction, MoreItem, MoreState, PageState, Sources};
 use crate::i18n::translate;
 use crate::restore::{Observed, Placement, WINDOW_KEY};
 use crate::store::{CollectionKind, GameFilter, Scope, SortOrder};
@@ -45,6 +45,7 @@ pub(super) struct BigPictureState {
     pub hero: Option<Timer>,
     pub guide_held: bool,
     pub pointer_hidden: bool,
+    pub more: Vec<big_picture::MoreItem>,
 }
 
 impl Controller {
@@ -779,20 +780,57 @@ impl Controller {
         if ui.get_game_achievements().row_count() > 0 {
             buttons.push(BUTTON_ACHIEVEMENTS);
         }
-        buttons.push(BUTTON_MORE);
+        let more = big_picture::more_items(MoreState {
+            versions: ui.get_game_versions().row_count(),
+            files: ui.get_game_files().row_count(),
+            can_edit_status: ui.get_can_edit_status(),
+            installs_systems: ui.get_game_installs_systems(),
+            can_favorite: ui.get_can_edit_collections(),
+            downloaded: state.downloaded,
+            in_library: ui.get_game_in_library(),
+            busy: state.busy,
+        });
+        if !more.is_empty() {
+            buttons.push(BUTTON_MORE);
+        }
         let focus = (ui.get_big_picture_game_focus() as usize).min(buttons.len() - 1);
         ui.set_big_picture_game_focus(focus as i32);
         ui.set_big_picture_game_buttons(ModelRc::new(VecModel::from(buttons)));
-        let mut more = Vec::new();
-        if state.downloaded {
-            more.push(slint::SharedString::from(tr!("Remove download")));
+        let current = |list: ModelRc<slint::SharedString>, index: i32| {
+            list.row_data(index.max(0) as usize).unwrap_or_default()
+        };
+        let labels: Vec<slint::SharedString> = more
+            .iter()
+            .map(|item| match item {
+                MoreItem::Version => tr!(
+                    "Version: {}",
+                    current(ui.get_game_versions(), ui.get_game_version_index())
+                ),
+                MoreItem::File => tr!(
+                    "File: {}",
+                    current(ui.get_game_files(), ui.get_game_file_index())
+                ),
+                MoreItem::Status if ui.get_game_status_label().is_empty() => tr!("Status"),
+                MoreItem::Status => tr!("Status: {}", ui.get_game_status_label()),
+                MoreItem::InstallSystem => tr!("Play and install a system"),
+                MoreItem::Favorite if ui.get_game_favorite() => tr!("Remove from favorites"),
+                MoreItem::Favorite => tr!("Add to favorites"),
+                MoreItem::RemoveDownload => tr!("Remove download"),
+            })
+            .map(Into::into)
+            .collect();
+        if ui.get_big_picture_game_panel() == 3 {
+            if labels.is_empty() {
+                ui.set_big_picture_game_panel(0);
+            } else {
+                let last = labels.len() as i32 - 1;
+                ui.set_big_picture_game_panel_focus(
+                    ui.get_big_picture_game_panel_focus().min(last),
+                );
+            }
         }
-        more.push(if ui.get_game_favorite() {
-            tr!("Remove from favorites").into()
-        } else {
-            tr!("Add to favorites").into()
-        });
-        ui.set_big_picture_game_more(ModelRc::new(VecModel::from(more)));
+        ui.set_big_picture_game_more(ModelRc::new(VecModel::from(labels)));
+        self.big_picture_state.borrow_mut().more = more;
     }
 }
 
@@ -832,12 +870,12 @@ impl Controller {
                 crate::saves::Keep::Server
             }),
             3 => {
-                let remove = ui.get_game_downloaded() && index == 0;
+                let item = self.big_picture_state.borrow().more.get(index).copied();
                 ui.set_big_picture_game_panel(0);
-                if remove {
-                    self.delete_game();
-                } else {
-                    self.toggle_favorite();
+                match item {
+                    Some(MoreItem::Favorite) => self.toggle_favorite(),
+                    Some(MoreItem::RemoveDownload) => self.delete_game(),
+                    _ => {}
                 }
                 self.show_big_picture_game();
             }
