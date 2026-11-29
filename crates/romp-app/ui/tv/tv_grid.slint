@@ -9,7 +9,7 @@ export component TvGrid inherits Rectangle {
     in property <string> empty-text;
     callback columns-changed(int);
     callback open-game(int);
-    property <length> tile: 160px;
+    property <length> tile: 240px;
     property <length> gap: 22px;
     property <length> row-height: self.tile / 0.75 + 52px;
     property <int> columns: max(1, floor((self.width - 96px + root.gap) / (root.tile + root.gap)));
