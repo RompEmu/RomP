@@ -81,13 +81,17 @@ pub fn is_virtual(interface: &str) -> bool {
 }
 
 /// Adds a server unless it's already listed; one reached both by name and by address keeps the name.
+/// The same version at one address is one server, whichever port answered: often RomM's own
+/// port and a proxy in front of it.
 pub fn add(list: &mut Vec<Found>, found: Found) {
     if list.iter().any(|f| f.url == found.url) {
         return;
     }
-    let same = found
-        .addr
-        .and_then(|addr| list.iter().position(|f| f.addr == Some(addr)));
+    let same = found.addr.and_then(|addr| {
+        list.iter().position(|f| {
+            f.addr.is_some_and(|a| a.ip() == addr.ip()) && f.version == found.version
+        })
+    });
     match same {
         Some(i) if found.by_name() && !list[i].by_name() => list[i] = found,
         Some(_) => {}
@@ -126,7 +130,7 @@ pub async fn scan<F, Fut>(
 }
 
 pub async fn probe(url: Url) -> Option<Found> {
-    let heartbeat = Client::with_request_timeout(url.clone(), PROBE_TIMEOUT)
+    let heartbeat = Client::for_probe(url.clone(), PROBE_TIMEOUT)
         .heartbeat()
         .await
         .ok()?;
@@ -253,6 +257,22 @@ mod tests {
             urls,
             ["http://romm.local:8080/", "http://192.168.1.9:8080/"]
         );
+    }
+
+    #[test]
+    fn a_server_behind_two_ports_of_one_address_is_listed_once() {
+        let mut list = Vec::new();
+        add(
+            &mut list,
+            found("http://192.168.1.5:8080/", "192.168.1.5:8080"),
+        );
+        add(&mut list, found("https://romm.local/", "192.168.1.5:443"));
+        let urls: Vec<&str> = list.iter().map(|f| f.url.as_str()).collect();
+        assert_eq!(urls, ["https://romm.local/"]);
+        let mut other = found("http://192.168.1.5:9090/", "192.168.1.5:9090");
+        other.version = "3.9.0".into();
+        add(&mut list, other);
+        assert_eq!(list.len(), 2, "another version is another server");
     }
 
     #[tokio::test]
