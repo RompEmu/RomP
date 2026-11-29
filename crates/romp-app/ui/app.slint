@@ -2715,7 +2715,7 @@ component SettingsPage inherits FocusScope {
                         Row {
                             spacing: 10px;
                             // Typed as well as chosen: not every Linux desktop has a folder dialog.
-                            library-field := LineEdit {
+                            library-field := TextField {
                                 horizontal-stretch: 1;
                                 text: root.library-folder;
                                 placeholder-text: @tr("Not set");
@@ -2725,7 +2725,8 @@ component SettingsPage inherits FocusScope {
                                 changed shown => { self.text = self.shown; }
                                 property <string> shown: root.library-folder;
                             }
-                            Button { text: @tr("Choose folder…"); clicked => { root.choose-library-folder(); } }
+                            // The system's folder dialog can't be driven with a controller.
+                            if !Pad.tv: Button { text: @tr("Choose folder…"); clicked => { root.choose-library-folder(); } }
                             Button { text: @tr("Clear"); enabled: root.library-folder != ""; clicked => { root.clear-library-folder(); } }
                         }
                         if root.library-note != "": WrappedText { text: root.library-note; font-size: Theme.font-small; text-color: Theme.warning; }
