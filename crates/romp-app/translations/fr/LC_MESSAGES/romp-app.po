@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
-"PO-Revision-Date: 2026-11-28 20:53\n"
+"PO-Revision-Date: 2026-11-29 13:27\n"
 "Last-Translator: \n"
 "Language-Team: French\n"
 "Language: fr_FR\n"
@@ -122,6 +122,28 @@ msgid "Downloaded"
 msgstr "Téléchargé"
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
+msgid "Play"
+msgstr "Jouer"
+
+#: crates/romp-app/ui/app.slint
+msgid "Other ways to play"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Systems run as they are. What a game changes is kept with its saves."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Play and install a system"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "For installing from a CD, and for carrying on an install. DOSBox Pure can create and change system disks for this run. Don't change a system your games already use."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "{n} game"
 msgid_plural "{n} games"
 msgstr[0] "Jeu {n}"
@@ -156,11 +178,6 @@ msgstr "Sur le serveur"
 #: crates/romp-app/ui/app.slint
 msgid "Dismiss"
 msgstr ""
-
-#: crates/romp-app/ui/app.slint
-#: crates/romp-app/ui/app.slint
-msgid "Play"
-msgstr "Jouer"
 
 #: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
