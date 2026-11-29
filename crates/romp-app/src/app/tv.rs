@@ -737,6 +737,7 @@ impl Controller {
             playable: ui.get_game_playable(),
             can_download: ui.get_game_can_download(),
             resumable: ui.get_game_resumable(),
+            looking: self.looking_in_library(),
         };
         let action = tv::main_action(state);
         let label = match action {
@@ -749,6 +750,7 @@ impl Controller {
                     (ui.get_game_progress() * 100.0).round() as i32
                 )
             }
+            MainAction::Looking => tr!("Download"),
             MainAction::Unavailable => tr!("Not available"),
         };
         if ui.get_save_conflict() {
@@ -760,7 +762,10 @@ impl Controller {
             ui.set_tv_game_panel(0);
         }
         ui.set_tv_game_main(label.into());
-        ui.set_tv_game_main_enabled(action != MainAction::Unavailable);
+        ui.set_tv_game_main_enabled(!matches!(
+            action,
+            MainAction::Unavailable | MainAction::Looking
+        ));
         let mut buttons = vec![BUTTON_MAIN];
         if action == MainAction::Resume {
             buttons.push(BUTTON_START_OVER);
