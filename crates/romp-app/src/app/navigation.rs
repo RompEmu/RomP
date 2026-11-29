@@ -85,7 +85,10 @@ impl Controller {
                     ui.get_game_slots_hardcore(),
                 )
             }
-            (Some(family), None) if shell => big_picture_hints(self.big_picture_view(&ui), family),
+            (Some(family), None) if shell => {
+                let view = self.big_picture_view(&ui);
+                big_picture_hints(view, family, self.big_picture_can_surprise(view))
+            }
             (None, None) if shell => keyboard_hints(),
             (Some(family), None) => hints(ui.get_screen(), family, shoulder_menu(&ui)),
             (None, _) => Vec::new(),
@@ -286,6 +289,7 @@ impl Controller {
                 X if view != BigPictureView::Game => {
                     return self.big_picture_tab_clicked(TAB_SEARCH)
                 }
+                Y if self.big_picture_can_surprise(view) => return self.big_picture_surprise(view),
                 _ => {}
             }
         }
@@ -437,6 +441,24 @@ impl Controller {
             BigPictureView::Game => {
                 self.big_picture_game_nav(button, dir.map(|d| visual_dir(d, rtl, false)), ui)
             }
+        }
+    }
+
+    fn big_picture_can_surprise(&self, view: BigPictureView) -> bool {
+        match view {
+            BigPictureView::Home => !self.big_picture_shelf_in_focus().is_empty(),
+            BigPictureView::Grid | BigPictureView::SearchResults => {
+                !self.library.borrow().games.is_empty()
+            }
+            _ => false,
+        }
+    }
+
+    fn big_picture_surprise(&self, view: BigPictureView) {
+        if view == BigPictureView::Home {
+            self.surprise_from(&self.big_picture_shelf_in_focus());
+        } else {
+            self.surprise();
         }
     }
 
@@ -687,22 +709,37 @@ pub(super) fn visual_dir(dir: Dir, rtl: bool, mirrored: bool) -> Dir {
     }
 }
 
-fn big_picture_hints(view: BigPictureView, family: Family) -> Vec<Hint> {
+/// `surprise` says whether Surprise me has games to pick from where the focus is.
+fn big_picture_hints(view: BigPictureView, family: Family, surprise: bool) -> Vec<Hint> {
     let key = |button: Button| badge(family, button);
     let confirm = vec![key(family.confirm())];
     let back = vec![key(family.back())];
     let tabs = vec![key(Button::LeftTrigger), key(Button::RightTrigger)];
+    let dice = surprise.then(|| (vec![key(default_physical(Y))], gettext_noop!("Surprise me")));
     match view {
-        BigPictureView::Home | BigPictureView::Tiles => vec![
+        BigPictureView::Home => [
+            Some((confirm, gettext_noop!("Open"))),
+            dice,
+            Some((vec![key(Button::Start)], gettext_noop!("Settings"))),
+            Some((tabs, gettext_noop!("Switch tabs"))),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
+        BigPictureView::Tiles => vec![
             (confirm, gettext_noop!("Open")),
             (vec![key(Button::Start)], gettext_noop!("Settings")),
             (tabs, gettext_noop!("Switch tabs")),
         ],
-        BigPictureView::Grid => vec![
-            (confirm, gettext_noop!("Open")),
-            (back, gettext_noop!("Back")),
-            (tabs, gettext_noop!("Switch tabs")),
-        ],
+        BigPictureView::Grid | BigPictureView::SearchResults => [
+            Some((confirm, gettext_noop!("Open"))),
+            Some((back, gettext_noop!("Back"))),
+            dice,
+            Some((tabs, gettext_noop!("Switch tabs"))),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
         BigPictureView::Bar => vec![
             (confirm, gettext_noop!("Choose")),
             (tabs, gettext_noop!("Switch tabs")),
@@ -716,11 +753,6 @@ fn big_picture_hints(view: BigPictureView, family: Family) -> Vec<Hint> {
         BigPictureView::SearchField => vec![
             (confirm, gettext_noop!("Type")),
             (back, gettext_noop!("Back")),
-        ],
-        BigPictureView::SearchResults => vec![
-            (confirm, gettext_noop!("Open")),
-            (back, gettext_noop!("Back")),
-            (tabs, gettext_noop!("Switch tabs")),
         ],
     }
 }
@@ -888,7 +920,7 @@ mod tests {
     #[test]
     fn big_picture_hints_name_what_each_screen_does() {
         let actions = |view| {
-            big_picture_hints(view, Family::Xbox)
+            big_picture_hints(view, Family::Xbox, false)
                 .into_iter()
                 .map(|(_, action)| action)
                 .collect::<Vec<_>>()
@@ -903,8 +935,36 @@ mod tests {
         );
         assert_eq!(actions(BigPictureView::Power), ["Choose", "Close"]);
         assert_eq!(
-            big_picture_hints(BigPictureView::Home, Family::Xbox)[0].0,
+            big_picture_hints(BigPictureView::Home, Family::Xbox, false)[0].0,
             [Badge::Text("A")]
+        );
+    }
+
+    #[test]
+    fn surprise_me_is_named_where_it_works() {
+        let actions = |view, on| {
+            big_picture_hints(view, Family::Xbox, on)
+                .into_iter()
+                .map(|(_, action)| action)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            actions(BigPictureView::Home, true),
+            ["Open", "Surprise me", "Settings", "Switch tabs"]
+        );
+        assert_eq!(
+            actions(BigPictureView::Home, false),
+            ["Open", "Settings", "Switch tabs"]
+        );
+        assert_eq!(
+            actions(BigPictureView::Grid, true),
+            ["Open", "Back", "Surprise me", "Switch tabs"]
+        );
+        assert!(!actions(BigPictureView::Bar, true).contains(&"Surprise me"));
+        assert!(!actions(BigPictureView::Tiles, true).contains(&"Surprise me"));
+        assert_eq!(
+            big_picture_hints(BigPictureView::Home, Family::Xbox, true)[1].0,
+            [Badge::Text("X")]
         );
     }
 
@@ -961,7 +1021,7 @@ mod tests {
         };
         assert_eq!(big_picture_view_for(power), BigPictureView::Power);
         assert_eq!(
-            big_picture_hints(BigPictureView::Notifications, Family::Xbox)[0].1,
+            big_picture_hints(BigPictureView::Notifications, Family::Xbox, false)[0].1,
             "Close"
         );
     }
@@ -1031,7 +1091,7 @@ mod tests {
     #[test]
     fn search_hints() {
         let actions = |view| {
-            big_picture_hints(view, Family::Xbox)
+            big_picture_hints(view, Family::Xbox, false)
                 .into_iter()
                 .map(|(_, a)| a)
                 .collect::<Vec<_>>()
