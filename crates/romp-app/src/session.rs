@@ -30,6 +30,8 @@ pub struct SessionConfig {
     pub states_dir: PathBuf,
     pub jit: bool,
     pub vulkan: bool,
+    /// A run in which the emulator may install a system, which the sandbox lets it write.
+    pub install_system: bool,
     pub load_slot: Option<u8>,
     pub volume: u8,
     pub auto_state: bool,
@@ -78,6 +80,9 @@ pub fn runner_args(cfg: &SessionConfig, socket: &Path, frames: &str) -> Vec<OsSt
     }
     if cfg.vulkan {
         args.push("--vulkan".into());
+    }
+    if cfg.install_system {
+        args.push("--install-system".into());
     }
     if !cfg.auto_state {
         args.push("--no-auto-state".into());
@@ -315,6 +320,7 @@ mod tests {
             save_dir: "/data/saves/7".into(),
             states_dir: "/data/saves/7".into(),
             jit: false,
+            install_system: false,
             vulkan: false,
             load_slot: None,
             volume: 100,
@@ -364,6 +370,19 @@ mod tests {
         let args = runner_args(&cfg, Path::new("/tmp/c.sock"), "/romp-1");
         let at = args.iter().position(|a| a == "--states-dir").unwrap();
         assert_eq!(args[at + 1], OsString::from("/data/saves/7/swanstation"));
+    }
+
+    #[test]
+    fn only_a_run_that_installs_a_system_tells_the_runner_so() {
+        let mut cfg = config("/bin/runner".into());
+        let asks = |cfg: &SessionConfig| {
+            runner_args(cfg, Path::new("/tmp/c.sock"), "/romp-1")
+                .iter()
+                .any(|a| a == "--install-system")
+        };
+        assert!(!asks(&cfg));
+        cfg.install_system = true;
+        assert!(asks(&cfg));
     }
 
     #[test]

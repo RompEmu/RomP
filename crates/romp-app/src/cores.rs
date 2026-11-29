@@ -503,6 +503,8 @@ pub fn default_options(core_id: &str, vulkan: bool) -> Vec<(String, String)> {
             ("melonds_screen_layout1", "top-bottom"),
             ("melonds_screen_gap", "0"),
         ],
+        // A system's disk stays as RomM has it: what a game changes is kept beside its saves.
+        "dosbox_pure" => &[(DOSBOX_DISK_CHANGES, "diff")],
         _ => &[],
     };
     let mut options: Vec<(String, String)> = options
@@ -511,6 +513,22 @@ pub fn default_options(core_id: &str, vulkan: bool) -> Vec<(String, String)> {
         .collect();
     if vulkan {
         set_options(&mut options, vulkan_options(core_id).unwrap_or_default());
+    }
+    options
+}
+
+const DOSBOX_DISK_CHANGES: &str = "dosbox_pure_bootos_ramdisk";
+
+/// Whether the emulator can install an operating system, in a run the player asks for.
+pub fn installs_systems(core_id: &str) -> bool {
+    core_id == "dosbox_pure"
+}
+
+/// The options for a run that installs a system: what's written goes to the system's own disk,
+/// as an install spans restarts and has to be there for every game afterwards.
+pub fn for_installing(core_id: &str, mut options: Vec<(String, String)>) -> Vec<(String, String)> {
+    if installs_systems(core_id) {
+        set_options(&mut options, &[(DOSBOX_DISK_CHANGES, "false")]);
     }
     options
 }
@@ -801,6 +819,24 @@ mod tests {
         zip.write_all(body).unwrap();
         zip.finish().unwrap();
         out.into_inner()
+    }
+
+    #[test]
+    fn dosbox_pure_keeps_a_games_changes_apart_except_when_installing_a_system() {
+        let kept = |options: &[(String, String)]| {
+            options
+                .iter()
+                .find(|(key, _)| key == DOSBOX_DISK_CHANGES)
+                .map(|(_, value)| value.clone())
+        };
+        let ordinary = default_options("dosbox_pure", false);
+        assert_eq!(kept(&ordinary).as_deref(), Some("diff"));
+        assert_eq!(
+            kept(&for_installing("dosbox_pure", ordinary)).as_deref(),
+            Some("false")
+        );
+        assert!(installs_systems("dosbox_pure") && !installs_systems("snes9x"));
+        assert_eq!(for_installing("snes9x", Vec::new()), Vec::new());
     }
 
     #[test]

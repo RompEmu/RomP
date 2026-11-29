@@ -523,6 +523,109 @@ component Dropdown inherits Rectangle {
     }
 }
 
+// One choice in a menu of ways to do something, with a line saying what it's for.
+component ChoiceRow inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+    callback clicked();
+    height: column.preferred-height;
+    border-radius: Theme.radius;
+    background: touch.pressed ? Theme.pressed : touch.has-hover || keys.has-focus ? Theme.hover : transparent;
+    animate background { duration: 100ms; }
+    accessible-role: button;
+    accessible-label: root.detail == "" ? root.title : root.title + ". " + root.detail;
+    accessible-action-default => { root.clicked(); }
+    touch := TouchArea { clicked => { root.clicked(); } }
+    keys := KeyActivator { activate => { root.clicked(); } }
+    column := VerticalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 3px;
+        Text {
+            horizontal-alignment: Locale.start;
+            text: root.title;
+            color: Theme.text-strong;
+            font-weight: 600;
+        }
+        if root.detail != "": Text {
+            horizontal-alignment: Locale.start;
+            text: root.detail;
+            wrap: word-wrap;
+            font-size: Theme.font-small;
+            color: Theme.text-muted;
+        }
+    }
+}
+
+// Play, with a small arrow beside it for the other way to start an emulator that can install
+// a system. The two read as one button.
+component PlayChoices inherits Rectangle {
+    callback play();
+    callback play-installing();
+    width: parts.preferred-width;
+    parts := HorizontalLayout {
+        spacing: 1px;
+        Button { text: @tr("Play"); primary: true; clicked => { root.play(); } }
+        Rectangle {
+            width: 30px;
+            Button {
+                width: parent.width;
+                height: parent.height;
+                primary: true;
+                accessible-label: @tr("Other ways to play");
+                clicked => { choices.show(); }
+            }
+            Path {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: 8px;
+                height: 5px;
+                commands: "M 0 0 L 8 0 L 4 5 Z";
+                fill: Theme.accent-foreground;
+            }
+        }
+    }
+    choices := PopupWindow {
+        y: parent.height + 4px;
+        width: 340px;
+        height: rows.preferred-height;
+        close-policy: close-on-click-outside;
+        Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: Theme.surface-raised;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.surface-selected;
+            drop-shadow-blur: 12px;
+            drop-shadow-color: Theme.shadow;
+            rows := VerticalLayout {
+                width: parent.width;
+                padding: 8px;
+                spacing: 2px;
+                ChoiceRow {
+                    title: @tr("Play");
+                    detail: @tr("Systems run as they are. What a game changes is kept with its saves.");
+                    clicked => {
+                        choices.close();
+                        root.play();
+                    }
+                }
+                ChoiceRow {
+                    title: @tr("Play and install a system");
+                    detail: @tr("For installing from a CD, and for carrying on an install. DOSBox Pure can create and change system disks for this run. Don't change a system your games already use.");
+                    clicked => {
+                        choices.close();
+                        root.play-installing();
+                    }
+                }
+            }
+        }
+    }
+}
+
 component SidebarItem inherits Rectangle {
     in property <string> label;
     in property <string> initial;
@@ -1568,6 +1671,7 @@ component GamePage inherits FocusScope {
     in property <bool> in-library;
     in property <bool> busy;
     in property <bool> playable;
+    in property <bool> installs-systems;
     in property <bool> can-download;
     in property <float> progress;
     in property <string> status;
@@ -1579,6 +1683,7 @@ component GamePage inherits FocusScope {
     callback download();
     callback cancel();
     callback play();
+    callback play-installing();
     callback delete();
     callback open-game(int);
     in property <bool> show-collections;
@@ -1700,7 +1805,11 @@ component GamePage inherits FocusScope {
                             }
                             if root.busy: ProgressIndicator { width: 220px; progress: root.progress; }
                             if root.busy: Button { text: @tr("Cancel"); clicked => { root.cancel(); } }
-                            if root.downloaded && !root.busy: Button { text: @tr("Play"); primary: true; clicked => { root.play(); } }
+                            if root.downloaded && !root.busy && !root.installs-systems: Button { text: @tr("Play"); primary: true; clicked => { root.play(); } }
+                            if root.downloaded && !root.busy && root.installs-systems: PlayChoices {
+                                play => { root.play(); }
+                                play-installing => { root.play-installing(); }
+                            }
                             if root.downloaded && !root.in-library && !root.busy: Button { text: @tr("Delete download"); clicked => { root.delete(); } }
                             if root.show-collections: Button {
                                 text: root.favorite ? @tr("♥ In favorites") : @tr("♡ Add to favorites");
@@ -3324,6 +3433,7 @@ export component AppWindow inherits Window {
     in property <bool> game-in-library;
     in property <bool> game-busy;
     in property <bool> game-playable;
+    in property <bool> game-installs-systems;
     in property <bool> game-can-download;
     in property <float> game-progress;
     in property <string> game-status;
@@ -3331,6 +3441,7 @@ export component AppWindow inherits Window {
     callback download-game();
     callback cancel-download();
     callback play-game();
+    callback play-game-installing();
     callback delete-game();
     in property <bool> save-conflict;
     in property <string> conflict-text;
@@ -3579,6 +3690,7 @@ export component AppWindow inherits Window {
             in-library: root.game-in-library;
             busy: root.game-busy;
             playable: root.game-playable;
+            installs-systems: root.game-installs-systems;
             can-download: root.game-can-download;
             progress: root.game-progress;
             status: root.game-status;
@@ -3586,6 +3698,7 @@ export component AppWindow inherits Window {
             download => { root.download-game(); }
             cancel => { root.cancel-download(); }
             play => { root.play-game(); }
+            play-installing => { root.play-game-installing(); }
             delete => { root.delete-game(); }
             conflict: root.save-conflict;
             conflict-text: root.conflict-text;

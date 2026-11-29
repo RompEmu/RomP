@@ -232,6 +232,44 @@ impl Controller {
         self.load_similar(id);
         self.load_file_choices(id);
         self.look_in_library();
+        self.ready_dosbox_files();
+    }
+
+    /// Puts DOSBox Pure's systems and soundfonts in the folder it now has to itself: what's at
+    /// the top of the system folder from before is moved, and once per run of RomP the server's
+    /// DOS firmware is checked, so a game downloaded before the change finds them too.
+    fn ready_dosbox_files(&self) {
+        let Some(detail) = self.current_game() else {
+            return;
+        };
+        if !bios::uses_dosbox(&detail.platform_slug) {
+            return;
+        }
+        let system = paths::system_dir();
+        let moved = bios::adopt_dosbox_files(&system);
+        if moved > 0 {
+            tracing::info!(moved, "moved DOSBox Pure's files into its own folder");
+        }
+        let Some(client) = self.client.borrow().clone() else {
+            return;
+        };
+        if self.offline.get() || self.dosbox_firmware_checked.replace(true) {
+            return;
+        }
+        self.shared.rt.spawn(async move {
+            let never = AtomicBool::new(false);
+            let fetched = bios::fetch_firmware(
+                &client,
+                detail.platform_id,
+                &detail.platform_slug,
+                &system,
+                &never,
+            );
+            if let Err(e) = fetched.await {
+                tracing::warn!("checking DOS firmware: {e}");
+                on_ui(|c| c.dosbox_firmware_checked.set(false));
+            }
+        });
     }
 
     pub(super) fn with_game<T>(&self, id: i64, f: impl FnOnce(&GameState) -> T) -> Option<T> {
@@ -463,6 +501,10 @@ impl Controller {
             ui.set_game_progress(self.download_fraction.get());
         }
         ui.set_game_playable(playable);
+        ui.set_game_installs_systems(
+            crate::console_settings::chosen_core(&self.console_choices(), &detail.platform_slug)
+                .is_some_and(|core| crate::cores::installs_systems(core.id)),
+        );
         self.refresh_collection_controls(detail.id);
         self.refresh_status_controls(detail.id);
         self.refresh_version_controls(detail.id);
@@ -728,11 +770,23 @@ impl Controller {
     }
 
     pub(super) fn play_game(&self) {
+        self.install_run.set(false);
+        self.play_game_from(None);
+    }
+
+    /// Plays the current game in a run that may install a system: DOSBox Pure can then create
+    /// and change system disks in its own folder.
+    pub(super) fn play_game_installing(&self) {
+        self.install_run.set(true);
         self.play_game_from(None);
     }
 
     /// Plays the current game, from a save slot when one is given.
     pub(super) fn play_game_from(&self, slot: Option<u8>) {
+        // Starting from a save is never an install run, whatever was asked for and didn't start.
+        if slot.is_some() {
+            self.install_run.set(false);
+        }
         if self.running.borrow().is_none() && !self.preparing.get() {
             // The player starting a game themselves ends whatever a failed Vulkan had lined up.
             self.graphics_retry.take();
@@ -1376,6 +1430,8 @@ impl Controller {
         let game_mappings = Rc::new(RefCell::new(
             self.mappings.borrow().for_console(&detail.platform_slug),
         ));
+        // Asked for one run only: the next Play is an ordinary one.
+        let install_system = self.install_run.take() && crate::cores::installs_systems(core.id);
         let mut choices = self.console_choices();
         let trying = self.opengl_trial.take().filter(|id| *id == core.id);
         if trying.is_some() {
@@ -1404,6 +1460,7 @@ impl Controller {
             title: detail.title.clone(),
             jit: core.jit,
             vulkan,
+            install_system,
             graphics_failed: (vulkan && crate::cores::has_graphics_choice(core.id)).then(|| {
                 Box::new(move |failure| {
                     let _ = slint::invoke_from_event_loop(move || {
@@ -1416,10 +1473,17 @@ impl Controller {
                     with_controller(|c| c.first_frame_shown(core));
                 });
             }),
-            options: crate::cores::with_platform_options(
-                &detail.platform_slug,
-                crate::console_settings::core_options(core.id, &choices),
-            ),
+            options: {
+                let options = crate::cores::with_platform_options(
+                    &detail.platform_slug,
+                    crate::console_settings::core_options(core.id, &choices),
+                );
+                if install_system {
+                    crate::cores::for_installing(core.id, options)
+                } else {
+                    options
+                }
+            },
             split_screens: core.id == "melondsds",
             gamepads: self.gamepads.clone(),
             players: self.players.clone(),

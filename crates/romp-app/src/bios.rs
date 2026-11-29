@@ -83,6 +83,8 @@ pub fn placement(platform_slug: &str, file_name: &str) -> PathBuf {
         Path::new("same_cdi/bios").join(file_name)
     } else if platform_slug == "neo-geo-cd" {
         Path::new("neocd").join(file_name)
+    } else if uses_dosbox(platform_slug) {
+        Path::new(DOSBOX_DIR).join(file_name)
     } else if DC_FILES.iter().any(|f| f.eq_ignore_ascii_case(file_name)) {
         Path::new("dc").join(file_name)
     } else {
@@ -119,6 +121,77 @@ fn unmet(platform_slug: &str, system_dir: &Path) -> Vec<&'static [&'static str]>
         .copied()
         .filter(|group| !group.iter().any(|f| present(system_dir, platform_slug, f)))
         .collect()
+}
+
+/// DOSBox Pure's system folder is this one inside RomP's (the runner tells it so), where it can
+/// be let to create the disks of systems installed in it without reaching other consoles' BIOS.
+const DOSBOX_DIR: &str = "dosbox_pure";
+
+/// Kinds of file only DOSBox Pure reads from the system folder: system disks, soundfonts and
+/// the MT-32's ROMs. An .img isn't among them, as other consoles' BIOS files use that ending.
+const DOSBOX_ONLY: [&str; 3] = ["vhd", "sf2", "sf3"];
+const MT32_ROMS: [&str; 4] = [
+    "MT32_CONTROL.ROM",
+    "MT32_PCM.ROM",
+    "CM32L_CONTROL.ROM",
+    "CM32L_PCM.ROM",
+];
+
+pub fn uses_dosbox(platform_slug: &str) -> bool {
+    crate::cores::core_for_platform(platform_slug).is_some_and(|c| c.id == "dosbox_pure")
+}
+
+fn only_dosbox_reads(file_name: &str) -> bool {
+    let ext = Path::new(file_name)
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    DOSBOX_ONLY.contains(&ext.as_str())
+        || MT32_ROMS
+            .iter()
+            .any(|rom| rom.eq_ignore_ascii_case(file_name))
+}
+
+/// Moves a file from the top of the system folder, where DOSBox Pure's files were kept before
+/// it had a folder of its own, unless one of that name is there already.
+fn move_to_dosbox(system_dir: &Path, file_name: &str) -> bool {
+    let (old, new) = (
+        system_dir.join(file_name),
+        system_dir.join(DOSBOX_DIR).join(file_name),
+    );
+    if !old.is_file() || new.exists() {
+        return false;
+    }
+    std::fs::create_dir_all(system_dir.join(DOSBOX_DIR)).is_ok()
+        && std::fs::rename(old, new).is_ok()
+}
+
+/// Moves into DOSBox Pure's folder what only it reads from the top of the system folder. Needs
+/// no server, so systems and soundfonts are there for a game played offline after an update.
+pub fn adopt_dosbox_files(system_dir: &Path) -> usize {
+    let names: Vec<String> = std::fs::read_dir(system_dir)
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .filter(|name| only_dosbox_reads(name))
+                .collect()
+        })
+        .unwrap_or_default();
+    names
+        .iter()
+        .filter(|name| move_to_dosbox(system_dir, name))
+        .count()
+}
+
+/// Marks a file of RomM's so that DOSBox Pure can't open it for writing, also in a run that
+/// installs a system, when its folder is open to it.
+fn mark_read_only(file: &Path) {
+    if let Ok(meta) = std::fs::metadata(file) {
+        let mut permissions = meta.permissions();
+        permissions.set_readonly(true);
+        let _ = std::fs::set_permissions(file, permissions);
+    }
 }
 
 fn uses_pcsx2(platform_slug: &str) -> bool {
@@ -230,6 +303,15 @@ async fn place(
             return Err(DownloadError::UnsafePath);
         }
         let dest = system_dir.join(rel);
+        if uses_dosbox(platform_slug) {
+            move_to_dosbox(system_dir, &fw.file_name);
+            // A file already here is never replaced: games keep their changes as differences
+            // against the disk exactly as it is. Being one RomM lists, it's marked as RomM's.
+            if dest.exists() {
+                mark_read_only(&dest);
+                continue;
+            }
+        }
         let existed = dest.exists();
         download_file(
             client,
@@ -241,6 +323,9 @@ async fn place(
             cancel,
         )
         .await?;
+        if uses_dosbox(platform_slug) {
+            mark_read_only(&dest);
+        }
         if !existed {
             fetched += 1;
         }
@@ -508,5 +593,95 @@ mod tests {
             std::fs::read(dir.path().join("dc/dc_boot.bin")).unwrap(),
             b"bio"
         );
+    }
+
+    fn read_only(file: &Path) -> bool {
+        std::fs::metadata(file).unwrap().permissions().readonly()
+    }
+
+    #[test]
+    fn dos_firmware_goes_in_dosbox_pures_own_folder() {
+        assert_eq!(
+            placement("dos", "Windows 98 SE.vhd"),
+            Path::new("dosbox_pure/Windows 98 SE.vhd")
+        );
+        assert_eq!(placement("psx", "scph5501.bin"), Path::new("scph5501.bin"));
+    }
+
+    #[test]
+    fn what_only_dosbox_pure_reads_moves_to_its_folder_without_a_server() {
+        let dir = tempfile::tempdir().unwrap();
+        let top = dir.path();
+        for name in [
+            "Windows 98 SE.vhd",
+            "Font.SF2",
+            "mt32_control.rom",
+            "tos.img",
+            "scph5501.bin",
+        ] {
+            std::fs::write(top.join(name), name).unwrap();
+        }
+        std::fs::create_dir_all(top.join("dosbox_pure")).unwrap();
+        std::fs::write(top.join("dosbox_pure/Font.SF2"), "kept").unwrap();
+        assert_eq!(adopt_dosbox_files(top), 2);
+        assert!(top.join("dosbox_pure/Windows 98 SE.vhd").is_file());
+        assert!(top.join("dosbox_pure/mt32_control.rom").is_file());
+        assert_eq!(
+            std::fs::read(top.join("dosbox_pure/Font.SF2")).unwrap(),
+            b"kept"
+        );
+        // Atari ST's TOS and a PlayStation BIOS are other consoles' files.
+        assert!(top.join("tos.img").is_file() && top.join("scph5501.bin").is_file());
+        assert_eq!(adopt_dosbox_files(top), 0);
+    }
+
+    #[tokio::test]
+    async fn dos_firmware_already_here_is_moved_and_kept_and_only_what_is_missing_comes_down() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/firmware"))
+            .and(query_param("platform_id", "4"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([
+                {"id": 1, "file_name": "Windows 98 SE.vhd", "file_path": "bios/dos", "file_size_bytes": 3, "sha1_hash": "0000"},
+                {"id": 2, "file_name": "Mine.vhd", "file_path": "bios/dos", "file_size_bytes": 3, "sha1_hash": "0000"},
+                {"id": 3, "file_name": "font.sf2", "file_path": "bios/dos", "file_size_bytes": 3, "sha1_hash": null}])))
+            .mount(&server)
+            .await;
+        for (id, name, times) in [
+            (1, "Windows%2098%20SE.vhd", 0),
+            (2, "Mine.vhd", 0),
+            (3, "font.sf2", 1),
+        ] {
+            Mock::given(method("GET"))
+                .and(path(format!("/api/firmware/{id}/content/{name}")))
+                .respond_with(ResponseTemplate::new(200).set_body_string("new"))
+                .expect(times)
+                .mount(&server)
+                .await;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let top = dir.path();
+        std::fs::write(top.join("Windows 98 SE.vhd"), "from before").unwrap();
+        std::fs::create_dir_all(top.join("dosbox_pure")).unwrap();
+        std::fs::write(top.join("dosbox_pure/Mine.vhd"), "changed here").unwrap();
+        let client = Client::new(base_of(&server, "/"));
+        let fetched = fetch_firmware(&client, 4, "dos", top, &AtomicBool::new(false))
+            .await
+            .unwrap();
+        assert_eq!(fetched, 1);
+        let folder = top.join("dosbox_pure");
+        assert!(!top.join("Windows 98 SE.vhd").exists());
+        assert_eq!(
+            std::fs::read(folder.join("Windows 98 SE.vhd")).unwrap(),
+            b"from before"
+        );
+        assert_eq!(
+            std::fs::read(folder.join("Mine.vhd")).unwrap(),
+            b"changed here"
+        );
+        assert_eq!(std::fs::read(folder.join("font.sf2")).unwrap(), b"new");
+        for name in ["Windows 98 SE.vhd", "Mine.vhd", "font.sf2"] {
+            assert!(read_only(&folder.join(name)), "{name}");
+        }
     }
 }

@@ -134,6 +134,9 @@ struct Controller {
     graphics_notice: RefCell<Option<String>>,
     /// Whether the folder last offered as RomM's library was turned down, to say so once.
     library_folder_refused: Cell<bool>,
+    /// Whether the run being started may install a system, asked for from the Play menu.
+    install_run: Cell<bool>,
+    dosbox_firmware_checked: Cell<bool>,
     choosing_library_folder: Cell<bool>,
     downloaded_choice: Cell<bool>,
     icon_requests: RefCell<HashSet<String>>,
@@ -262,6 +265,8 @@ pub fn run() -> anyhow::Result<()> {
         opengl_trying: Cell::new(None),
         graphics_notice: RefCell::new(None),
         library_folder_refused: Cell::new(false),
+        install_run: Cell::new(false),
+        dosbox_firmware_checked: Cell::new(false),
         choosing_library_folder: Cell::new(false),
         downloaded_choice: Cell::new(false),
         icon_requests: RefCell::default(),
@@ -463,6 +468,7 @@ impl Controller {
         ui.on_download_game(|| with_controller(|c| c.download_game()));
         ui.on_cancel_download(|| with_controller(|c| c.cancel_download()));
         ui.on_play_game(|| with_controller(|c| c.play_game()));
+        ui.on_play_game_installing(|| with_controller(|c| c.play_game_installing()));
         ui.on_delete_game(|| with_controller(|c| c.delete_game()));
         ui.on_keep_local_save(|| with_controller(|c| c.keep_save(crate::saves::Keep::Local)));
         ui.on_keep_server_save(|| with_controller(|c| c.keep_save(crate::saves::Keep::Server)));

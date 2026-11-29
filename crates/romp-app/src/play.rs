@@ -54,6 +54,8 @@ pub struct GameOptions {
     pub title: String,
     pub jit: bool,
     pub vulkan: bool,
+    /// A run in which the emulator may install a system.
+    pub install_system: bool,
     /// Told when Vulkan fails, for a game that can be played again without it; the game then
     /// closes by itself.
     pub graphics_failed: Option<GraphicsFailed>,
@@ -173,6 +175,7 @@ pub fn run(
             title,
             jit,
             vulkan,
+            install_system: false,
             graphics_failed: None,
             first_frame: Box::new(|| {}),
             options: Vec::new(),
@@ -1364,6 +1367,7 @@ pub fn launch(
         states_dir: opts.states_dir.clone(),
         jit: opts.jit,
         vulkan: opts.vulkan,
+        install_system: opts.install_system,
         load_slot: opts.load_slot,
         options: opts.options,
         volume: opts.prefs.volume,
