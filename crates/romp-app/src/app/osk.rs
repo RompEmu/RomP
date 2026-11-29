@@ -168,7 +168,7 @@ impl Controller {
                     .iter()
                     .enumerate()
                     .map(|(c, cap)| crate::TvKey {
-                        label: label(*cap, keyboard.shift).into(),
+                        label: label(*cap, keyboard.shift, keyboard.layout).into(),
                         wide: !matches!(cap, Cap::Text(t) if t.len() == 1),
                         focused: (r, c) == (keyboard.row, keyboard.col),
                     })
@@ -248,11 +248,11 @@ impl Controller {
     }
 }
 
-fn label(cap: Cap, shift: bool) -> String {
+fn label(cap: Cap, shift: bool, layout: Layout) -> String {
     match cap {
         Cap::Text(_) => shown(cap, shift),
         Cap::Shift => "⇧".into(),
-        Cap::Layout => "?123".into(),
+        Cap::Layout => layout.next_label().into(),
         Cap::Space => translate(crate::gettext_noop!("Space")),
         Cap::Delete => "⌫".into(),
         Cap::Done => translate(crate::gettext_noop!("Done")),
