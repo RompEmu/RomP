@@ -229,6 +229,7 @@ impl Controller {
     }
 
     fn rebuild_tv_shelves(&self) {
+        let marks = self.library_marks();
         let mut state = self.tv_state.borrow_mut();
         let current = state.focus.current();
         let cards: Vec<Rc<VecModel<GameCard>>> = state
@@ -243,14 +244,15 @@ impl Controller {
                         .enumerate()
                         .map(|(i, g)| {
                             let cover = state.covers.get(&g.id).cloned();
+                            let (downloaded, in_library) = marks(g);
                             GameCard {
                                 id: g.id as i32,
                                 title: g.title.clone().into(),
                                 platform: g.platform.clone().into(),
                                 has_cover: cover.is_some(),
                                 cover: cover.unwrap_or_default(),
-                                downloaded: g.downloaded,
-                                in_library: self.is_in_library(g.local_path.as_deref()),
+                                downloaded,
+                                in_library,
                                 focused: current == Some((row, i)),
                                 favorite: g.favorite,
                                 versions: g.versions as i32,

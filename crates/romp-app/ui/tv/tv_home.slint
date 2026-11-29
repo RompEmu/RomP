@@ -32,6 +32,21 @@ export component TvCover inherits Rectangle {
         background: Theme.success;
         Text { text: "✓"; color: Theme.text-strong; font-weight: 700; }
     }
+    if root.game.versions > 1: Rectangle {
+        x: Locale.rtl ? 8px : parent.width - self.width - 8px;
+        y: parent.height - self.height - 8px;
+        width: versions-text.preferred-width + 12px;
+        height: 20px;
+        border-radius: 10px;
+        background: Theme.scrim;
+        versions-text := Text {
+            horizontal-alignment: center;
+            text: @tr("{n} version" | "{n} versions" % root.game.versions);
+            color: Theme.text-strong;
+            font-size: Theme.font-caption;
+            font-weight: 600;
+        }
+    }
     if root.game.focused: Rectangle {
         border-radius: Theme.radius;
         border-width: 3px;
