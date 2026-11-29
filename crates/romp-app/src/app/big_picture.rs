@@ -21,7 +21,7 @@ const HERO_DELAY: Duration = Duration::from_millis(250);
 const SAY_FOR: Duration = Duration::from_secs(10);
 const BIG_PICTURE_MONITOR_KEY: &str = "big_picture_monitor";
 /// Keeps the focused tile this many tiles from the start of its shelf while scrolling.
-const SCROLL_LEAD: usize = 4;
+const SCROLL_LEAD: usize = 2;
 
 pub(super) const BUTTON_MAIN: i32 = 0;
 pub(super) const BUTTON_START_OVER: i32 = 1;
