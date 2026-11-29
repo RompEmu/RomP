@@ -57,6 +57,7 @@ pub(super) struct BigPictureState {
     pub more: Vec<big_picture::MoreItem>,
     pub pointer: crate::pointer::StickPointer,
     pub pointer_at: Option<std::time::Instant>,
+    pub pointer_clicks: [bool; 2],
     pub said: Option<(String, Timer)>,
     pub downloading: String,
 }
@@ -1009,6 +1010,10 @@ impl Controller {
             held(R2) || held(R3) || pulled(RIGHT_TRIGGER),
             held(L2) || pulled(LEFT_TRIGGER),
         ];
+        if clicks != self.big_picture_state.borrow().pointer_clicks {
+            tracing::debug!(?clicks, "the stick pointer's click buttons changed");
+            self.big_picture_state.borrow_mut().pointer_clicks = clicks;
+        }
         let size = ui.window().size().to_logical(ui.window().scale_factor());
         let (events, x, y, visible) = {
             let mut state = self.big_picture_state.borrow_mut();
@@ -1034,6 +1039,9 @@ impl Controller {
             Click::Right => PointerEventButton::Right,
         };
         for event in events {
+            if event != Event::Moved {
+                tracing::debug!(?event, x, y, visible, "the stick pointer tells the window");
+            }
             ui.window().dispatch_event(match event {
                 Event::Moved => WindowEvent::PointerMoved { position },
                 Event::Pressed(click) => WindowEvent::PointerPressed {
