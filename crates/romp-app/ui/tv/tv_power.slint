@@ -33,7 +33,8 @@ export component TvPower inherits Rectangle {
                     text: i == root.confirm ? @tr("Press again to {}", item.label) : item.label;
                     font-size: Theme.font-subtitle;
                     font-weight: i == root.focus-index ? 600 : 400;
-                    color: i == root.focus-index ? Theme.text-strong : Theme.text;
+                    color: i != root.focus-index ? Theme.text
+                        : item.danger && i == root.confirm ? Theme.text-strong : Theme.accent-foreground;
                     horizontal-alignment: Locale.start;
                 }
                 accessible-role: button;
