@@ -1,5 +1,6 @@
 import { Locale, Theme } from "../theme.slint";
-import { Fact, Shot } from "../shared.slint";
+import { Fact, Shot, TvListRow } from "../shared.slint";
+import { TvList } from "tv_list.slint";
 import { SlotCard, SlotPicture } from "../slots.slint";
 import { AchievementItem, AchievementRow } from "../achievements.slint";
 
@@ -28,6 +29,7 @@ export component TvButton inherits Rectangle {
 }
 
 // Button ids, shared with Rust: 0 the main action, 1 start over, 2 save states, 3 achievements, 4 more.
+// Panels: 1 save states, 2 achievements, 3 more, 4 a save conflict, 5 versions, 6 files, 7 status.
 export component TvGame inherits Rectangle {
     in property <string> title;
     in property <string> category;
@@ -50,6 +52,8 @@ export component TvGame inherits Rectangle {
     in property <[AchievementRow]> achievements;
     in property <string> achievements-summary;
     in property <[string]> more-items;
+    in property <[TvListRow]> list;
+    in property <string> list-title;
     in property <string> conflict-text;
     callback button-clicked(int);
     callback panel-clicked(int);
@@ -197,6 +201,18 @@ export component TvGame inherits Rectangle {
                         TvButton { text: @tr("Use this computer's save"); focused: root.panel-focus == 0; clicked => { root.panel-clicked(0); } }
                         TvButton { text: @tr("Use the server's save"); focused: root.panel-focus == 1; clicked => { root.panel-clicked(1); } }
                     }
+                }
+            }
+            if root.panel >= 5: VerticalLayout {
+                spacing: 8px;
+                padding-top: 12px;
+                alignment: start;
+                Text { text: root.list-title; color: Theme.text-secondary; font-weight: 600; horizontal-alignment: Locale.start; }
+                TvList {
+                    max-width: 520px;
+                    rows: root.list;
+                    focus-index: root.panel-focus;
+                    clicked(i) => { root.panel-clicked(i); }
                 }
             }
             if root.panel == 3: VerticalLayout {

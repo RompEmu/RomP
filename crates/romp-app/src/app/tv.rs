@@ -6,7 +6,7 @@ use crate::i18n::translate;
 use crate::restore::{Observed, Placement, WINDOW_KEY};
 use crate::store::{CollectionKind, GameFilter, Scope, SortOrder};
 use crate::tv::{self, MainAction, MoreItem, MoreState, PageState, Sources};
-use crate::{gettext_noop, GameCard, TvShelf, TvTile};
+use crate::{gettext_noop, GameCard, TvListRow, TvShelf, TvTile};
 use slint::winit_030::WinitWindowAccessor;
 use slint::{ComponentHandle, Image, Model, ModelRc, Timer, TimerMode, VecModel};
 use std::rc::Rc;
@@ -27,7 +27,13 @@ pub(super) const BUTTON_START_OVER: i32 = 1;
 pub(super) const BUTTON_SLOTS: i32 = 2;
 pub(super) const BUTTON_ACHIEVEMENTS: i32 = 3;
 pub(super) const BUTTON_MORE: i32 = 4;
+pub(super) const PANEL_SLOTS: i32 = 1;
+pub(super) const PANEL_ACHIEVEMENTS: i32 = 2;
+pub(super) const PANEL_MORE: i32 = 3;
 pub(super) const PANEL_CONFLICT: i32 = 4;
+pub(super) const PANEL_VERSIONS: i32 = 5;
+pub(super) const PANEL_FILES: i32 = 6;
+pub(super) const PANEL_STATUS: i32 = 7;
 
 #[derive(Default)]
 pub(super) struct TvState {
@@ -815,7 +821,7 @@ impl Controller {
             })
             .map(Into::into)
             .collect();
-        if ui.get_tv_game_panel() == 3 {
+        if ui.get_tv_game_panel() == PANEL_MORE {
             if labels.is_empty() {
                 ui.set_tv_game_panel(0);
             } else {
@@ -825,6 +831,99 @@ impl Controller {
         }
         ui.set_tv_game_more(ModelRc::new(VecModel::from(labels)));
         self.tv_state.borrow_mut().more = more;
+        self.show_tv_game_text(&ui);
+        self.show_tv_game_list(&ui);
+    }
+
+    /// The lines around the title: how many versions there are, which one this is, and its status.
+    fn show_tv_game_text(&self, ui: &crate::AppWindow) {
+        let versions = ui.get_game_versions();
+        let mut category = ui.get_game_category().to_string();
+        let mut subtitle = Vec::new();
+        if versions.row_count() > 1 {
+            let n = versions.row_count();
+            category = format!("{category} · {}", tr!("{n} version" | "{n} versions" % n));
+            let index = ui.get_game_version_index().max(0) as usize;
+            subtitle.extend(versions.row_data(index).map(|v| v.to_string()));
+        }
+        if !ui.get_game_subtitle().is_empty() {
+            subtitle.push(ui.get_game_subtitle().to_string());
+        }
+        if ui.get_game_status_options().iter().any(|o| o.checked) {
+            subtitle.push(ui.get_game_status_label().to_string());
+        }
+        ui.set_tv_game_category(category.into());
+        ui.set_tv_game_subtitle(subtitle.join(" · ").into());
+    }
+
+    /// The open list panel's rows, always read from what the page itself shows.
+    fn show_tv_game_list(&self, ui: &crate::AppWindow) {
+        let row = |label: slint::SharedString, checked: bool, detail: String| TvListRow {
+            label,
+            checked,
+            detail: detail.into(),
+        };
+        let (title, rows): (String, Vec<TvListRow>) = match ui.get_tv_game_panel() {
+            PANEL_VERSIONS => (
+                tr!("Version"),
+                ui.get_game_versions()
+                    .iter()
+                    .enumerate()
+                    .map(|(i, v)| row(v, i as i32 == ui.get_game_version_index(), String::new()))
+                    .collect(),
+            ),
+            PANEL_FILES => {
+                let downloaded = ui.get_game_files_downloaded();
+                (
+                    tr!("File"),
+                    ui.get_game_files()
+                        .iter()
+                        .enumerate()
+                        .map(|(i, f)| {
+                            let here = downloaded.row_data(i).unwrap_or(false);
+                            let detail = if here { tr!("Downloaded") } else { String::new() };
+                            row(f, i as i32 == ui.get_game_file_index(), detail)
+                        })
+                        .collect(),
+                )
+            }
+            PANEL_STATUS => (
+                tr!("Status"),
+                ui.get_game_status_options()
+                    .iter()
+                    .map(|o| row(o.label, o.checked, String::new()))
+                    .collect(),
+            ),
+            _ => return,
+        };
+        if rows.is_empty() {
+            ui.set_tv_game_panel(0);
+            return;
+        }
+        let last = rows.len() as i32 - 1;
+        ui.set_tv_game_panel_focus(ui.get_tv_game_panel_focus().clamp(0, last));
+        ui.set_tv_game_list_title(title.into());
+        ui.set_tv_game_list(ModelRc::new(VecModel::from(rows)));
+    }
+
+    fn open_tv_game_list(&self, ui: &crate::AppWindow, panel: i32, focus: i32) {
+        ui.set_tv_game_panel(panel);
+        ui.set_tv_game_panel_focus(focus.max(0));
+        self.show_tv_game_list(ui);
+    }
+
+    /// Back from a list panel to the more list, on the entry the panel was opened from.
+    pub(super) fn close_tv_game_list(&self) {
+        let Some(ui) = self.ui() else { return };
+        let item = match ui.get_tv_game_panel() {
+            PANEL_VERSIONS => MoreItem::Version,
+            PANEL_FILES => MoreItem::File,
+            _ => MoreItem::Status,
+        };
+        let focus = self.tv_state.borrow().more.iter().position(|m| *m == item);
+        ui.set_tv_game_panel(PANEL_MORE);
+        ui.set_tv_game_panel_focus(focus.unwrap_or(0) as i32);
+        self.show_tv_game();
     }
 }
 
@@ -853,7 +952,7 @@ impl Controller {
     pub(super) fn tv_game_panel_clicked(&self, index: usize) {
         let Some(ui) = self.ui() else { return };
         match ui.get_tv_game_panel() {
-            1 => {
+            PANEL_SLOTS => {
                 if let Some(slot) = ui.get_game_save_slots().row_data(index) {
                     self.play_slot(slot.slot);
                 }
@@ -863,15 +962,48 @@ impl Controller {
             } else {
                 crate::saves::Keep::Server
             }),
-            3 => {
+            PANEL_MORE => {
                 let item = self.tv_state.borrow().more.get(index).copied();
+                match item {
+                    Some(MoreItem::Version) => {
+                        return self.open_tv_game_list(
+                            &ui,
+                            PANEL_VERSIONS,
+                            ui.get_game_version_index(),
+                        );
+                    }
+                    Some(MoreItem::File) => {
+                        return self.open_tv_game_list(&ui, PANEL_FILES, ui.get_game_file_index());
+                    }
+                    Some(MoreItem::Status) => return self.open_tv_game_list(&ui, PANEL_STATUS, 0),
+                    _ => {}
+                }
                 ui.set_tv_game_panel(0);
                 match item {
+                    Some(MoreItem::InstallSystem) => self.play_game_installing(),
                     Some(MoreItem::Favorite) => self.toggle_favorite(),
                     Some(MoreItem::RemoveDownload) => self.delete_game(),
                     _ => {}
                 }
                 self.show_tv_game();
+            }
+            PANEL_VERSIONS | PANEL_FILES => {
+                let versions = ui.get_tv_game_panel() == PANEL_VERSIONS;
+                ui.set_tv_game_panel(0);
+                ui.set_tv_game_focus(0);
+                if versions {
+                    self.choose_version(index);
+                } else {
+                    self.choose_file(index);
+                }
+                self.show_tv_game();
+            }
+            PANEL_STATUS => {
+                let checked = ui
+                    .get_game_status_options()
+                    .row_data(index)
+                    .is_some_and(|o| o.checked);
+                self.toggle_status(index, !checked);
             }
             _ => {}
         }
