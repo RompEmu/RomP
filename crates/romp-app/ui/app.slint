@@ -2794,10 +2794,21 @@ component ConsolePicker inherits Rectangle {
     callback search(string);
     callback chosen(int);
     height: 36px;
+    // The row the arrow keys are on, or -1 while the search box has them.
+    property <int> cursor: -1;
     function open-popup() {
         root.query = "";
         root.search("");
+        // A controller can't type, so it starts in the list; A on the search box opens the keyboard.
+        root.cursor = Pad.tv ? max(root.selected, 0) : -1;
         picker-popup.show();
+    }
+    function choose-cursor() {
+        if root.cursor >= 0 && root.cursor < root.choices.length {
+            // Closing first would tear the row down before its index is read.
+            root.chosen(root.cursor);
+            picker-popup.close();
+        }
     }
     // The real ComboBox is only drawn for its closed look, so this dropdown matches the others; clicks go to the layer above it.
     ComboBox {
@@ -2833,10 +2844,25 @@ component ConsolePicker inherits Rectangle {
         height: picker-box.preferred-height;
         close-policy: close-on-click-outside;
         // The dialog behind closes on Esc too, so the popup has to take it first.
-        FocusScope {
+        picker-keys := FocusScope {
             key-pressed(event) => {
                 if event.text == Key.Escape {
                     picker-popup.close();
+                    return accept;
+                }
+                if event.text == Key.DownArrow || event.text == Key.UpArrow {
+                    if event.text == Key.UpArrow && root.cursor <= 0 {
+                        root.cursor = -1;
+                    } else {
+                        root.cursor = clamp(root.cursor + (event.text == Key.UpArrow ? -1 : 1), 0, root.choices.length - 1);
+                        picker-list.viewport-y = -clamp(root.cursor * 32px - 104px, 0px, max(0px, root.choices.length * 32px - picker-list.height));
+                        // The search box would take A for its keyboard in TV mode.
+                        if Pad.tv { self.focus(); }
+                    }
+                    return accept;
+                }
+                if event.text == Key.Return || event.text == " " {
+                    root.choose-cursor();
                     return accept;
                 }
                 return reject;
@@ -2852,24 +2878,33 @@ component ConsolePicker inherits Rectangle {
                     padding: 8px;
                     spacing: 6px;
                     // Created each time the popup opens, so the search box can take focus then.
-                    if root.opened: LineEdit {
+                    if root.opened: TextField {
+                        property <bool> wanted: root.cursor < 0;
                         placeholder-text: @tr("Search consoles");
                         text <=> root.query;
-                        init => { self.focus(); }
-                        edited(text) => { root.search(text); }
+                        init => {
+                            if self.wanted { self.focus(); } else { picker-keys.focus(); }
+                        }
+                        changed wanted => { if self.wanted { self.focus(); } }
+                        edited(text) => {
+                            root.cursor = -1;
+                            root.search(text);
+                        }
                         accepted(text) => {
-                            if text != "" && root.choices.length > 1 {
+                            if root.cursor >= 0 {
+                                root.choose-cursor();
+                            } else if text != "" && root.choices.length > 1 {
                                 root.chosen(1);
                                 picker-popup.close();
                             }
                         }
                     }
-                    ListView {
+                    picker-list := ListView {
                         height: min(root.choices.length * 32px, 240px);
                         for name[i] in root.choices: Rectangle {
                             height: 32px;
                             border-radius: 6px;
-                            background: row-touch.has-hover ? Theme.surface-muted : (i == root.selected ? Theme.accent-soft-strong : transparent);
+                            background: i == root.cursor ? Theme.surface-selected : row-touch.has-hover ? Theme.surface-muted : (i == root.selected ? Theme.accent-soft-strong : transparent);
                             HorizontalLayout {
                                 padding-left: 10px;
                                 padding-right: 10px;
