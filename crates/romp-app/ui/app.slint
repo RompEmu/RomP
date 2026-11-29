@@ -2797,6 +2797,10 @@ component ConsolePicker inherits Rectangle {
     height: 36px;
     // The row the arrow keys are on, or -1 while the search box has them.
     property <int> cursor: -1;
+    // The search box goes with the popup before it can say it lost focus, so TV mode is told here.
+    changed opened => {
+        if !self.opened && Pad.tv { Pad.field(false, 0, false, false); }
+    }
     function open-popup() {
         root.query = "";
         root.search("");
@@ -2846,11 +2850,8 @@ component ConsolePicker inherits Rectangle {
         close-policy: close-on-click-outside;
         // The dialog behind closes on Esc too, so the popup has to take it first.
         picker-keys := FocusScope {
-            key-pressed(event) => {
-                if event.text == Key.Escape {
-                    picker-popup.close();
-                    return accept;
-                }
+            // Taken before the search box, which would use Up and Down to move its own cursor.
+            capture-key-pressed(event) => {
                 if event.text == Key.DownArrow || event.text == Key.UpArrow {
                     if event.text == Key.UpArrow && root.cursor <= 0 {
                         root.cursor = -1;
@@ -2860,6 +2861,13 @@ component ConsolePicker inherits Rectangle {
                         // The search box would take A for its keyboard in TV mode.
                         if Pad.tv { self.focus(); }
                     }
+                    return accept;
+                }
+                return reject;
+            }
+            key-pressed(event) => {
+                if event.text == Key.Escape {
+                    picker-popup.close();
                     return accept;
                 }
                 if event.text == Key.Return || event.text == " " {
