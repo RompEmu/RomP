@@ -1384,6 +1384,7 @@ impl Controller {
         if let Some(state) = self.game.borrow_mut().as_mut() {
             state.versions = versions.into_iter().map(|v| v.id).collect();
         }
+        self.show_tv_game();
     }
 
     /// Where a game's files are downloaded to.
@@ -1427,6 +1428,7 @@ impl Controller {
             ui.set_game_files_downloaded(ModelRc::new(VecModel::from(downloaded)));
             ui.set_game_file_index(index as i32);
         }
+        self.show_tv_game();
     }
 
     /// Starts a multi-file game with another of its files from now on, with that file's saves.
