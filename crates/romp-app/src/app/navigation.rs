@@ -1,9 +1,9 @@
 use super::tv::{BAR_ITEMS, TAB_SEARCH, TV_TABS};
-use super::{with_controller, Controller, SCREEN_GAME, SCREEN_LIBRARY, SCREEN_SETTINGS};
 use super::tv::{
     PANEL_ACHIEVEMENTS, PANEL_CONFLICT, PANEL_FILES, PANEL_MORE, PANEL_SLOTS, PANEL_STATUS,
     PANEL_VERSIONS,
 };
+use super::{with_controller, Controller, SCREEN_GAME, SCREEN_LIBRARY, SCREEN_SETTINGS};
 use crate::gamepads::Button;
 use crate::gettext_noop;
 use crate::i18n::translate;
@@ -955,7 +955,10 @@ mod tests {
         assert_eq!(actions(0, false, false), ["Choose", "Back", "Favorite"]);
         assert_eq!(actions(PANEL_VERSIONS, false, false), ["Choose", "Back"]);
         assert_eq!(actions(PANEL_STATUS, false, false), ["Change", "Back"]);
-        assert_eq!(actions(PANEL_SLOTS, true, false), ["Play", "Delete", "Back"]);
+        assert_eq!(
+            actions(PANEL_SLOTS, true, false),
+            ["Play", "Delete", "Back"]
+        );
         assert_eq!(actions(PANEL_SLOTS, false, false), ["Play", "Back"]);
         assert_eq!(actions(PANEL_SLOTS, true, true), ["Delete", "Back"]);
         assert_eq!(
@@ -990,7 +993,10 @@ mod tests {
             ..on_home()
         };
         assert_eq!(tv_view_for(power), TvView::Power);
-        assert_eq!(tv_hints(TvView::Notifications, Family::Xbox, false)[0].1, "Close");
+        assert_eq!(
+            tv_hints(TvView::Notifications, Family::Xbox, false)[0].1,
+            "Close"
+        );
     }
 
     #[test]
