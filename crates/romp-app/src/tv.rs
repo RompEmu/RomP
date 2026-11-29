@@ -6,6 +6,8 @@ pub const ROW_CAP: usize = 30;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShelfKind {
     Continue,
+    NowPlaying,
+    Backlog,
     Added,
     Console(i64),
     Collection(String),
@@ -15,6 +17,8 @@ impl ShelfKind {
     pub fn key(&self) -> String {
         match self {
             Self::Continue => "recent".into(),
+            Self::NowPlaying => "now-playing".into(),
+            Self::Backlog => "backlog".into(),
             Self::Added => "all".into(),
             Self::Console(id) => format!("p:{id}"),
             Self::Collection(key) => key.clone(),
@@ -33,6 +37,8 @@ pub struct Shelf {
 #[derive(Debug, Clone, Default)]
 pub struct Sources {
     pub played: Vec<GameItem>,
+    pub now_playing: Vec<GameItem>,
+    pub backlog: Vec<GameItem>,
     pub added: Vec<GameItem>,
     pub consoles: Vec<(PlatformItem, Vec<GameItem>)>,
     pub collections: Vec<(CollectionItem, Vec<GameItem>)>,
@@ -70,6 +76,16 @@ pub fn shelves(sources: Sources) -> Vec<Shelf> {
         ShelfKind::Continue,
         tr!("Continue playing"),
         sources.played,
+    ));
+    out.extend(shelf(
+        ShelfKind::NowPlaying,
+        tr!("Now playing"),
+        sources.now_playing,
+    ));
+    out.extend(shelf(
+        ShelfKind::Backlog,
+        tr!("Backlog"),
+        sources.backlog,
     ));
     out.extend(shelf(
         ShelfKind::Added,
@@ -313,6 +329,8 @@ mod tests {
     #[test]
     fn shelves_run_played_added_consoles_then_collections() {
         let s = shelves(Sources {
+            now_playing: vec![],
+            backlog: vec![],
             played: games(1..3),
             added: games(3..5),
             consoles: vec![(console(7, "SNES"), games(5..6))],
@@ -334,6 +352,8 @@ mod tests {
     #[test]
     fn empty_shelves_are_left_out() {
         let s = shelves(Sources {
+            now_playing: vec![],
+            backlog: vec![],
             added: games(1..2),
             consoles: vec![(console(7, "SNES"), vec![])],
             ..Sources::default()
@@ -345,12 +365,16 @@ mod tests {
     #[test]
     fn a_long_shelf_stops_at_the_cap_and_offers_more() {
         let s = shelves(Sources {
+            now_playing: vec![],
+            backlog: vec![],
             consoles: vec![(console(7, "SNES"), games(0..45))],
             ..Sources::default()
         });
         assert_eq!(s[0].games.len(), ROW_CAP);
         assert!(s[0].more);
         let short = shelves(Sources {
+            now_playing: vec![],
+            backlog: vec![],
             consoles: vec![(console(7, "SNES"), games(0..3))],
             ..Sources::default()
         });
@@ -412,6 +436,43 @@ mod tests {
     }
 
     #[test]
+    fn now_playing_and_backlog_follow_continue_playing() {
+        let shelves = shelves(Sources {
+            played: games(1..3),
+            now_playing: games(3..5),
+            backlog: games(5..7),
+            added: games(7..9),
+            consoles: vec![],
+            collections: vec![],
+        });
+        let kinds: Vec<_> = shelves.iter().map(|s| s.kind.clone()).collect();
+        assert_eq!(
+            kinds,
+            [
+                ShelfKind::Continue,
+                ShelfKind::NowPlaying,
+                ShelfKind::Backlog,
+                ShelfKind::Added
+            ]
+        );
+        assert_eq!(shelves[1].kind.key(), "now-playing");
+        assert_eq!(shelves[2].kind.key(), "backlog");
+    }
+
+    #[test]
+    fn an_empty_backlog_has_no_shelf() {
+        let shelves = shelves(Sources {
+            played: games(1..3),
+            now_playing: vec![],
+            backlog: vec![],
+            added: games(7..9),
+            consoles: vec![],
+            collections: vec![],
+        });
+        assert_eq!(shelves.len(), 2);
+    }
+
+    #[test]
     fn a_panel_keeps_its_place_until_its_last_row_goes() {
         assert_eq!(panel_focus(1, 3), Some(1));
         assert_eq!(panel_focus(2, 2), Some(1), "the last row was deleted");
@@ -443,6 +504,8 @@ mod tests {
     #[test]
     fn shelves_keep_the_focused_game_when_rebuilt() {
         let s = shelves(Sources {
+            now_playing: vec![],
+            backlog: vec![],
             played: games(1..4),
             added: games(4..9),
             ..Sources::default()

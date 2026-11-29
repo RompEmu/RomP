@@ -184,6 +184,8 @@ impl Controller {
             };
             Sources {
                 played: list(Scope::Recent, SortOrder::LastPlayed),
+                now_playing: list(Scope::NowPlaying, SortOrder::LastPlayed),
+                backlog: list(Scope::Backlog, SortOrder::Added),
                 added: list(Scope::All, SortOrder::Added),
                 consoles: store
                     .platforms(downloaded_only)
