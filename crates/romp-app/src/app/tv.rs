@@ -18,6 +18,7 @@ pub(super) const TAB_SEARCH: i32 = 3;
 pub(super) const TV_TABS: i32 = 4;
 pub(super) const BAR_ITEMS: i32 = 7;
 const HERO_DELAY: Duration = Duration::from_millis(250);
+const SAY_FOR: Duration = Duration::from_secs(10);
 const TV_MONITOR_KEY: &str = "tv_monitor";
 /// Keeps the focused tile this many tiles from the start of its shelf while scrolling.
 const SCROLL_LEAD: usize = 4;
@@ -52,6 +53,7 @@ pub(super) struct TvState {
     pub guide_held: bool,
     pub pointer_hidden: bool,
     pub more: Vec<tv::MoreItem>,
+    pub said: Option<Timer>,
 }
 
 impl Controller {
@@ -922,6 +924,21 @@ impl Controller {
         ui.set_tv_game_panel(panel);
         ui.set_tv_game_panel_focus(focus.max(0));
         self.show_tv_game_list(ui);
+    }
+
+    /// Says something in the TV bar for a while, unless something newer is said there first.
+    pub(super) fn tv_say(&self, text: String) {
+        let Some(ui) = self.ui() else { return };
+        ui.set_tv_activity(text.as_str().into());
+        let timer = Timer::default();
+        timer.start(TimerMode::SingleShot, SAY_FOR, move || {
+            with_controller(|c| {
+                if let Some(ui) = c.ui().filter(|ui| ui.get_tv_activity() == text.as_str()) {
+                    ui.set_tv_activity("".into());
+                }
+            });
+        });
+        self.tv_state.borrow_mut().said = Some(timer);
     }
 
     /// The games of the Home shelf in focus, while the focus is on one of them and not on its
