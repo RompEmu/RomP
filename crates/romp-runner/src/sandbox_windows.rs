@@ -25,12 +25,17 @@ use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken}
 
 const LOW_INTEGRITY_SID: &str = "S-1-16-4096";
 const LOW_INTEGRITY_LABEL: &str = "S:(ML;OICI;NW;;;LW)";
+const MEDIUM_INTEGRITY_LABEL: &str = "S:(ML;OICI;NW;;;ME)";
 
 pub fn apply(params: &SandboxParams<'_>) -> anyhow::Result<()> {
     let scratch = crate::archive::scratch_dir(&std::process::id().to_string());
     std::fs::create_dir_all(&scratch)?;
     // A core that keeps a cache in the system folder gets only its own subfolder writable.
-    let cache = crate::sandbox::core_cache_dir(params.core_path, params.system_dir);
+    let cache = crate::sandbox::writable_system_dir(params);
+    // A label outlives the run that set it, so a folder an earlier run could write to is closed.
+    if let Some(dir) = crate::sandbox::closed_system_dir(params) {
+        label(&dir, MEDIUM_INTEGRITY_LABEL)?;
+    }
     for dir in [
         Some(params.save_dir),
         Some(scratch.as_path()),
@@ -39,7 +44,7 @@ pub fn apply(params: &SandboxParams<'_>) -> anyhow::Result<()> {
     .into_iter()
     .flatten()
     {
-        allow_low_integrity_writes(dir)?;
+        label(dir, LOW_INTEGRITY_LABEL)?;
     }
     confine_to_job()?;
     lower_integrity()?;
@@ -51,11 +56,13 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
 
-fn allow_low_integrity_writes(dir: &Path) -> anyhow::Result<()> {
+/// Sets who may write in a folder and what is made in it: the low label lets the sandboxed
+/// core, the medium one keeps it out.
+fn label(dir: &Path, label: &str) -> anyhow::Result<()> {
     let mut descriptor: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
     let converted = unsafe {
         ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            wide(LOW_INTEGRITY_LABEL).as_ptr(),
+            wide(label).as_ptr(),
             SDDL_REVISION_1,
             &mut descriptor,
             std::ptr::null_mut(),

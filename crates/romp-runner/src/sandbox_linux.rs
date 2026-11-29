@@ -52,7 +52,7 @@ pub fn apply(params: &SandboxParams<'_>) -> anyhow::Result<()> {
         rw.push(PathBuf::from(rt));
     }
     // Cores that keep a cache in the system folder may write only inside their own subfolder.
-    if let Some(dir) = crate::sandbox::core_cache_dir(params.core_path, params.system_dir) {
+    if let Some(dir) = crate::sandbox::writable_system_dir(params) {
         rw.push(dir);
     }
 

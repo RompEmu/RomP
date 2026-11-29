@@ -37,6 +37,9 @@ struct Args {
     load_slot: Option<u8>,
     #[arg(long)]
     jit: bool,
+    /// Lets DOSBox Pure create and change the disks of installed systems, for this run.
+    #[arg(long)]
+    install_system: bool,
     #[arg(long)]
     vulkan: bool,
     #[arg(long, default_value_t = 100)]
@@ -135,7 +138,8 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
     std::fs::create_dir_all(&args.system_dir)?;
     sandbox::create_core_cache_dirs(&args.core, &args.system_dir)
         .context("creating the core's cache folder")?;
-    lr::set_core_dirs(Some(&args.system_dir), Some(&args.save_dir));
+    let system_dir = sandbox::core_system_dir(&args.core, &args.system_dir);
+    lr::set_core_dirs(Some(&system_dir), Some(&args.save_dir));
 
     let vulkan_library = args.vulkan.then(hw_vulkan::library_path);
     let hw_ctx: Option<Box<dyn lr::HwContextProvider>> = match &vulkan_library {
@@ -544,6 +548,7 @@ fn apply_sandbox(args: &Args, vulkan_library: Option<&std::path::Path>) -> anyho
         home_dir: &home,
         vulkan_library,
         needs_jit: args.jit,
+        installs_system: args.install_system,
         permissive_mach: std::env::var_os("ROMP_SANDBOX_PERMISSIVE_MACH").is_some(),
         permissive_read: std::env::var_os("ROMP_SANDBOX_PERMISSIVE_READ").is_some(),
     })

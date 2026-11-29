@@ -14,13 +14,53 @@ pub fn core_cache_dir(core_path: &Path, system_dir: &Path) -> Option<PathBuf> {
         .map(|(_, folder)| system_dir.join(folder))
 }
 
+/// Cores whose whole system folder is a subfolder of their own: (core id, subfolder). DOSBox
+/// Pure creates the disks of systems installed in it at the top of its system folder, so it
+/// gets one where that can be allowed without opening every console's BIOS files to it.
+const OWN_SYSTEM_DIRS: [(&str, &str); 1] = [("dosbox_pure", "dosbox_pure")];
+
+fn own_system_dir(core_path: &Path, system_dir: &Path) -> Option<PathBuf> {
+    let stem = core_path.file_stem()?.to_str()?;
+    let id = stem.strip_suffix("_libretro").unwrap_or(stem);
+    OWN_SYSTEM_DIRS
+        .iter()
+        .find(|(name, _)| *name == id)
+        .map(|(_, folder)| system_dir.join(folder))
+}
+
+/// The folder a core is told is its system folder.
+pub fn core_system_dir(core_path: &Path, system_dir: &Path) -> PathBuf {
+    own_system_dir(core_path, system_dir).unwrap_or_else(|| system_dir.to_path_buf())
+}
+
+/// The folder inside the system folder that this run's core may write to, if any. A core with
+/// a system folder of its own may write there only in a run that installs a system.
+pub fn writable_system_dir(p: &SandboxParams<'_>) -> Option<PathBuf> {
+    match own_system_dir(p.core_path, p.system_dir) {
+        Some(dir) => p.installs_system.then_some(dir),
+        None => core_cache_dir(p.core_path, p.system_dir),
+    }
+}
+
+/// A system folder of the core's own that this run must not write to. Windows keeps a folder
+/// writable once a run was allowed to write there, so it has to be closed again.
+pub fn closed_system_dir(p: &SandboxParams<'_>) -> Option<PathBuf> {
+    own_system_dir(p.core_path, p.system_dir).filter(|_| !p.installs_system)
+}
+
 /// Creates those folders before the sandbox takes hold, which only lets a core write inside one
 /// that already exists.
 pub fn create_core_cache_dirs(core_path: &Path, system_dir: &Path) -> std::io::Result<()> {
-    match core_cache_dir(core_path, system_dir) {
-        Some(dir) => std::fs::create_dir_all(dir),
-        None => Ok(()),
+    for dir in [
+        core_cache_dir(core_path, system_dir),
+        own_system_dir(core_path, system_dir),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        std::fs::create_dir_all(dir)?;
     }
+    Ok(())
 }
 
 pub struct SandboxParams<'a> {
@@ -32,6 +72,8 @@ pub struct SandboxParams<'a> {
     pub home_dir: &'a Path,
     pub vulkan_library: Option<&'a Path>,
     pub needs_jit: bool,
+    /// The player asked for a run that may install a system (DOSBox Pure).
+    pub installs_system: bool,
     pub permissive_mach: bool,
     pub permissive_read: bool,
 }
@@ -88,7 +130,7 @@ fn build_profile(p: &SandboxParams<'_>) -> String {
     } else {
         tightened_file_read(p)
     };
-    let core_cache = core_cache_dir(p.core_path, p.system_dir)
+    let core_cache = writable_system_dir(p)
         .map(|dir| format!("  (subpath {})\n", sbpl_string(&dir)))
         .unwrap_or_default();
     format!(
@@ -255,6 +297,7 @@ mod tests {
             home_dir: Path::new("/Users/t"),
             vulkan_library: None,
             needs_jit: jit,
+            installs_system: false,
             permissive_mach,
             permissive_read,
         })
@@ -298,6 +341,7 @@ mod tests {
             home_dir: Path::new("/Users/t"),
             vulkan_library: None,
             needs_jit: true,
+            installs_system: false,
             permissive_mach: false,
             permissive_read: false,
         });
@@ -305,6 +349,64 @@ mod tests {
         let writes = &writes[..writes.find("))").unwrap()];
         assert!(writes.contains("Romp/system/swanstation\""));
         assert!(!writes.contains("Romp/system\""));
+    }
+
+    fn dosbox(installs_system: bool) -> SandboxParams<'static> {
+        SandboxParams {
+            rom_path: Path::new("/r/win98.iso"),
+            core_path: Path::new("/c/dosbox_pure/dosbox_pure_libretro.dylib"),
+            socket_path: Path::new("/tmp/romp-1.sock"),
+            system_dir: Path::new("/s"),
+            save_dir: Path::new("/saves/1"),
+            home_dir: Path::new("/Users/t"),
+            vulkan_library: None,
+            needs_jit: false,
+            installs_system,
+            permissive_mach: false,
+            permissive_read: false,
+        }
+    }
+
+    #[test]
+    fn dosbox_pure_has_a_system_folder_of_its_own_and_other_cores_share_one() {
+        let system = Path::new("/s");
+        assert_eq!(
+            core_system_dir(Path::new("/c/dosbox_pure/dosbox_pure_libretro.so"), system),
+            PathBuf::from("/s/dosbox_pure")
+        );
+        assert_eq!(
+            core_system_dir(Path::new("/c/snes9x/snes9x_libretro.so"), system),
+            PathBuf::from("/s")
+        );
+    }
+
+    #[test]
+    fn dosbox_pure_writes_in_its_folder_only_in_a_run_that_installs_a_system() {
+        assert_eq!(writable_system_dir(&dosbox(false)), None);
+        assert_eq!(
+            closed_system_dir(&dosbox(false)),
+            Some(PathBuf::from("/s/dosbox_pure"))
+        );
+        assert_eq!(
+            writable_system_dir(&dosbox(true)),
+            Some(PathBuf::from("/s/dosbox_pure"))
+        );
+        assert_eq!(closed_system_dir(&dosbox(true)), None);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_install_run_opens_only_dosbox_pures_folder_for_writing() {
+        let writes = |profile: &str| {
+            let writes = &profile[profile.find("(allow file-write*").unwrap()..];
+            writes[..writes.find("))").unwrap()].to_string()
+        };
+        let closed = writes(&build_profile(&dosbox(false)));
+        assert!(!closed.contains("\"/s/dosbox_pure\""));
+        assert!(!closed.contains("\"/s\""));
+        let open = writes(&build_profile(&dosbox(true)));
+        assert!(open.contains("\"/s/dosbox_pure\""));
+        assert!(!open.contains("\"/s\""));
     }
 
     #[test]
