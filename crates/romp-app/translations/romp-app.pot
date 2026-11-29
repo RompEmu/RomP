@@ -247,6 +247,7 @@ msgid "Signed in"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "TV mode"
 msgstr ""
 
