@@ -101,6 +101,19 @@ impl Controller {
         }
     }
 
+    /// Tells each game's cover marks, `(downloaded, in RomM's library)`, looking at the folder once.
+    pub(super) fn library_marks(&self) -> impl Fn(&crate::store::GameItem) -> (bool, bool) {
+        let set = self.library_folder_set();
+        let open = set.as_deref().is_some_and(Path::is_dir);
+        move |g| {
+            let inside = match (&set, g.local_path.as_deref()) {
+                (Some(folder), Some(path)) => crate::library::contains(folder, Path::new(path)),
+                _ => false,
+            };
+            crate::library::marks(g.downloaded, inside, open)
+        }
+    }
+
     /// Whether the open game is being looked for in RomM's library folder right now.
     pub(super) fn looking_in_library(&self) -> bool {
         let open = self.current_game().map(|g| g.id);
@@ -110,7 +123,7 @@ impl Controller {
         )
     }
 
-    pub(super) fn is_in_library(&self, path: Option<&str>) -> bool {
+    fn is_in_library(&self, path: Option<&str>) -> bool {
         match (self.library_folder(), path) {
             (Some(folder), Some(path)) => crate::library::contains(&folder, Path::new(path)),
             _ => false,

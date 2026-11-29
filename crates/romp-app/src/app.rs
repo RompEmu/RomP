@@ -1097,13 +1097,7 @@ impl Controller {
         lib.recent.clear();
         lib.wanted.lock().unwrap().clear();
         let total = lib.games.len();
-        // A game in a library folder that can't be opened now is, for now, only on the server.
-        let set = self.library_folder_set();
-        let open = set.as_deref().is_some_and(Path::is_dir);
-        let inside = |path: Option<&str>| match (&set, path) {
-            (Some(folder), Some(path)) => crate::library::contains(folder, Path::new(path)),
-            _ => false,
-        };
+        let marks = self.library_marks();
         let rows: Vec<GameRow> = (0..row_count(total, lib.columns))
             .map(|r| {
                 let range = row_range(r, total, lib.columns);
@@ -1111,18 +1105,21 @@ impl Controller {
                 let mut cards: Vec<GameCard> = lib.games[range]
                     .iter()
                     .enumerate()
-                    .map(|(j, g)| GameCard {
-                        id: g.id as i32,
-                        title: g.title.clone().into(),
-                        platform: g.platform.clone().into(),
-                        cover: Image::default(),
-                        has_cover: false,
-                        downloaded: g.downloaded && (open || !inside(g.local_path.as_deref())),
-                        in_library: open && inside(g.local_path.as_deref()),
-                        focused: focus == Some(start + j),
-                        favorite: g.favorite,
-                        versions: g.versions as i32,
-                        aspect: crate::details::box_aspect(&g.platform_slug),
+                    .map(|(j, g)| {
+                        let (downloaded, in_library) = marks(g);
+                        GameCard {
+                            id: g.id as i32,
+                            title: g.title.clone().into(),
+                            platform: g.platform.clone().into(),
+                            cover: Image::default(),
+                            has_cover: false,
+                            downloaded,
+                            in_library,
+                            focused: focus == Some(start + j),
+                            favorite: g.favorite,
+                            versions: g.versions as i32,
+                            aspect: crate::details::box_aspect(&g.platform_slug),
+                        }
                     })
                     .collect();
                 if crate::i18n::rtl() {
