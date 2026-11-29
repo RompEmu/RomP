@@ -1477,6 +1477,7 @@ impl Controller {
         let requested = self.requested_slot.take().filter(|_| !hardcore && states);
         self.played_slot.set(requested);
         let fresh = self.fresh_start.take();
+        self.played_fresh.set(fresh);
         let load_slot = requested.or_else(|| {
             (!fresh
                 && reliable
@@ -1699,6 +1700,7 @@ impl Controller {
             return;
         }
         self.opengl_trial.set(trial);
+        self.fresh_start.set(self.played_fresh.get());
         self.prepare_game(self.played_slot.get());
     }
 

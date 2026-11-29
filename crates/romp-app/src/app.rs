@@ -131,6 +131,8 @@ struct Controller {
     graphics_retry: Cell<Option<(i64, Option<&'static str>)>>,
     /// The save slot the running game was started from, for starting it the same way again.
     played_slot: Cell<Option<u8>>,
+    /// Whether the last launch started over, so a restart on OpenGL starts over too.
+    played_fresh: Cell<bool>,
     /// The emulator whose next launch tries OpenGL without the choice being saved.
     opengl_trial: Cell<Option<&'static str>>,
     /// The emulator running on such a trial, kept on OpenGL once it shows a frame.
@@ -274,6 +276,7 @@ pub fn run(tv: bool) -> anyhow::Result<()> {
         syncing_game: Cell::new(None),
         graphics_retry: Cell::new(None),
         played_slot: Cell::new(None),
+        played_fresh: Cell::new(false),
         opengl_trial: Cell::new(None),
         opengl_trying: Cell::new(None),
         graphics_notice: RefCell::new(None),
