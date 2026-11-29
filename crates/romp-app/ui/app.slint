@@ -1,5 +1,5 @@
 import { Locale, Row, Theme } from "theme.slint";
-import { Fact, GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey, Shot, FoundServer, TvKey, TvKeyRow, TvPowerItem, TvShelf, TvTile } from "shared.slint";
+import { Fact, GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey, Shot, FoundServer, TvKey, TvKeyRow, TvListRow, TvPowerItem, TvShelf, TvTile } from "shared.slint";
 import { FocusRing, FocusTrap, KeyActivator } from "focus.slint";
 import { Pad } from "pad.slint";
 import { TextField } from "text_field.slint";
@@ -3366,7 +3366,7 @@ component AboutDialog inherits Rectangle {
     }
 }
 
-export { FoundServer, Fact, GameCard, GameRow, NotificationRow, PadHint, PadKey, Shot, TvKey, TvKeyRow, TvPowerItem, TvShelf, TvTile }
+export { FoundServer, Fact, GameCard, GameRow, NotificationRow, PadHint, PadKey, Shot, TvKey, TvKeyRow, TvListRow, TvPowerItem, TvShelf, TvTile }
 
 export component AppWindow inherits Window {
     default-font-family: Locale.font;
@@ -3506,6 +3506,10 @@ export component AppWindow inherits Window {
     in property <int> tv-game-panel;
     in property <int> tv-game-panel-focus;
     in property <[string]> tv-game-more;
+    in-out property <[TvListRow]> tv-game-list;
+    in property <string> tv-game-list-title;
+    in property <string> tv-game-category;
+    in property <string> tv-game-subtitle;
     callback enter-tv();
     callback tv-shelf-clicked(int, int);
     callback tv-tile-clicked(string);
@@ -4019,8 +4023,8 @@ export component AppWindow inherits Window {
         key(text) => { return root.tv-key(text); }
         if root.screen == 3: TvGame {
             title: root.game-title;
-            category: root.game-category;
-            subtitle: root.game-subtitle;
+            category: root.tv-game-category;
+            subtitle: root.tv-game-subtitle;
             stats: root.game-stats;
             summary: root.game-summary;
             facts: root.game-facts;
@@ -4039,6 +4043,8 @@ export component AppWindow inherits Window {
             achievements: root.game-achievements;
             achievements-summary: root.game-achievements-summary;
             more-items: root.tv-game-more;
+            list: root.tv-game-list;
+            list-title: root.tv-game-list-title;
             conflict-text: root.conflict-text;
             button-clicked(id) => { root.tv-game-button(id); }
             panel-clicked(i) => { root.tv-game-panel-clicked(i); }

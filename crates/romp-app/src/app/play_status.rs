@@ -77,6 +77,7 @@ impl Controller {
             })
             .collect();
         ui.set_game_status_options(ModelRc::new(VecModel::from(options)));
+        self.show_tv_game();
     }
 
     pub(super) fn toggle_status(&self, index: usize, on: bool) {

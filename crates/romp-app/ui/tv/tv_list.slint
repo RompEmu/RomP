@@ -1,0 +1,51 @@
+import { Locale, Theme } from "../theme.slint";
+import { TvListRow } from "../shared.slint";
+
+export component TvList inherits Flickable {
+    in property <[TvListRow]> rows;
+    in property <int> focus-index;
+    callback clicked(int);
+    property <length> step: 56px;
+    interactive: false;
+    height: min(self.rows.length, 6) * self.step;
+    content-height: self.rows.length * self.step;
+    content-y: -max(0, min(self.focus-index - 2, self.rows.length - 6)) * self.step;
+    animate content-y { duration: 150ms; }
+    for entry[i] in root.rows: Rectangle {
+        y: i * root.step;
+        height: root.step - 4px;
+        border-radius: Theme.radius;
+        background: i == root.focus-index ? Theme.surface-selected : transparent;
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            spacing: 12px;
+            Text {
+                width: 20px;
+                text: entry.checked ? "✓" : "";
+                color: Theme.success;
+                font-size: Theme.font-subtitle;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+            Text {
+                text: entry.label;
+                color: i == root.focus-index ? Theme.text-strong : Theme.text;
+                font-size: Theme.font-subtitle;
+                overflow: elide;
+                vertical-alignment: center;
+                horizontal-alignment: Locale.start;
+                horizontal-stretch: 1;
+            }
+            if entry.detail != "": Text {
+                text: entry.detail;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+                horizontal-stretch: 0;
+            }
+        }
+        accessible-role: list-item;
+        accessible-label: entry.label;
+        TouchArea { clicked => { root.clicked(i); } }
+    }
+}
