@@ -1432,6 +1432,12 @@ impl Controller {
         ));
         // Asked for one run only: the next Play is an ordinary one.
         let install_system = self.install_run.take() && crate::cores::installs_systems(core.id);
+        if install_system {
+            tracing::info!(
+                emulator = core.id,
+                "a run that may install a system: its folder is open for writing"
+            );
+        }
         let mut choices = self.console_choices();
         let trying = self.opengl_trial.take().filter(|id| *id == core.id);
         if trying.is_some() {

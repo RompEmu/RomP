@@ -559,33 +559,69 @@ component ChoiceRow inherits Rectangle {
     }
 }
 
-// Play, with a small arrow beside it for the other way to start an emulator that can install
-// a system. The two read as one button.
+// Play, split in two: the wider part plays, and the arrow part opens the other way to start an
+// emulator that can install a system. Each part is a real button with the corners where they
+// meet cut off, so the pair reads as one button in whichever style the system draws buttons.
 component PlayChoices inherits Rectangle {
     callback play();
     callback play-installing();
-    width: parts.preferred-width;
-    parts := HorizontalLayout {
-        spacing: 1px;
-        Button { text: @tr("Play"); primary: true; clicked => { root.play(); } }
-        Rectangle {
-            width: 30px;
-            Button {
-                width: parent.width;
-                height: parent.height;
-                primary: true;
-                accessible-label: @tr("Other ways to play");
-                clicked => { choices.show(); }
-            }
-            Path {
-                x: (parent.width - self.width) / 2;
-                y: (parent.height - self.height) / 2;
-                width: 8px;
-                height: 5px;
-                commands: "M 0 0 L 8 0 L 4 5 Z";
-                fill: Theme.accent-foreground;
-            }
+    // Sized from the word itself, so the arrow can never sit over it in any language.
+    property <length> play-width: label.preferred-width + 28px;
+    property <length> arrow-width: 26px;
+    // How far a button runs on under its neighbour, to hide its rounded corners there.
+    property <length> tuck: 10px;
+    // Room left around the pair for what a button draws outside itself, such as a focus ring.
+    property <length> margin: 4px;
+    width: root.play-width + 1px + root.arrow-width;
+    min-height: measure.min-height;
+    preferred-height: measure.preferred-height;
+    measure := Button { text: @tr("Play"); primary: true; visible: false; }
+    Rectangle {
+        x: -root.margin;
+        y: -root.margin;
+        width: root.play-width + root.margin;
+        height: root.height + 2 * root.margin;
+        clip: true;
+        Button {
+            x: root.margin;
+            y: root.margin;
+            width: root.play-width + root.tuck;
+            height: root.height;
+            primary: true;
+            accessible-label: @tr("Play");
+            clicked => { root.play(); }
         }
+    }
+    label := Text {
+        x: (root.play-width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        text: @tr("Play");
+        color: Theme.accent-foreground;
+        accessible-role: none;
+    }
+    Rectangle {
+        x: root.play-width + 1px;
+        y: -root.margin;
+        width: root.arrow-width + root.margin;
+        height: root.height + 2 * root.margin;
+        clip: true;
+        Button {
+            x: -root.tuck;
+            y: root.margin;
+            width: root.arrow-width + root.tuck;
+            height: root.height;
+            primary: true;
+            accessible-label: @tr("Other ways to play");
+            clicked => { choices.show(); }
+        }
+    }
+    Path {
+        x: root.play-width + 1px + (root.arrow-width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        width: 8px;
+        height: 5px;
+        commands: "M 0 0 L 8 0 L 4 5 Z";
+        fill: Theme.accent-foreground;
     }
     choices := PopupWindow {
         y: parent.height + 4px;
