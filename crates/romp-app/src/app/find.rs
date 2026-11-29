@@ -7,6 +7,8 @@ use std::rc::Rc;
 pub(super) struct Finding {
     found: Vec<Found>,
     task: Option<tokio::task::AbortHandle>,
+    /// Which scan is running, so an answer from one that was stopped isn't taken for this one's.
+    scan: u64,
     rows: Rc<VecModel<crate::FoundServer>>,
 }
 
@@ -40,7 +42,12 @@ impl Controller {
         let Some(ui) = self.ui() else { return };
         self.stop_finding();
         ui.set_finding(true);
-        self.finding.borrow_mut().found.clear();
+        let scan = {
+            let mut finding = self.finding.borrow_mut();
+            finding.found.clear();
+            finding.scan += 1;
+            finding.scan
+        };
         self.show_servers();
         let task = self.shared.rt.spawn(async move {
             let mut candidates = discover::name_candidates();
@@ -48,20 +55,26 @@ impl Controller {
                 &discover::local_addrs(),
             )));
             discover::scan(candidates, discover::probe, discover::SCAN_TIME, |found| {
-                on_ui(move |c| c.server_found(found));
+                on_ui(move |c| c.server_found(scan, found));
             })
             .await;
-            on_ui(|c| c.finding_done());
+            on_ui(move |c| c.finding_done(scan));
         });
         self.finding.borrow_mut().task = Some(task.abort_handle());
     }
 
-    fn server_found(&self, found: Found) {
+    fn server_found(&self, scan: u64, found: Found) {
+        if self.finding.borrow().scan != scan {
+            return;
+        }
         discover::add(&mut self.finding.borrow_mut().found, found);
         self.show_servers();
     }
 
-    fn finding_done(&self) {
+    fn finding_done(&self, scan: u64) {
+        if self.finding.borrow().scan != scan {
+            return;
+        }
         self.finding.borrow_mut().task = None;
         if let Some(ui) = self.ui() {
             ui.set_finding(false);
