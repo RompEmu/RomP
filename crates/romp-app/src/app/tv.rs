@@ -815,6 +815,7 @@ impl Controller {
         let current = |list: ModelRc<slint::SharedString>, index: i32| {
             list.row_data(index.max(0) as usize).unwrap_or_default()
         };
+        let status_set = ui.get_game_status_options().iter().any(|o| o.checked);
         let labels: Vec<slint::SharedString> = more
             .iter()
             .map(|item| match item {
@@ -826,7 +827,7 @@ impl Controller {
                     "File: {}",
                     current(ui.get_game_files(), ui.get_game_file_index())
                 ),
-                MoreItem::Status if ui.get_game_status_label().is_empty() => tr!("Status"),
+                MoreItem::Status if !status_set => tr!("Status"),
                 MoreItem::Status => tr!("Status: {}", ui.get_game_status_label()),
                 MoreItem::InstallSystem => tr!("Play and install a system"),
                 MoreItem::Favorite if ui.get_game_favorite() => tr!("Remove from favorites"),
@@ -856,7 +857,12 @@ impl Controller {
         let mut subtitle = Vec::new();
         if versions.row_count() > 1 {
             let n = versions.row_count();
-            category = format!("{category} · {}", tr!("{n} version" | "{n} versions" % n));
+            let count = tr!("{n} version" | "{n} versions" % n);
+            category = if category.is_empty() {
+                count
+            } else {
+                format!("{category} · {count}")
+            };
             let index = ui.get_game_version_index().max(0) as usize;
             subtitle.extend(versions.row_data(index).map(|v| v.to_string()));
         }
