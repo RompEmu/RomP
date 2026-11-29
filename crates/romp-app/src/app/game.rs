@@ -101,6 +101,15 @@ impl Controller {
         }
     }
 
+    /// Whether the open game is being looked for in RomM's library folder right now.
+    pub(super) fn looking_in_library(&self) -> bool {
+        let open = self.current_game().map(|g| g.id);
+        matches!(
+            &*self.downloading.borrow(),
+            Some((id, _, Origin::Library)) if Some(*id) == open
+        )
+    }
+
     pub(super) fn is_in_library(&self, path: Option<&str>) -> bool {
         match (self.library_folder(), path) {
             (Some(folder), Some(path)) => crate::library::contains(&folder, Path::new(path)),
@@ -537,7 +546,10 @@ impl Controller {
         else {
             return false;
         };
-        crate::cores::saves_states(core.id)
+        // A hardcore launch never loads a state, so there is nothing to resume or start over.
+        let hardcore = self.ra_account().is_some() && self.ra_hardcore();
+        !hardcore
+            && crate::cores::saves_states(core.id)
             && crate::cores::resumes_reliably(core.id)
             && self.prefs.get().resume
             && self
