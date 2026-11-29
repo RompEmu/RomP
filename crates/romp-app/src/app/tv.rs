@@ -55,7 +55,8 @@ pub(super) struct TvState {
     pub guide_held: bool,
     pub pointer_hidden: bool,
     pub more: Vec<tv::MoreItem>,
-    pub said: Option<Timer>,
+    pub said: Option<(String, Timer)>,
+    pub downloading: String,
 }
 
 impl Controller {
@@ -963,19 +964,33 @@ impl Controller {
         self.show_tv_game_list(ui);
     }
 
-    /// Says something in the TV bar for a while, unless something newer is said there first.
+    /// Says something in the TV bar for a while, ahead of any download it names.
     pub(super) fn tv_say(&self, text: String) {
-        let Some(ui) = self.ui() else { return };
-        ui.set_tv_activity(text.as_str().into());
         let timer = Timer::default();
-        timer.start(TimerMode::SingleShot, SAY_FOR, move || {
+        timer.start(TimerMode::SingleShot, SAY_FOR, || {
             with_controller(|c| {
-                if let Some(ui) = c.ui().filter(|ui| ui.get_tv_activity() == text.as_str()) {
-                    ui.set_tv_activity("".into());
-                }
+                c.tv_state.borrow_mut().said = None;
+                c.show_tv_activity();
             });
         });
-        self.tv_state.borrow_mut().said = Some(timer);
+        self.tv_state.borrow_mut().said = Some((text, timer));
+        self.show_tv_activity();
+    }
+
+    /// Names the download under way in the TV bar, or nothing once it has ended.
+    pub(super) fn tv_downloading(&self, text: String) {
+        self.tv_state.borrow_mut().downloading = text;
+        self.show_tv_activity();
+    }
+
+    fn show_tv_activity(&self) {
+        let Some(ui) = self.ui() else { return };
+        let state = self.tv_state.borrow();
+        let text = state
+            .said
+            .as_ref()
+            .map_or(&state.downloading, |(text, _)| text);
+        ui.set_tv_activity(text.as_str().into());
     }
 
     /// The games of the Home shelf in focus, while the focus is on one of them and not on its
