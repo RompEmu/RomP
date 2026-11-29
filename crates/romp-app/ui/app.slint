@@ -2895,6 +2895,7 @@ component ConsolePicker inherits Rectangle {
                         text <=> root.query;
                         init => {
                             if self.wanted { self.focus(); } else { picker-keys.focus(); }
+                            picker-list.content-y = -clamp(max(root.selected, 0) * 32px - 104px, 0px, max(0px, root.choices.length * 32px - picker-list.height));
                         }
                         changed wanted => { if self.wanted { self.focus(); } }
                         edited(text) => {
@@ -4077,6 +4078,7 @@ export component AppWindow inherits Window {
         screen: root.screen;
         notifications-open: root.notifications-open;
         notifications: root.notifications;
+        dialog-open: root.dialog-open;
         bar-clicked(item) => { root.tv-bar-clicked(item); }
         close-notifications => { root.notifications-open = false; }
         key(text) => { return root.tv-key(text); }

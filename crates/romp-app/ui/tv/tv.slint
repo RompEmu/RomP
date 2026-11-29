@@ -64,6 +64,9 @@ export component TvShell inherits FocusScope {
     init => { self.focus(); }
     changed screen => { self.focus(); }
     changed notifications-open => { self.focus(); }
+    // A dialog takes the keyboard and has nowhere to give it back to.
+    in property <bool> dialog-open;
+    changed dialog-open => { if !self.dialog-open { self.focus(); } }
     changed tab => { if root.tab != 3 { self.focus(); } }
     key-pressed(event) => {
         if root.key(event.text) { return accept; }
