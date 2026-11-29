@@ -564,6 +564,18 @@ msgstr ""
 msgid "In-game save"
 msgstr ""
 
+#: crates/romp-app/src/tv.rs
+msgid "Continue playing"
+msgstr ""
+
+#: crates/romp-app/src/tv.rs
+msgid "Recently added"
+msgstr ""
+
+#: crates/romp-app/src/tv.rs crates/romp-app/src/app/collections.rs crates/romp-app/src/app/tv.rs
+msgid "Favorites"
+msgstr ""
+
 #: crates/romp-app/src/app.rs
 msgid "The request was declined."
 msgstr ""
@@ -634,10 +646,6 @@ msgstr ""
 
 #: crates/romp-app/src/app/collections.rs
 msgid "All games"
-msgstr ""
-
-#: crates/romp-app/src/app/collections.rs crates/romp-app/src/tv.rs
-msgid "Favorites"
 msgstr ""
 
 #: crates/romp-app/src/app/collections.rs
@@ -714,7 +722,7 @@ msgstr ""
 msgid "The collection is removed from your RomM server. Its games stay in your library."
 msgstr ""
 
-#: crates/romp-app/src/app/collections.rs
+#: crates/romp-app/src/app/collections.rs crates/romp-app/src/app/navigation.rs
 msgid "Delete"
 msgstr ""
 
@@ -790,6 +798,50 @@ msgstr ""
 msgid "Change section"
 msgstr ""
 
+#: crates/romp-app/src/app/navigation.rs
+msgid "Switch tabs"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Choose"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Close"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Type"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs crates/romp-app/src/app/osk.rs
+msgid "Space"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Letters and symbols"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs crates/romp-app/src/app/osk.rs
+msgid "Done"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Enter"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Esc"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Tab"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Exit TV mode"
+msgstr ""
+
 #: crates/romp-app/src/app/slots.rs
 msgid "Copying the save from {}…"
 msgstr ""
@@ -808,6 +860,72 @@ msgstr ""
 
 #: crates/romp-app/src/app/slots.rs
 msgid "Couldn't delete the save state: {}."
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "{n} game"
+msgid_plural "{n} games"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Quit the game first."
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Couldn't do that: {}"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Resume"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Play"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Download"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Cancel download ({}%)"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Not available"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Remove download"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Remove from favorites"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Add to favorites"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Switch to desktop mode"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Quit RomP"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Sleep"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Restart"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Shut down"
 msgstr ""
 
 #: crates/romp-app/src/app/whats_new.rs
@@ -1546,14 +1664,6 @@ msgstr ""
 
 #: crates/romp-app/src/storage.rs
 msgid "Images"
-msgstr ""
-
-#: crates/romp-app/src/tv.rs
-msgid "Continue playing"
-msgstr ""
-
-#: crates/romp-app/src/tv.rs
-msgid "Recently added"
 msgstr ""
 
 #: crates/romp-app/src/xemu.rs
