@@ -115,6 +115,50 @@ pub fn monitor_to_use(saved: Option<&str>, names: &[String]) -> Option<usize> {
     names.iter().position(|n| n == saved)
 }
 
+/// An entry of the TV game page's "more" list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MoreItem {
+    Version,
+    File,
+    Status,
+    InstallSystem,
+    Favorite,
+    RemoveDownload,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct MoreState {
+    pub versions: usize,
+    pub files: usize,
+    pub can_edit_status: bool,
+    pub installs_systems: bool,
+    pub can_favorite: bool,
+    pub downloaded: bool,
+    pub in_library: bool,
+    pub busy: bool,
+}
+
+pub fn more_items(s: MoreState) -> Vec<MoreItem> {
+    [
+        (s.versions > 1, MoreItem::Version),
+        (s.files > 1, MoreItem::File),
+        (s.can_edit_status, MoreItem::Status),
+        (
+            s.installs_systems && s.downloaded && !s.busy,
+            MoreItem::InstallSystem,
+        ),
+        (s.can_favorite, MoreItem::Favorite),
+        // RomM's own files are never RomP's to delete.
+        (
+            s.downloaded && !s.in_library && !s.busy,
+            MoreItem::RemoveDownload,
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(offered, item)| offered.then_some(item))
+    .collect()
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MainAction {
     Resume,
@@ -191,6 +235,68 @@ mod tests {
             owner: None,
             count: 1,
         }
+    }
+
+    fn plain() -> MoreState {
+        MoreState {
+            versions: 1,
+            files: 1,
+            can_edit_status: false,
+            installs_systems: false,
+            can_favorite: true,
+            downloaded: false,
+            in_library: false,
+            busy: false,
+        }
+    }
+
+    #[test]
+    fn a_plain_game_offers_only_its_favorite() {
+        assert_eq!(more_items(plain()), [MoreItem::Favorite]);
+    }
+
+    #[test]
+    fn the_more_list_follows_what_the_game_has() {
+        let all = MoreState {
+            versions: 3,
+            files: 2,
+            can_edit_status: true,
+            installs_systems: true,
+            downloaded: true,
+            ..plain()
+        };
+        assert_eq!(
+            more_items(all),
+            [
+                MoreItem::Version,
+                MoreItem::File,
+                MoreItem::Status,
+                MoreItem::InstallSystem,
+                MoreItem::Favorite,
+                MoreItem::RemoveDownload
+            ]
+        );
+    }
+
+    #[test]
+    fn a_game_in_romms_folder_has_no_download_to_remove() {
+        let s = MoreState {
+            downloaded: true,
+            in_library: true,
+            ..plain()
+        };
+        assert!(!more_items(s).contains(&MoreItem::RemoveDownload));
+    }
+
+    #[test]
+    fn nothing_is_removed_or_installed_while_the_page_is_busy() {
+        let s = MoreState {
+            downloaded: true,
+            installs_systems: true,
+            busy: true,
+            ..plain()
+        };
+        assert_eq!(more_items(s), [MoreItem::Favorite]);
     }
 
     #[test]
