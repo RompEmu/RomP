@@ -532,11 +532,19 @@ impl Controller {
     }
 
     fn resumable(&self, detail: &GameDetail) -> bool {
-        let reliable = core_for_platform(&detail.platform_slug).is_some_and(|core| {
-            crate::cores::saves_states(core.id) && crate::cores::resumes_reliably(core.id)
-        });
-        let save_dir = paths::game_save_dir(&paths::data_dir(), &self.server(), detail.id);
-        reliable && self.prefs.get().resume && save_dir.join(crate::saves::AUTO_STATE).exists()
+        let Some(core) =
+            crate::console_settings::chosen_core(&self.console_choices(), &detail.platform_slug)
+        else {
+            return false;
+        };
+        crate::cores::saves_states(core.id)
+            && crate::cores::resumes_reliably(core.id)
+            && self.prefs.get().resume
+            && self
+                .game_saves_for(detail, core)
+                .states_dir()
+                .join(crate::saves::AUTO_STATE)
+                .exists()
     }
 
     pub(super) fn start_over(&self) {
