@@ -787,26 +787,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: crates/romp-app/src/app/big_picture.rs
-msgid "Exit to desktop"
-msgstr ""
-
-#: crates/romp-app/src/app/big_picture.rs
-msgid "Quit RomP"
-msgstr ""
-
-#: crates/romp-app/src/app/big_picture.rs
-msgid "Sleep"
-msgstr ""
-
-#: crates/romp-app/src/app/big_picture.rs
-msgid "Restart"
-msgstr ""
-
-#: crates/romp-app/src/app/big_picture.rs
-msgid "Shut down"
-msgstr ""
-
-#: crates/romp-app/src/app/big_picture.rs
 msgid "Quit the game first."
 msgstr ""
 
@@ -827,7 +807,7 @@ msgid "Download"
 msgstr ""
 
 #: crates/romp-app/src/app/big_picture.rs
-msgid "Downloading… {}%"
+msgid "Cancel download ({}%)"
 msgstr ""
 
 #: crates/romp-app/src/app/big_picture.rs
@@ -844,6 +824,26 @@ msgstr ""
 
 #: crates/romp-app/src/app/big_picture.rs
 msgid "Add to favorites"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture.rs
+msgid "Switch to desktop mode"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture.rs
+msgid "Quit RomP"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture.rs
+msgid "Sleep"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture.rs
+msgid "Restart"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture.rs
+msgid "Shut down"
 msgstr ""
 
 #: crates/romp-app/src/app/collections.rs
@@ -952,7 +952,7 @@ msgstr ""
 msgid "The collection is removed from your RomM server. Its games stay in your library."
 msgstr ""
 
-#: crates/romp-app/src/app/collections.rs
+#: crates/romp-app/src/app/collections.rs crates/romp-app/src/app/navigation.rs
 msgid "Delete"
 msgstr ""
 
@@ -1054,6 +1054,22 @@ msgstr ""
 
 #: crates/romp-app/src/app/navigation.rs
 msgid "Close"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Type"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs crates/romp-app/src/app/osk.rs crates/romp-app/src/controllers.rs
+msgid "Space"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Letters and symbols"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs crates/romp-app/src/app/osk.rs
+msgid "Done"
 msgstr ""
 
 #: crates/romp-app/src/app/navigation.rs crates/romp-app/src/controllers.rs
@@ -1614,10 +1630,6 @@ msgstr ""
 
 #: crates/romp-app/src/controllers.rs
 msgid "Move keyboard"
-msgstr ""
-
-#: crates/romp-app/src/controllers.rs
-msgid "Space"
 msgstr ""
 
 #: crates/romp-app/src/controllers.rs
