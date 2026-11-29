@@ -101,7 +101,7 @@ impl Controller {
         }
     }
 
-    fn is_in_library(&self, path: Option<&str>) -> bool {
+    pub(super) fn is_in_library(&self, path: Option<&str>) -> bool {
         match (self.library_folder(), path) {
             (Some(folder), Some(path)) => crate::library::contains(&folder, Path::new(path)),
             _ => false,

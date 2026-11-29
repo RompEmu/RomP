@@ -163,6 +163,8 @@ mod tests {
             cover: None,
             downloaded: false,
             favorite: false,
+            versions: 1,
+            local_path: None,
         }
     }
 
