@@ -560,6 +560,7 @@ impl Controller {
     }
 
     pub(super) fn start_over(&self) {
+        self.install_run.set(false);
         self.play_game_from(None);
         self.fresh_start.set(self.preparing.get());
     }
