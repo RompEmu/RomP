@@ -55,7 +55,8 @@ pub(super) struct BigPictureState {
     pub guide_held: bool,
     pub pointer_hidden: bool,
     pub more: Vec<big_picture::MoreItem>,
-    pub said: Option<Timer>,
+    pub said: Option<(String, Timer)>,
+    pub downloading: String,
 }
 
 impl Controller {
@@ -977,22 +978,33 @@ impl Controller {
         self.show_big_picture_game_list(ui);
     }
 
-    /// Says something in the Big Picture bar for a while, unless something newer is said there first.
+    /// Says something in the Big Picture bar for a while, ahead of any download it names.
     pub(super) fn big_picture_say(&self, text: String) {
-        let Some(ui) = self.ui() else { return };
-        ui.set_big_picture_activity(text.as_str().into());
         let timer = Timer::default();
-        timer.start(TimerMode::SingleShot, SAY_FOR, move || {
+        timer.start(TimerMode::SingleShot, SAY_FOR, || {
             with_controller(|c| {
-                if let Some(ui) = c
-                    .ui()
-                    .filter(|ui| ui.get_big_picture_activity() == text.as_str())
-                {
-                    ui.set_big_picture_activity("".into());
-                }
+                c.big_picture_state.borrow_mut().said = None;
+                c.show_big_picture_activity();
             });
         });
-        self.big_picture_state.borrow_mut().said = Some(timer);
+        self.big_picture_state.borrow_mut().said = Some((text, timer));
+        self.show_big_picture_activity();
+    }
+
+    /// Names the download under way in the Big Picture bar, or nothing once it has ended.
+    pub(super) fn big_picture_downloading(&self, text: String) {
+        self.big_picture_state.borrow_mut().downloading = text;
+        self.show_big_picture_activity();
+    }
+
+    fn show_big_picture_activity(&self) {
+        let Some(ui) = self.ui() else { return };
+        let state = self.big_picture_state.borrow();
+        let text = state
+            .said
+            .as_ref()
+            .map_or(&state.downloading, |(text, _)| text);
+        ui.set_big_picture_activity(text.as_str().into());
     }
 
     /// The games of the Home shelf in focus, while the focus is on one of them and not on its
