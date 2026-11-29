@@ -214,7 +214,9 @@ impl Controller {
             OskAction::CursorLeft => self.press_key(char::from(Key::LeftArrow).into()),
             OskAction::CursorRight => self.press_key(char::from(Key::RightArrow).into()),
             OskAction::Done => self.osk_typed(Typed::Done),
-            OskAction::Nothing => {}
+            // Nothing changed, and drawing the keys again would take away the one a pointer has
+            // just pressed, before its click lands.
+            OskAction::Nothing => return true,
         }
         self.show_osk();
         true
