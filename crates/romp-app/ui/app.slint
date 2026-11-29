@@ -573,16 +573,15 @@ component PlayChoices inherits Rectangle {
     // Room left around the pair for what a button draws outside itself, such as a focus ring.
     property <length> margin: 4px;
     width: root.play-width + 1px + root.arrow-width;
-    min-height: measure.min-height;
-    preferred-height: measure.preferred-height;
-    measure := Button { text: @tr("Play"); primary: true; visible: false; }
+    min-height: play-part.min-height;
+    preferred-height: play-part.preferred-height;
     Rectangle {
         x: -root.margin;
         y: -root.margin;
         width: root.play-width + root.margin;
         height: root.height + 2 * root.margin;
         clip: true;
-        Button {
+        play-part := Button {
             x: root.margin;
             y: root.margin;
             width: root.play-width + root.tuck;

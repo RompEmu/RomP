@@ -123,8 +123,7 @@ msgstr ""
 
 #: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
-#: crates/romp-app/ui/app.slint
-#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
 msgid "Play"
 msgstr ""
 

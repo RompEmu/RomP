@@ -256,17 +256,16 @@ impl Controller {
         if self.offline.get() || self.dosbox_firmware_checked.replace(true) {
             return;
         }
+        // Nothing is downloaded here: that stays with downloading a game, which shows it.
         self.shared.rt.spawn(async move {
-            let never = AtomicBool::new(false);
-            let fetched = bios::fetch_firmware(
+            let moved = bios::move_dos_firmware(
                 &client,
                 detail.platform_id,
                 &detail.platform_slug,
                 &system,
-                &never,
             );
-            if let Err(e) = fetched.await {
-                tracing::warn!("checking DOS firmware: {e}");
+            if let Err(e) = moved.await {
+                tracing::warn!("checking where DOS firmware is: {e}");
                 on_ui(|c| c.dosbox_firmware_checked.set(false));
             }
         });
@@ -801,6 +800,8 @@ impl Controller {
         let Some(detail) = self.current_game() else {
             return;
         };
+        // Taken now, so asking again while this run gets ready can't change what it is.
+        let install = self.install_run.take();
         if self.running.borrow().is_some() || self.preparing.get() {
             ui.set_game_status(tr!("A game is already running.").into());
             return;
@@ -824,6 +825,7 @@ impl Controller {
             return;
         };
         self.requested_slot.set(slot);
+        self.install_starting.set(install);
         self.preparing.set(true);
         ui.set_game_status(tr!("Getting ready…").into());
         let cores = self.shared.cores.clone();
@@ -1431,7 +1433,8 @@ impl Controller {
             self.mappings.borrow().for_console(&detail.platform_slug),
         ));
         // Asked for one run only: the next Play is an ordinary one.
-        let install_system = self.install_run.take() && crate::cores::installs_systems(core.id);
+        let install_system =
+            self.install_starting.take() && crate::cores::installs_systems(core.id);
         if install_system {
             tracing::info!(
                 emulator = core.id,

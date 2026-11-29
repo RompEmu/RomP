@@ -136,6 +136,8 @@ struct Controller {
     library_folder_refused: Cell<bool>,
     /// Whether the run being started may install a system, asked for from the Play menu.
     install_run: Cell<bool>,
+    /// The same, for the run being prepared now.
+    install_starting: Cell<bool>,
     dosbox_firmware_checked: Cell<bool>,
     choosing_library_folder: Cell<bool>,
     downloaded_choice: Cell<bool>,
@@ -266,6 +268,7 @@ pub fn run() -> anyhow::Result<()> {
         graphics_notice: RefCell::new(None),
         library_folder_refused: Cell::new(false),
         install_run: Cell::new(false),
+        install_starting: Cell::new(false),
         dosbox_firmware_checked: Cell::new(false),
         choosing_library_folder: Cell::new(false),
         downloaded_choice: Cell::new(false),
@@ -620,6 +623,7 @@ impl Controller {
                 {
                     let mut store = self.shared.store.lock().unwrap();
                     store.switch_server(&server);
+                    self.dosbox_firmware_checked.set(false);
                     store.set("scopes", &scopes.join(" "));
                     store.remove("device_uuid");
                     let saves = paths::data_dir()

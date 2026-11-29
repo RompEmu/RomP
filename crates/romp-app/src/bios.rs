@@ -162,8 +162,41 @@ fn move_to_dosbox(system_dir: &Path, file_name: &str) -> bool {
     if !old.is_file() || new.exists() {
         return false;
     }
-    std::fs::create_dir_all(system_dir.join(DOSBOX_DIR)).is_ok()
-        && std::fs::rename(old, new).is_ok()
+    let moved = std::fs::create_dir_all(system_dir.join(DOSBOX_DIR))
+        .and_then(|()| std::fs::rename(&old, &new));
+    if let Err(e) = &moved {
+        tracing::warn!("moving {} into DOSBox Pure's folder: {e}", old.display());
+    }
+    moved.is_ok()
+}
+
+/// Moves the files the server lists as DOS firmware into DOSBox Pure's folder and marks them as
+/// RomM's, for games downloaded before it had a folder of its own. Downloads nothing.
+pub async fn move_dos_firmware(
+    client: &Client,
+    platform_id: i64,
+    platform_slug: &str,
+    system_dir: &Path,
+) -> Result<(), DownloadError> {
+    if !uses_dosbox(platform_slug) {
+        return Ok(());
+    }
+    let list = client
+        .firmware(Some(platform_id))
+        .await
+        .map_err(DownloadError::Network)?;
+    for fw in list {
+        let rel = placement(platform_slug, &fw.file_name);
+        if fw.file_name.is_empty() || rel.components().any(|c| !matches!(c, Component::Normal(_))) {
+            continue;
+        }
+        move_to_dosbox(system_dir, &fw.file_name);
+        let dest = system_dir.join(rel);
+        if dest.is_file() {
+            mark_read_only(&dest);
+        }
+    }
+    Ok(())
 }
 
 /// Moves into DOSBox Pure's folder what only it reads from the top of the system folder. Needs
