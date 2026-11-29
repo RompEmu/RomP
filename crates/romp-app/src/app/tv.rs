@@ -53,6 +53,7 @@ impl Controller {
         if self.running.borrow().is_some() || self.tv.replace(true) {
             return;
         }
+        self.hold_whats_new();
         let saved =
             || Placement::from_json(self.shared.store.lock().unwrap().get(WINDOW_KEY).as_deref());
         self.tv_state.borrow_mut().desktop = if ui.window().is_visible() {
@@ -103,6 +104,12 @@ impl Controller {
             ui.set_screen(SCREEN_CONNECT);
         }
         ui.set_tv_power_open(false);
+        if matches!(
+            ui.get_screen(),
+            SCREEN_LIBRARY | SCREEN_GAME | SCREEN_SETTINGS
+        ) {
+            self.show_whats_new_if_due();
+        }
         self.show_pointer(&ui, true);
         ui.window().set_fullscreen(false);
         crate::scale::set_factor(self.prefs.get().scale_factor());

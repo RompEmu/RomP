@@ -66,8 +66,9 @@ fn plain(text: &str) -> String {
 }
 
 /// Whether to show the notes by themselves: the first time this version runs, unless turned off.
-pub fn due(seen: Option<&str>, current: &str, enabled: bool) -> bool {
-    enabled && seen != Some(current)
+/// TV mode has no way to close them with a controller, so they wait for desktop mode.
+pub fn due(seen: Option<&str>, current: &str, enabled: bool, tv: bool) -> bool {
+    enabled && !tv && seen != Some(current)
 }
 
 #[cfg(test)]
@@ -131,10 +132,17 @@ Intro.
 
     #[test]
     fn the_window_is_due_once_per_new_version_unless_turned_off() {
-        assert!(due(None, "0.20.0", true), "a first install shows it too");
-        assert!(due(Some("0.19.0"), "0.20.0", true));
-        assert!(!due(Some("0.20.0"), "0.20.0", true));
-        assert!(!due(Some("0.19.0"), "0.20.0", false));
+        assert!(
+            due(None, "0.20.0", true, false),
+            "a first install shows it too"
+        );
+        assert!(due(Some("0.19.0"), "0.20.0", true, false));
+        assert!(!due(Some("0.20.0"), "0.20.0", true, false));
+        assert!(!due(Some("0.19.0"), "0.20.0", false, false));
+        assert!(
+            !due(Some("0.19.0"), "0.20.0", true, true),
+            "it waits for desktop mode"
+        );
     }
 
     #[test]
