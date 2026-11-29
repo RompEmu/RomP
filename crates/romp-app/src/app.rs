@@ -1,5 +1,6 @@
 mod achievements;
 mod activity;
+mod big_picture;
 mod collections;
 mod find;
 mod game;
@@ -7,17 +8,16 @@ mod history;
 mod installs;
 mod navigation;
 mod notifications;
+mod osk;
+mod pad_keys;
 mod patches;
 mod play_status;
 mod playthroughs;
-mod osk;
-mod pad_keys;
 mod save_sync;
 mod screenshots;
 mod settings;
 mod slots;
 mod surprise;
-mod big_picture;
 mod updates;
 mod whats_new;
 
