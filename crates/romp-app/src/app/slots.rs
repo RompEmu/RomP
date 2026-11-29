@@ -201,6 +201,7 @@ impl Controller {
         if let Err(e) = saves::delete_state(&store, &game, &slots::stem(slot)) {
             return self.game_status(detail.id, tr!("Couldn't delete the save state: {}.", e));
         }
+        self.refresh_game_page(false);
         self.show_save_slots(&detail);
         let version = store
             .lock()
