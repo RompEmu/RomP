@@ -190,6 +190,7 @@ msgid "favorite"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "{n} version"
 msgid_plural "{n} versions"
 msgstr[0] ""
@@ -853,6 +854,7 @@ msgstr ""
 msgid "Not set"
 msgstr ""
 
+#. The system's folder dialog can't be driven with a controller.
 #: crates/romp-app/ui/app.slint
 msgid "Choose folder…"
 msgstr ""
@@ -939,24 +941,7 @@ msgid "For controllers that say they're another kind."
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
-msgid "{} bound to {}"
-msgstr ""
-
-#: crates/romp-app/ui/app.slint
-#: crates/romp-app/ui/app.slint
 msgid "Press…"
-msgstr ""
-
-#: crates/romp-app/ui/app.slint
-msgid "Choose a button on the controller"
-msgstr ""
-
-#: crates/romp-app/ui/app.slint
-msgid "Show list"
-msgstr ""
-
-#: crates/romp-app/ui/app.slint
-msgid "Show controller"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
