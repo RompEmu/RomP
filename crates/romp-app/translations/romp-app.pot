@@ -499,8 +499,9 @@ msgid "Use two displays for Nintendo DS games in full screen"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
-#: crates/romp-app/ui/app.slint
-msgid "Each screen fills a display. When off, both screens share one."
+msgid ""
+"Each screen fills a display. When off, and always in TV mode, both screens "
+"share one."
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
@@ -1134,6 +1135,26 @@ msgstr ""
 
 #: crates/romp-app/ui/tv/tv_settings.slint
 msgid "Player"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "TV mode always starts games in full screen."
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "TV mode always shows both screens on one display."
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "TV mode has its own size: TV text size."
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "Each screen fills a display. When off, both screens share one."
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "Desktop mode only"
 msgstr ""
 
 #: crates/romp-app/ui/tv/tv_settings.slint

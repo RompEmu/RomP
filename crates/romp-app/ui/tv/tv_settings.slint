@@ -98,6 +98,9 @@ export component TvSettings inherits FocusScope {
     pure function detail(row: TvSettingRow) -> string {
         if row.key == "device" && row.active { return @tr("Button pressed"); }
         if row.detail != "" { return row.detail; }
+        if row.key == "fullscreen" && !row.enabled { return @tr("TV mode always starts games in full screen."); }
+        if row.key == "split-fullscreen" && !row.enabled { return @tr("TV mode always shows both screens on one display."); }
+        if row.key == "ui-scale" && !row.enabled { return @tr("TV mode has its own size: TV text size."); }
         if row.key == "pause-unfocused" { return @tr("Switching to another window pauses the game. Coming back resumes it."); }
         if row.key == "resume" { return @tr("Starting a game continues from the automatic save made when you last quit it."); }
         if row.key == "fullscreen" { return @tr("Press F11 in a game to switch at any time."); }
@@ -123,6 +126,7 @@ export component TvSettings inherits FocusScope {
     }
 
     pure function value(row: TvSettingRow) -> string {
+        if !row.enabled && (row.key == "fullscreen" || row.key == "split-fullscreen" || row.key == "ui-scale") { return @tr("Desktop mode only"); }
         if row.kind == "switch" { return row.on ? @tr("On") : @tr("Off"); }
         if row.key == "signed-in-as" && row.value == "" { return @tr("Unknown"); }
         if row.key == "server" && root.offline { return row.value + "  ·  " + @tr("Offline"); }
@@ -146,8 +150,9 @@ export component TvSettings inherits FocusScope {
             vertical-stretch: 1;
             sections := Rectangle {
                 x: Locale.rtl ? parent.width - self.width : 0;
+                y: 0;
                 width: 280px;
-                height: 6 * (root.row-height + 4px) + 16px;
+                height: parent.height;
                 border-radius: Theme.radius-large;
                 background: Theme.surface-raised;
                 for i in 6: Rectangle {
@@ -243,8 +248,8 @@ export component TvSettings inherits FocusScope {
                                     text: root.value(row);
                                     max-width: 420px;
                                     font-size: Theme.font-subtitle;
-                                    font-weight: row.kind == "switch" && row.on ? 700 : 500;
-                                    color: row.kind == "switch" && row.on ? Theme.accent-text : row.kind == "info" ? Theme.text-muted : Theme.text-secondary;
+                                    font-weight: row.kind == "switch" && row.on && row.enabled ? 700 : 500;
+                                    color: row.kind == "switch" && row.on && row.enabled ? Theme.accent-text : row.kind == "info" ? Theme.text-muted : Theme.text-secondary;
                                     vertical-alignment: center;
                                     overflow: elide;
                                 }
