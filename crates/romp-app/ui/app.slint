@@ -3824,6 +3824,7 @@ export component AppWindow inherits Window {
     in-out property <int> big-picture-tab;
     in property <bool> big-picture-grid-open;
     in property <bool> big-picture-search-field;
+    in property <bool> big-picture-search-typing;
     in property <string> big-picture-grid-title;
     in property <[BigPictureShelf]> big-picture-shelves;
     in property <int> big-picture-row: -1;
@@ -4517,6 +4518,7 @@ export component AppWindow inherits Window {
         if root.screen == 2 && !root.big-picture-grid-open && root.big-picture-tab == 3: BigPictureSearch {
             query <=> root.search;
             field-focused: root.big-picture-search-field && !root.big-picture-in-bar;
+            typing: root.big-picture-search-typing;
             rows: root.rows;
             focus-row: root.grid-focus-row;
             edited(text) => { root.search-edited(text); }

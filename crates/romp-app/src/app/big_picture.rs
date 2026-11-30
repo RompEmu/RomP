@@ -808,6 +808,7 @@ impl Controller {
 
     pub(super) fn big_picture_tab_clicked(&self, tab: i32) {
         let Some(ui) = self.ui() else { return };
+        ui.set_big_picture_search_typing(false);
         if clears_search(ui.get_big_picture_tab(), tab) {
             self.clear_big_picture_search();
         }
@@ -819,6 +820,16 @@ impl Controller {
             TAB_SEARCH => self.open_big_picture_search(),
             _ => self.show_big_picture_tiles(),
         }
+    }
+
+    /// Search, with the keyboard up. Passing through the tab leaves the keyboard closed, since it
+    /// would take the buttons that switch tabs.
+    pub(super) fn big_picture_type_search(&self) {
+        self.big_picture_tab_clicked(TAB_SEARCH);
+        if let Some(ui) = self.ui() {
+            ui.set_big_picture_search_typing(true);
+        }
+        self.osk_open();
     }
 
     fn open_big_picture_search(&self) {
@@ -839,6 +850,9 @@ impl Controller {
 
     /// Up from the search field goes to the bar, Down to the results.
     pub(super) fn big_picture_leave_search_field(&self, step: i32) {
+        if let Some(ui) = self.ui() {
+            ui.set_big_picture_search_typing(false);
+        }
         if step > 0 {
             return self.big_picture_search_results();
         }
@@ -852,6 +866,7 @@ impl Controller {
     /// From the search field to the first result, when there are any.
     pub(super) fn big_picture_search_results(&self) {
         let Some(ui) = self.ui() else { return };
+        ui.set_big_picture_search_typing(false);
         if self.library.borrow().games.is_empty() || ui.get_search().is_empty() {
             return;
         }

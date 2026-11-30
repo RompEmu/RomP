@@ -297,9 +297,7 @@ impl Controller {
                 }
                 START => return self.open_settings(),
                 SELECT if view != BigPictureView::Game => return self.open_notifications(),
-                X if view != BigPictureView::Game => {
-                    return self.big_picture_tab_clicked(TAB_SEARCH)
-                }
+                X if view != BigPictureView::Game => return self.big_picture_type_search(),
                 Y if self.big_picture_can_surprise(view) => return self.big_picture_surprise(view),
                 _ => {}
             }
