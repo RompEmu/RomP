@@ -67,6 +67,7 @@ mod storage;
 mod store;
 mod sync;
 mod tv;
+mod tv_settings;
 mod updates;
 mod versions;
 mod vita_saves;
