@@ -483,12 +483,8 @@ impl Controller {
                 self.tv_game_panel_clicked(focus.max(0) as usize);
             } else if button == Y && panel == PANEL_SLOTS {
                 self.tv_delete_slot();
-            } else if button == B && panel == PANEL_CONFLICT {
-                self.tv_back_from_game();
-            } else if button == B && list {
-                self.close_tv_game_list();
             } else if button == B {
-                ui.set_tv_game_panel(0);
+                self.tv_game_panel_closed();
             }
             return;
         }

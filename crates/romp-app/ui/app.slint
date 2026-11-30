@@ -3609,6 +3609,7 @@ export component AppWindow inherits Window {
     callback tv-power-closed();
     callback tv-game-button(int);
     callback tv-game-panel-clicked(int);
+    callback tv-game-panel-closed();
     callback tv-key(string) -> bool;
     callback tv-leave-search-field(int);
     in-out property <length> tv-pointer-x;
@@ -4173,6 +4174,7 @@ export component AppWindow inherits Window {
             conflict-text: root.conflict-text;
             button-clicked(id) => { root.tv-game-button(id); }
             panel-clicked(i) => { root.tv-game-panel-clicked(i); }
+            panel-closed => { root.tv-game-panel-closed(); }
         }
         if root.screen == 2 && !root.tv-grid-open && root.tv-tab == 3: TvSearch {
             query <=> root.search;
