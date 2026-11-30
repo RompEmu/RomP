@@ -10,6 +10,7 @@ export struct Shot { image: image, loaded: bool }
 export struct TvShelf { title: string, cards: [GameCard], more: bool, scroll: int, see-all-focused: bool }
 export struct TvTile { key: string, name: string, detail: string, image: image, has-image: bool, covers: [image], focused: bool }
 export struct TvPowerItem { label: string, danger: bool }
+export struct TvSettingRow { key: string, kind: string, label: string, value: string, detail: string, on: bool, current: int, enabled: bool, danger: bool, active: bool }
 export struct TvListRow { label: string, checked: bool, detail: string }
 
 export component PadBadge inherits Rectangle {

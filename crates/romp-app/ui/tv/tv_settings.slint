@@ -1,0 +1,339 @@
+import { Locale, Theme } from "../theme.slint";
+import { TvListRow, TvSettingRow } from "../shared.slint";
+import { TvList } from "tv_list.slint";
+import { TextField } from "../text_field.slint";
+
+// Settings for the couch: sections in a column, one big row in focus. The words of a fixed row
+// are the desktop page's own, looked up by the row's key, so they are translated once.
+export component TvSettings inherits FocusScope {
+    in property <[TvSettingRow]> rows;
+    in property <int> section;
+    in property <bool> in-rows;
+    in property <int> focus-row;
+    /// The name of the page that is open behind a row, if one is.
+    in property <string> page;
+    in property <string> clock;
+    in property <bool> offline;
+    in property <string> storage-total;
+    in property <bool> storage-busy;
+    in property <bool> choices-open;
+    in property <[TvListRow]> choices;
+    in property <int> choice-focus;
+    in property <string> editing;
+    in property <string> editing-text;
+    in property <bool> dialog-open;
+    callback key(string) -> bool;
+    callback row-clicked(int);
+    callback step-clicked(int, int);
+    callback section-clicked(int);
+    callback choice-clicked(int);
+    callback choices-closed();
+    callback text-entered(string, string);
+    callback editing-closed();
+
+    property <length> row-height: 64px;
+    property <TvSettingRow> current: root.rows[root.focus-row];
+    property <int> visible-rows: max(1, floor(list.height / root.row-height));
+
+    init => { self.focus(); }
+    changed dialog-open => { if !self.dialog-open { self.focus(); } }
+    changed editing => { if self.editing == "" { self.focus(); } }
+    key-pressed(event) => {
+        return root.key(event.text) ? accept : reject;
+    }
+
+    pure function section-name(i: int) -> string {
+        return i == 0 ? @tr("General") : i == 1 ? @tr("Account") : i == 2 ? @tr("Players")
+            : i == 3 ? @tr("Storage") : i == 4 ? @tr("Consoles") : @tr("Looks");
+    }
+
+    pure function subtitle(i: int) -> string {
+        return i == 0 ? @tr("How games behave on this computer.")
+            : i == 1 ? @tr("Your RomM server and this device's access to it.")
+            : i == 2 ? @tr("Choose which player each controller plays as. Press a button on a controller to find it here.")
+            : i == 3 ? (root.storage-busy ? @tr("Measuring…") : @tr("Space used on this computer: {}.", root.storage-total))
+            : i == 4 ? @tr("Settings for each console's emulator. Changes apply the next time you start a game.")
+            : @tr("How each console's games are drawn. In a game, Look in the game menu changes it live, so you can see the difference.");
+    }
+
+    pure function label(row: TvSettingRow) -> string {
+        if row.label != "" { return row.label; }
+        if row.key == "pause-unfocused" { return @tr("Pause when the game window isn't focused"); }
+        if row.key == "resume" { return @tr("Resume where you left off"); }
+        if row.key == "fullscreen" { return @tr("Start games in full screen"); }
+        if row.key == "split-fullscreen" { return @tr("Use two displays for Nintendo DS games in full screen"); }
+        if row.key == "volume" { return @tr("Game volume"); }
+        if row.key == "ui-scale" { return @tr("Interface size"); }
+        if row.key == "tv-mode" { return @tr("Open in TV mode"); }
+        if row.key == "tv-scale" { return @tr("TV text size"); }
+        if row.key == "language" { return @tr("Language"); }
+        if row.key == "appearance" { return @tr("Appearance"); }
+        if row.key == "check-updates" { return @tr("Check for updates"); }
+        if row.key == "signed-in-as" || row.key == "ra-signed-in-as" { return @tr("Signed in as"); }
+        if row.key == "server" { return @tr("Server"); }
+        if row.key == "pair-again" { return @tr("Pair again"); }
+        if row.key == "accept-installs" { return @tr("Accept games sent from RomM"); }
+        if row.key == "sign-out" || row.key == "ra-sign-out" { return @tr("Sign out"); }
+        if row.key == "ra-heading" { return @tr("RetroAchievements"); }
+        if row.key == "ra-hardcore" { return @tr("Hardcore mode"); }
+        if row.key == "ra-popups" { return @tr("Popups while playing"); }
+        if row.key == "ra-corner" { return @tr("Popup corner"); }
+        if row.key == "ra-username" { return @tr("Username"); }
+        if row.key == "ra-password" { return @tr("Password"); }
+        if row.key == "ra-sign-in" { return @tr("Sign in"); }
+        if row.key == "device-player" { return @tr("Player"); }
+        if row.key == "customize" { return @tr("Customize…"); }
+        if row.key == "controller-heading" { return @tr("Controller options"); }
+        if row.key == "nintendo-labels" { return @tr("Match button labels on Nintendo systems"); }
+        if row.key == "stick-dpad" { return @tr("Left stick also moves the D-pad"); }
+        if row.key == "shortcuts" { return @tr("Shortcuts"); }
+        if row.key == "clear-images" { return @tr("Clear image cache"); }
+        if row.key == "library-heading" || row.key == "library-folder" { return @tr("RomM's library on this computer"); }
+        if row.key == "library-clear" { return @tr("Clear"); }
+        return "";
+    }
+
+    pure function detail(row: TvSettingRow) -> string {
+        if row.key == "device" && row.active { return @tr("Button pressed"); }
+        if row.detail != "" { return row.detail; }
+        if row.key == "pause-unfocused" { return @tr("Switching to another window pauses the game. Coming back resumes it."); }
+        if row.key == "resume" { return @tr("Starting a game continues from the automatic save made when you last quit it."); }
+        if row.key == "fullscreen" { return @tr("Press F11 in a game to switch at any time."); }
+        if row.key == "split-fullscreen" { return @tr("Each screen fills a display. When off, both screens share one."); }
+        if row.key == "ui-scale" { return @tr("Makes text and controls in this window larger."); }
+        if row.key == "tv-mode" { return @tr("Starts RomP full screen, for playing from the sofa with a controller."); }
+        if row.key == "tv-scale" { return @tr("How large text and covers are in TV mode."); }
+        if row.key == "language" { return @tr("Some text changes once you leave this screen."); }
+        if row.key == "appearance" { return @tr("Light or dark, or the same as your system."); }
+        if row.key == "check-updates" { return @tr("Once a day, RomP asks GitHub for its newest version, and tells you when there is one."); }
+        if row.key == "pair-again" { return @tr("Approve this device again, for example after an update that needs new permissions."); }
+        if row.key == "accept-installs" { return @tr("Choose this device under Install on device in RomM, and it downloads the game straight away."); }
+        if row.key == "sign-out" { return @tr("Signs this device out and clears the library list. Downloaded files stay on disk."); }
+        if row.key == "ra-signed-in-as" { return @tr("Games with achievements show them as you play. RomP keeps a sign-in token, not your password."); }
+        if row.key == "ra-hardcore" { return @tr("Earns hardcore achievements. Loading save states and continuing where you left off are off while it's on. Takes effect the next time you start a game."); }
+        if row.key == "ra-popups" { return @tr("Quiet shows unlocks and keeps progress to milestones. Everything else, or everything when off, is a brief note in the corner."); }
+        if row.key == "ra-corner" { return @tr("Where popups and notes appear over the game."); }
+        if row.key == "ra-sign-in" || row.key == "ra-username" || row.key == "ra-password" { return @tr("Earn achievements while you play. RomP keeps a sign-in token, not your password."); }
+        if row.key == "nintendo-labels" { return @tr("On other controllers, the button labelled A presses A instead of the one in its place on a Nintendo pad."); }
+        if row.key == "stick-dpad" { return @tr("Handy for games made for a D-pad."); }
+        if row.key == "library-folder" { return @tr("Only for when this computer can open RomM's library folder itself: RomM runs here, or its library is mounted here. Choose the folder that holds RomM's roms folder, and games found in it play from there instead of being downloaded. RomP only reads that folder, and its own downloads stay where they are. Emulators run in RomP's sandbox, which stops them writing there on macOS and, as far as the system allows, on Windows and Linux."); }
+        return "";
+    }
+
+    pure function value(row: TvSettingRow) -> string {
+        if row.kind == "switch" { return row.on ? @tr("On") : @tr("Off"); }
+        if row.key == "signed-in-as" && row.value == "" { return @tr("Unknown"); }
+        if row.key == "server" && root.offline { return row.value + "  ·  " + @tr("Offline"); }
+        if row.kind == "text" && row.value == "" { return @tr("Not set"); }
+        return row.value;
+    }
+
+    Rectangle { background: Theme.background; }
+    VerticalLayout {
+        padding-left: 48px;
+        padding-right: 48px;
+        padding-top: 24px;
+        padding-bottom: 64px;
+        spacing: 18px;
+        HorizontalLayout {
+            height: 48px;
+            Text { text: @tr("Settings"); font-size: Theme.font-heading; font-weight: 800; color: Theme.text-strong; vertical-alignment: center; horizontal-alignment: Locale.start; horizontal-stretch: 1; }
+            Text { text: root.clock; font-size: Theme.font-subtitle; color: Theme.text-secondary; vertical-alignment: center; }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            sections := Rectangle {
+                x: Locale.rtl ? parent.width - self.width : 0;
+                width: 280px;
+                height: 6 * (root.row-height + 4px) + 16px;
+                border-radius: Theme.radius-large;
+                background: Theme.surface-raised;
+                for i in 6: Rectangle {
+                    x: 8px;
+                    y: 8px + i * (root.row-height + 4px);
+                    width: parent.width - 16px;
+                    height: root.row-height;
+                    border-radius: Theme.radius;
+                    background: i != root.section ? transparent : root.in-rows ? Theme.surface-selected : Theme.accent;
+                    Text {
+                        x: 18px;
+                        width: parent.width - 36px;
+                        text: root.section-name(i);
+                        font-size: Theme.font-subtitle;
+                        font-weight: i == root.section ? 700 : 500;
+                        color: i != root.section ? Theme.text-secondary : root.in-rows ? Theme.text-strong : Theme.accent-foreground;
+                        horizontal-alignment: Locale.start;
+                        vertical-alignment: center;
+                    }
+                    accessible-role: tab;
+                    accessible-label: root.section-name(i);
+                    TouchArea { clicked => { root.section-clicked(i); } }
+                }
+            }
+            VerticalLayout {
+                x: Locale.rtl ? 0 : sections.width + 32px;
+                width: parent.width - sections.width - 32px;
+                spacing: 10px;
+                Text {
+                    text: root.page != "" ? root.section-name(root.section) + "  ›  " + root.page : root.section-name(root.section);
+                    font-size: Theme.font-title;
+                    font-weight: 700;
+                    color: Theme.text-strong;
+                    horizontal-alignment: Locale.start;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.subtitle(root.section);
+                    font-size: Theme.font-body-large;
+                    color: Theme.text-secondary;
+                    horizontal-alignment: Locale.start;
+                    wrap: word-wrap;
+                }
+                Rectangle { height: 1px; background: Theme.divider; }
+                list := Flickable {
+                    vertical-stretch: 1;
+                    interactive: false;
+                    content-height: root.rows.length * root.row-height;
+                    content-y: -max(0, min(root.focus-row - floor(root.visible-rows / 2), root.rows.length - root.visible-rows)) * root.row-height;
+                    animate content-y { duration: 150ms; easing: ease-out; }
+                    for row[i] in root.rows: Rectangle {
+                        property <bool> focused: root.in-rows && i == root.focus-row;
+                        y: i * root.row-height;
+                        height: root.row-height - 4px;
+                        border-radius: Theme.radius;
+                        background: self.focused ? Theme.surface-selected : row.active ? Theme.accent-soft-strong : transparent;
+                        border-width: self.focused ? 2px : 0;
+                        border-color: Theme.accent;
+                        if row.kind == "heading": Text {
+                            x: 18px;
+                            y: parent.height - self.height - 6px;
+                            width: parent.width - 36px;
+                            text: root.label(row);
+                            font-size: Theme.font-body-large;
+                            font-weight: 700;
+                            color: Theme.text-muted;
+                            horizontal-alignment: Locale.start;
+                        }
+                        if row.kind != "heading": HorizontalLayout {
+                            padding-left: 18px;
+                            padding-right: 18px;
+                            spacing: 16px;
+                            opacity: row.enabled ? 1 : 0.45;
+                            if !Locale.rtl: Text {
+                                text: root.label(row);
+                                font-size: Theme.font-subtitle;
+                                font-weight: root.in-rows && i == root.focus-row ? 600 : 500;
+                                color: row.danger ? Theme.danger : row.kind == "info" ? Theme.text-secondary : Theme.text-strong;
+                                vertical-alignment: center;
+                                horizontal-alignment: left;
+                                horizontal-stretch: 1;
+                                overflow: elide;
+                            }
+                            HorizontalLayout {
+                                horizontal-stretch: 0;
+                                spacing: 12px;
+                                if row.kind == "slider": Rectangle {
+                                    width: 36px;
+                                    Text { text: "‹"; font-size: Theme.font-title; color: Theme.text-secondary; }
+                                    TouchArea { clicked => { root.step-clicked(i, -1); } }
+                                }
+                                Text {
+                                    text: root.value(row);
+                                    max-width: 420px;
+                                    font-size: Theme.font-subtitle;
+                                    font-weight: row.kind == "switch" && row.on ? 700 : 500;
+                                    color: row.kind == "switch" && row.on ? Theme.accent-text : row.kind == "info" ? Theme.text-muted : Theme.text-secondary;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                                if row.kind == "slider": Rectangle {
+                                    width: 36px;
+                                    Text { text: "›"; font-size: Theme.font-title; color: Theme.text-secondary; }
+                                    TouchArea { clicked => { root.step-clicked(i, 1); } }
+                                }
+                                if row.kind == "choice" || row.kind == "submenu": Text {
+                                    text: Locale.rtl ? "‹" : "›";
+                                    font-size: Theme.font-title;
+                                    color: Theme.text-muted;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            if Locale.rtl: Text {
+                                text: root.label(row);
+                                font-size: Theme.font-subtitle;
+                                font-weight: root.in-rows && i == root.focus-row ? 600 : 500;
+                                color: row.danger ? Theme.danger : row.kind == "info" ? Theme.text-secondary : Theme.text-strong;
+                                vertical-alignment: center;
+                                horizontal-alignment: right;
+                                horizontal-stretch: 1;
+                                overflow: elide;
+                            }
+                        }
+                        accessible-role: list-item;
+                        accessible-label: root.label(row);
+                        accessible-value: root.value(row);
+                        if row.kind != "heading" && row.kind != "slider": TouchArea { clicked => { root.row-clicked(i); } }
+                    }
+                }
+                Text {
+                    height: 56px;
+                    text: root.in-rows ? root.detail(root.current) : "";
+                    font-size: Theme.font-body-large;
+                    color: root.current.key == "library-folder" && root.current.detail != "" ? Theme.warning : Theme.text-secondary;
+                    horizontal-alignment: Locale.start;
+                    wrap: word-wrap;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+
+    if root.choices-open: Rectangle {
+        background: Theme.scrim;
+        TouchArea { clicked => { root.choices-closed(); } }
+        Rectangle {
+            width: min(parent.width - 96px, 560px);
+            height: choices-column.preferred-height;
+            border-radius: Theme.radius-large;
+            background: Theme.surface-raised;
+            drop-shadow-blur: 30px;
+            drop-shadow-color: Theme.shadow;
+            TouchArea { }
+            choices-column := VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                Text { text: root.label(root.current); font-size: Theme.font-title; font-weight: 700; color: Theme.text-strong; horizontal-alignment: Locale.start; overflow: elide; }
+                TvList {
+                    rows: root.choices;
+                    focus-index: root.choice-focus;
+                    clicked(i) => { root.choice-clicked(i); }
+                }
+            }
+        }
+    }
+
+    if root.editing != "": Rectangle {
+        background: Theme.scrim;
+        TouchArea { clicked => { root.editing-closed(); } }
+        Rectangle {
+            y: 96px;
+            width: min(parent.width - 96px, 640px);
+            height: editing-column.preferred-height;
+            border-radius: Theme.radius-large;
+            background: Theme.surface-raised;
+            TouchArea { }
+            editing-column := VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                Text { text: root.label(root.current); font-size: Theme.font-title; font-weight: 700; color: Theme.text-strong; horizontal-alignment: Locale.start; }
+                field := TextField {
+                    opens-keyboard: true;
+                    text: root.editing-text;
+                    input-type: root.editing == "ra-password" ? InputType.password : InputType.text;
+                    accepted => { root.text-entered(root.editing, self.text); }
+                    init => { self.focus(); }
+                }
+            }
+        }
+    }
+}
