@@ -2367,6 +2367,7 @@ component SettingsPage inherits FocusScope {
     in-out property <bool> pause-unfocused;
     in-out property <bool> resume;
     in-out property <bool> fullscreen;
+    in-out property <bool> split-fullscreen;
     in-out property <bool> check-updates;
     in-out property <bool> accept-installs;
     in-out property <float> volume;
@@ -2466,6 +2467,12 @@ component SettingsPage inherits FocusScope {
                                 label: @tr("Start games in full screen");
                                 detail: @tr("Press F11 in a game to switch at any time.");
                                 Switch { checked <=> root.fullscreen; toggled => { root.prefs-changed(); } }
+                            }
+                            SettingRow {
+                                divider: true;
+                                label: @tr("Use two displays for Nintendo DS games in full screen");
+                                detail: @tr("Each screen fills a display. When off, both screens share one.");
+                                Switch { checked <=> root.split-fullscreen; toggled => { root.prefs-changed(); } }
                             }
                             SettingRow {
                                 divider: true;
@@ -3524,6 +3531,7 @@ export component AppWindow inherits Window {
     in-out property <bool> pref-pause-unfocused;
     in-out property <bool> pref-resume;
     in-out property <bool> pref-fullscreen;
+    in-out property <bool> pref-split-fullscreen;
     in-out property <bool> pref-check-updates;
     in-out property <bool> pref-accept-installs;
     in-out property <float> pref-volume;
@@ -3999,6 +4007,7 @@ export component AppWindow inherits Window {
             pause-unfocused <=> root.pref-pause-unfocused;
             resume <=> root.pref-resume;
             fullscreen <=> root.pref-fullscreen;
+            split-fullscreen <=> root.pref-split-fullscreen;
             check-updates <=> root.pref-check-updates;
             accept-installs <=> root.pref-accept-installs;
             volume <=> root.pref-volume;

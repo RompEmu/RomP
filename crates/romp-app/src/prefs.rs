@@ -10,6 +10,8 @@ pub struct Preferences {
     pub pause_unfocused: bool,
     pub resume: bool,
     pub fullscreen: bool,
+    /// In full screen, a game with two screens fills two displays, in place of one with both.
+    pub split_fullscreen: bool,
     pub volume: u8,
     pub ui_scale: u8,
     /// How much RetroAchievements shows over games: an index into `popups::LEVELS`.
@@ -35,6 +37,7 @@ impl Default for Preferences {
             pause_unfocused: true,
             resume: true,
             fullscreen: false,
+            split_fullscreen: false,
             volume: 100,
             ui_scale: 100,
             achievement_popups: 1,
@@ -109,6 +112,7 @@ mod tests {
         let p = Preferences::default();
         assert!(p.pause_unfocused && p.resume);
         assert!(!p.fullscreen);
+        assert!(!p.split_fullscreen, "one display is what most people have");
         assert_eq!(p.volume, 100);
         assert!(p.check_updates);
     }

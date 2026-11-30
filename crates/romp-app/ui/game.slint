@@ -534,6 +534,9 @@ export component GameWindow inherits Window {
     callback open-controllers();
     callback quit();
     in property <image> frame;
+    /// The game's art, blurred, behind a picture too narrow to fill the window.
+    in property <image> backdrop;
+    in property <bool> backdrop-shown;
     in property <float> aspect: 4 / 3;
     in property <string> status;
     in property <string> look-label;
@@ -607,6 +610,16 @@ export component GameWindow inherits Window {
             return root.key-event(event.text, false, false, event.modifiers) ? EventResult.accept : EventResult.reject;
         }
 
+        if root.backdrop-shown: Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.backdrop;
+            image-fit: cover;
+        }
+        // Darkest beside the game, so the art never competes with it.
+        if root.backdrop-shown: Rectangle {
+            background: @linear-gradient(90deg, #00000099 0%, #000000e0 36%, #000000e0 64%, #00000099 100%);
+        }
         frame := Image {
             source: root.frame;
             image-fit: fill;

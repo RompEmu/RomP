@@ -62,6 +62,8 @@ pub struct GameOptions {
     pub first_frame: Box<dyn Fn()>,
     pub options: Vec<(String, String)>,
     pub split_screens: bool,
+    /// The game's art, for behind both screens when they share a window.
+    pub backdrop: Option<std::path::PathBuf>,
     pub gamepads: Rc<RefCell<Gamepads>>,
     pub players: Rc<RefCell<Assignments>>,
     pub prefs: Preferences,
@@ -180,6 +182,7 @@ pub fn run(
             first_frame: Box::new(|| {}),
             options: Vec::new(),
             split_screens: false,
+            backdrop: None,
             gamepads: Rc::new(RefCell::new(Gamepads::new())),
             players: Rc::default(),
             prefs: Preferences::default(),
@@ -233,6 +236,11 @@ fn died_early_on_vulkan(
 struct Game {
     session: RefCell<Session>,
     windows: Vec<GameWindow>,
+    /// Both screens show in the first window, and the second is hidden.
+    stacked: Cell<bool>,
+    split_fullscreen: bool,
+    /// The picture on screen is to be shown again, as its windows changed.
+    redraw: Cell<bool>,
     shading: Vec<Rc<RefCell<crate::shading::Shading>>>,
     look: RefCell<Option<LookOptions>>,
     look_open: Cell<bool>,
@@ -537,10 +545,30 @@ impl Game {
     }
 
     fn toggle_fullscreen(&self) {
-        let window = self.primary().window();
-        let fullscreen = !window.is_fullscreen();
-        window.set_fullscreen(fullscreen);
-        self.primary().set_fullscreen(fullscreen);
+        self.set_fullscreen(!self.primary().window().is_fullscreen());
+    }
+
+    /// Two windows can't both fill one display, so there both screens share the first window,
+    /// unless each is to fill a display of its own.
+    fn set_fullscreen(&self, fullscreen: bool) {
+        let primary = self.primary();
+        primary.window().set_fullscreen(fullscreen);
+        primary.set_fullscreen(fullscreen);
+        let Some(second) = self.windows.get(1) else {
+            return;
+        };
+        if self.split_fullscreen {
+            second.window().set_fullscreen(fullscreen);
+            return;
+        }
+        self.stacked.set(fullscreen);
+        self.redraw.set(true);
+        primary.set_backdrop_shown(fullscreen);
+        let _ = if fullscreen {
+            second.hide()
+        } else {
+            second.show()
+        };
     }
 
     /// Saves the frame on screen off the UI thread; `screenshot_saved` picks up the result.
@@ -1400,6 +1428,9 @@ pub fn launch(
     }
     ui.set_has_menu(true);
     ui.set_status(tr!("Starting…").into());
+    let backdrop = opts.backdrop.as_deref().and_then(blurred);
+    ui.set_backdrop_shown(backdrop.is_some() && !opts.split_screens);
+    ui.set_backdrop(backdrop.unwrap_or_default());
     let mut windows = vec![ui];
     if opts.split_screens {
         let window = GameWindow::new()?;
@@ -1444,6 +1475,9 @@ pub fn launch(
             look_open: Cell::new(false),
             look_focus: Cell::new(0),
             windows,
+            stacked: Cell::new(false),
+            split_fullscreen: opts.prefs.split_fullscreen,
+            redraw: Cell::new(false),
             controls: RefCell::new(Controls::default()),
             paused: Cell::new(false),
             menu_open: Cell::new(false),
@@ -1606,7 +1640,7 @@ pub fn launch(
             let mut fresh = false;
             let events = {
                 let session = game.session.borrow();
-                if let Some(info) = session.frames.read_into(last_seq, &mut buf) {
+                let arrived = session.frames.read_into(last_seq, &mut buf).map(|info| {
                     last_seq = info.seq;
                     fresh = true;
                     frame_count = frame_count.wrapping_add(1);
@@ -1614,9 +1648,22 @@ pub fn launch(
                         frame_shown = true;
                         first_frame();
                     }
+                    FrameShape {
+                        width: info.width,
+                        height: info.height,
+                        aspect: info.aspect,
+                    }
+                });
+                let again = game.redraw.take();
+                let last = shown.map(|(width, height, aspect)| FrameShape {
+                    width,
+                    height,
+                    aspect,
+                });
+                if let Some(info) = arrived.or(last.filter(|_| again)) {
                     shown = Some((info.width, info.height, info.aspect));
                     match (
-                        game.windows.get(1),
+                        game.windows.get(1).filter(|_| !game.stacked.get()),
                         split_frame(&buf, info.width, info.height),
                     ) {
                         (Some(bottom), Some((top_half, bottom_half, half))) => {
@@ -1796,12 +1843,11 @@ pub fn launch(
     let ui = game.primary();
     ui.show()?;
     crate::scale::track(ui);
-    if opts.prefs.fullscreen {
-        ui.window().set_fullscreen(true);
-        ui.set_fullscreen(true);
-    }
     if let Some(window) = game.windows.get(1) {
-        window.show()?;
+        // Opening straight into one shared window, the second would only flash by.
+        if !opts.prefs.fullscreen || opts.prefs.split_fullscreen {
+            window.show()?;
+        }
         crate::scale::track(window);
         if saved(1).is_none() {
             let position = ui.window().position();
@@ -1811,6 +1857,9 @@ pub fn launch(
                 position.y,
             ));
         }
+    }
+    if opts.prefs.fullscreen {
+        game.set_fullscreen(true);
     }
     Ok(RunningGame::Core(CoreGame {
         game,
@@ -2122,6 +2171,28 @@ fn flash_for(ui: &GameWindow, text: String, shown_for: Duration) {
             ui.set_status("".into());
         }
     });
+}
+
+struct FrameShape {
+    width: u32,
+    height: u32,
+    aspect: f32,
+}
+
+/// A picture made small and soft, to be stretched over a window as a quiet background.
+fn blurred(path: &std::path::Path) -> Option<Image> {
+    let soft = image::open(path)
+        .ok()?
+        .thumbnail(96, 96)
+        .blur(3.0)
+        .to_rgba8();
+    Some(Image::from_rgba8(
+        SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
+            soft.as_raw(),
+            soft.width(),
+            soft.height(),
+        ),
+    ))
 }
 
 pub fn split_frame(rgba: &[u8], width: u32, height: u32) -> Option<(&[u8], &[u8], u32)> {

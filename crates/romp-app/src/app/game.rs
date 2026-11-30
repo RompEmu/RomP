@@ -550,7 +550,27 @@ impl Controller {
     fn launch_prefs(&self) -> crate::prefs::Preferences {
         let mut prefs = self.prefs.get();
         prefs.fullscreen |= self.tv.get();
+        prefs.split_fullscreen &= !self.tv.get();
         prefs
+    }
+
+    /// The picture to soften behind a game: a screenshot, else its cover, of those already here.
+    fn backdrop_art(&self, detail: &GameDetail) -> Option<PathBuf> {
+        let covers = &self.shared.covers;
+        let cover = |find: &dyn Fn(&str) -> Option<PathBuf>, cover: &Option<String>| {
+            cover.as_deref().and_then(find)
+        };
+        detail
+            .screenshots
+            .first()
+            .and_then(|url| covers.cached_screenshot(detail.id, url))
+            .or_else(|| cover(&|c| covers.cached_large(detail.id, c), &detail.cover_large))
+            .or_else(|| {
+                cover(
+                    &|c| Some(covers.path_for(detail.id, c)).filter(|p| p.exists()),
+                    &detail.cover_small,
+                )
+            })
     }
 
     fn resumable(&self, detail: &GameDetail) -> bool {
@@ -1568,7 +1588,10 @@ impl Controller {
                     options
                 }
             },
-            split_screens: core.id == "melondsds",
+            split_screens: core.id == "melondsds" && !self.tv.get(),
+            backdrop: (core.id == "melondsds")
+                .then(|| self.backdrop_art(&detail))
+                .flatten(),
             gamepads: self.gamepads.clone(),
             players: self.players.clone(),
             prefs,

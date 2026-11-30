@@ -480,6 +480,14 @@ msgid "Press F11 in a game to switch at any time."
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+msgid "Use two displays for Nintendo DS games in full screen"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Each screen fills a display. When off, both screens share one."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "Game volume"
 msgstr ""
 
