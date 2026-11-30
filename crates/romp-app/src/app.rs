@@ -628,6 +628,9 @@ impl Controller {
             handled
         });
         ui.on_big_picture_game_button(|id| with_controller(|c| c.big_picture_game_button(id)));
+        ui.on_big_picture_game_panel_closed(|| {
+            with_controller(|c| c.big_picture_game_panel_closed())
+        });
         ui.on_big_picture_game_panel_clicked(|i| {
             with_controller(|c| c.big_picture_game_panel_clicked(i.max(0) as usize));
         });

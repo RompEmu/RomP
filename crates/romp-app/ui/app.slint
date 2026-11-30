@@ -3886,6 +3886,7 @@ export component AppWindow inherits Window {
     callback big-picture-power-closed();
     callback big-picture-game-button(int);
     callback big-picture-game-panel-clicked(int);
+    callback big-picture-game-panel-closed();
     callback big-picture-key(string) -> bool;
     callback big-picture-leave-search-field(int);
     in-out property <length> big-picture-pointer-x;
@@ -4515,6 +4516,7 @@ export component AppWindow inherits Window {
             conflict-text: root.conflict-text;
             button-clicked(id) => { root.big-picture-game-button(id); }
             panel-clicked(i) => { root.big-picture-game-panel-clicked(i); }
+            panel-closed => { root.big-picture-game-panel-closed(); }
         }
         if root.screen == 2 && !root.big-picture-grid-open && root.big-picture-tab == 3: BigPictureSearch {
             query <=> root.search;

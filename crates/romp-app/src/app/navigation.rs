@@ -493,12 +493,8 @@ impl Controller {
                 self.big_picture_game_panel_clicked(focus.max(0) as usize);
             } else if button == Y && panel == PANEL_SLOTS {
                 self.big_picture_delete_slot();
-            } else if button == B && panel == PANEL_CONFLICT {
-                self.big_picture_back_from_game();
-            } else if button == B && list {
-                self.close_big_picture_game_list();
             } else if button == B {
-                ui.set_big_picture_game_panel(0);
+                self.big_picture_game_panel_closed();
             }
             return;
         }
