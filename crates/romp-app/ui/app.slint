@@ -3547,6 +3547,7 @@ export component AppWindow inherits Window {
     in-out property <int> tv-tab;
     in property <bool> tv-grid-open;
     in property <bool> tv-search-field;
+    in property <bool> tv-search-typing;
     in property <string> tv-grid-title;
     in property <[TvShelf]> tv-shelves;
     in property <int> tv-row: -1;
@@ -4175,6 +4176,7 @@ export component AppWindow inherits Window {
         if root.screen == 2 && !root.tv-grid-open && root.tv-tab == 3: TvSearch {
             query <=> root.search;
             field-focused: root.tv-search-field && !root.tv-in-bar;
+            typing: root.tv-search-typing;
             rows: root.rows;
             focus-row: root.grid-focus-row;
             edited(text) => { root.search-edited(text); }
