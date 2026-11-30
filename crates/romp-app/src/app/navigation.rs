@@ -7,7 +7,7 @@ use super::{with_controller, Controller, SCREEN_GAME, SCREEN_LIBRARY, SCREEN_SET
 use crate::gamepads::Button;
 use crate::gettext_noop;
 use crate::i18n::translate;
-use crate::input::{A, B, DOWN, L, LEFT, R, RIGHT, START, UP, X, Y};
+use crate::input::{A, B, DOWN, L, LEFT, R, RIGHT, SELECT, START, UP, X, Y};
 use crate::mapping::{default_physical, BUTTONS};
 use crate::navigation::{move_in_grid, Dir};
 use crate::pad_keys::SETTINGS_SECTIONS;
@@ -296,6 +296,7 @@ impl Controller {
                     return;
                 }
                 START => return self.open_settings(),
+                SELECT if view != TvView::Game => return self.open_notifications(),
                 X if view != TvView::Game => return self.tv_tab_clicked(TAB_SEARCH),
                 Y if self.tv_can_surprise(view) => return self.tv_surprise(view),
                 _ => {}
@@ -303,7 +304,7 @@ impl Controller {
         }
         match view {
             TvView::Notifications => {
-                if matches!(button, A | B) {
+                if matches!(button, A | B | SELECT) {
                     ui.set_notifications_open(false);
                 }
             }
@@ -710,11 +711,14 @@ fn tv_hints(view: TvView, family: Family, surprise: bool) -> Vec<Hint> {
     let back = vec![key(family.back())];
     let tabs = vec![key(Button::LeftTrigger), key(Button::RightTrigger)];
     let dice = surprise.then(|| (vec![key(default_physical(Y))], gettext_noop!("Surprise me")));
+    let settings = (vec![key(Button::Start)], gettext_noop!("Settings"));
+    let inbox = (vec![key(Button::Select)], gettext_noop!("Notifications"));
     match view {
         TvView::Home => [
             Some((confirm, gettext_noop!("Open"))),
             dice,
-            Some((vec![key(Button::Start)], gettext_noop!("Settings"))),
+            Some(inbox),
+            Some(settings),
             Some((tabs, gettext_noop!("Switch tabs"))),
         ]
         .into_iter()
@@ -722,13 +726,15 @@ fn tv_hints(view: TvView, family: Family, surprise: bool) -> Vec<Hint> {
         .collect(),
         TvView::Tiles => vec![
             (confirm, gettext_noop!("Open")),
-            (vec![key(Button::Start)], gettext_noop!("Settings")),
+            inbox,
+            settings,
             (tabs, gettext_noop!("Switch tabs")),
         ],
         TvView::Grid | TvView::SearchResults => [
             Some((confirm, gettext_noop!("Open"))),
             Some((back, gettext_noop!("Back"))),
             dice,
+            Some(settings),
             Some((tabs, gettext_noop!("Switch tabs"))),
         ]
         .into_iter()
@@ -736,6 +742,8 @@ fn tv_hints(view: TvView, family: Family, surprise: bool) -> Vec<Hint> {
         .collect(),
         TvView::Bar => vec![
             (confirm, gettext_noop!("Choose")),
+            inbox,
+            settings,
             (tabs, gettext_noop!("Switch tabs")),
         ],
         TvView::Game => tv_game_hints(0, family, false, false),
@@ -931,7 +939,10 @@ mod tests {
                 .map(|(_, action)| action)
                 .collect::<Vec<_>>()
         };
-        assert_eq!(actions(TvView::Home), ["Open", "Settings", "Switch tabs"]);
+        assert_eq!(
+            actions(TvView::Home),
+            ["Open", "Notifications", "Settings", "Switch tabs"]
+        );
         assert_eq!(actions(TvView::Game), ["Choose", "Back", "Favorite"]);
         assert_eq!(actions(TvView::Power), ["Choose", "Close"]);
         assert_eq!(
@@ -950,15 +961,21 @@ mod tests {
         };
         assert_eq!(
             actions(TvView::Home, true),
-            ["Open", "Surprise me", "Settings", "Switch tabs"]
+            [
+                "Open",
+                "Surprise me",
+                "Notifications",
+                "Settings",
+                "Switch tabs"
+            ]
         );
         assert_eq!(
             actions(TvView::Home, false),
-            ["Open", "Settings", "Switch tabs"]
+            ["Open", "Notifications", "Settings", "Switch tabs"]
         );
         assert_eq!(
             actions(TvView::Grid, true),
-            ["Open", "Back", "Surprise me", "Switch tabs"]
+            ["Open", "Back", "Surprise me", "Settings", "Switch tabs"]
         );
         assert!(!actions(TvView::Bar, true).contains(&"Surprise me"));
         assert!(!actions(TvView::Tiles, true).contains(&"Surprise me"));
