@@ -42,9 +42,10 @@ pub enum Id {
     RaUsername,
     RaPassword,
     RaSignIn,
-    Device(usize),
-    DevicePlayer(usize),
-    DeviceCustomize(usize),
+    /// A controller, by its key: its place in the list changes as others come and go.
+    Device(String),
+    DevicePlayer(String),
+    DeviceCustomize(String),
     ControllerHeading,
     NintendoLabels,
     StickDpad,
@@ -186,6 +187,7 @@ impl Row {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Device {
+    pub key: String,
     pub name: String,
     pub detail: String,
     pub player: usize,
@@ -287,7 +289,7 @@ pub fn rows(state: &State, section: usize, page: Option<usize>) -> Vec<Row> {
             switch(Id::Resume, state.resume),
             switch(Id::Fullscreen, state.fullscreen),
             switch(Id::SplitFullscreen, state.split_fullscreen),
-            Row::new(Id::Volume, Kind::Slider(state.volume)).value(&state.volume.to_string()),
+            Row::new(Id::Volume, Kind::Slider(state.volume)).value(&format!("{}%", state.volume)),
             choice(Id::UiScale, state.ui_scale, &state.scales, false),
             switch(Id::TvMode, state.tv_mode),
             choice(Id::TvScale, state.tv_scale, &state.scales, false),
@@ -355,7 +357,7 @@ pub fn rows(state: &State, section: usize, page: Option<usize>) -> Vec<Row> {
                 .iter()
                 .enumerate()
                 .map(|(i, d)| {
-                    let mut row = Row::new(Id::Device(i), Kind::Submenu(i))
+                    let mut row = Row::new(Id::Device(d.key.clone()), Kind::Submenu(i))
                         .label(&d.name)
                         .detail(&d.detail);
                     row.active = d.active;
@@ -378,14 +380,14 @@ pub fn rows(state: &State, section: usize, page: Option<usize>) -> Vec<Row> {
         (PLAYERS, Some(i)) => match state.devices.get(i) {
             Some(device) => vec![
                 Row::new(
-                    Id::DevicePlayer(i),
+                    Id::DevicePlayer(device.key.clone()),
                     Kind::Choice {
                         current: device.player,
                         count: PLAYER_CHOICES,
                         steps: true,
                     },
                 ),
-                action(Id::DeviceCustomize(i)),
+                action(Id::DeviceCustomize(device.key.clone())),
             ],
             None => Vec::new(),
         },
@@ -663,11 +665,13 @@ mod tests {
             volume: 80,
             devices: vec![
                 Device {
+                    key: "pad".into(),
                     name: "Pro Controller".into(),
                     player: 1,
                     ..Device::default()
                 },
                 Device {
+                    key: "keyboard".into(),
                     name: "Keyboard".into(),
                     ..Device::default()
                 },
@@ -782,8 +786,8 @@ mod tests {
         assert_eq!(
             ids(&top),
             [
-                Id::Device(0),
-                Id::Device(1),
+                Id::Device("pad".into()),
+                Id::Device("keyboard".into()),
                 Id::ControllerHeading,
                 Id::NintendoLabels,
                 Id::StickDpad,
@@ -792,7 +796,10 @@ mod tests {
         );
         assert_eq!(
             ids(&rows(&s, PLAYERS, Some(1))),
-            [Id::DevicePlayer(1), Id::DeviceCustomize(1)]
+            [
+                Id::DevicePlayer("keyboard".into()),
+                Id::DeviceCustomize("keyboard".into())
+            ]
         );
         assert_eq!(
             ids(&rows(&s, PLAYERS, Some(SHORTCUTS_PAGE))),
@@ -938,7 +945,7 @@ mod tests {
         let page = rows(&s, PLAYERS, focus.page);
         assert_eq!(
             focus.button(LEFT, &page),
-            Outcome::Press(Press::Step(Id::DevicePlayer(1), -1))
+            Outcome::Press(Press::Step(Id::DevicePlayer("keyboard".into()), -1))
         );
         focus.row = 1;
         assert_eq!(
@@ -961,6 +968,18 @@ mod tests {
         let rebuilt = rows(&s, PLAYERS, None);
         focus.settle(&rebuilt, Some(&kept));
         assert_eq!(rebuilt[focus.row].id, Id::NintendoLabels);
+    }
+
+    #[test]
+    fn focus_stays_on_its_controller_when_an_earlier_one_goes() {
+        let mut s = state();
+        let mut focus = in_rows(PLAYERS);
+        focus.row = 1;
+        let kept = rows(&s, PLAYERS, None)[1].id.clone();
+        s.devices.remove(0);
+        let rebuilt = rows(&s, PLAYERS, None);
+        focus.settle(&rebuilt, Some(&kept));
+        assert_eq!(rebuilt[focus.row].id, Id::Device("keyboard".into()));
     }
 
     #[test]
