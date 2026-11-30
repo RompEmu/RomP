@@ -766,6 +766,7 @@ impl Controller {
         self.nav_card.set(None);
         self.select(key.to_string());
         ui.set_tv_grid_title(title.into());
+        ui.set_tv_grid_consoles(crate::tv::mixes_consoles(key));
         ui.set_tv_grid_open(true);
         ui.set_tv_in_bar(false);
         self.focus_card(Some(0));

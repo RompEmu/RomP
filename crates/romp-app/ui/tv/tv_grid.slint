@@ -7,11 +7,13 @@ export component TvGrid inherits Rectangle {
     in property <[GameRow]> rows;
     in property <int> focus-row;
     in property <string> empty-text;
+    /// Each game names its console: for lists that mix consoles.
+    in property <bool> consoles;
     callback columns-changed(int);
     callback open-game(int);
     property <length> tile: 240px;
     property <length> gap: 22px;
-    property <length> row-height: self.tile / 0.75 + 52px;
+    property <length> row-height: self.tile / 0.75 + (self.consoles ? 72px : 52px);
     property <int> columns: max(1, floor((self.width - 96px + root.gap) / (root.tile + root.gap)));
     changed columns => { root.columns-changed(self.columns); }
     init => { root.columns-changed(self.columns); }
@@ -43,7 +45,7 @@ export component TvGrid inherits Rectangle {
                     x: Locale.rtl ? parent.width - (row.cards.length - i) * (root.tile + root.gap) + root.gap : self.at;
                     y: 6px;
                     width: root.tile;
-                    spacing: 8px;
+                    spacing: 6px;
                     TvCover {
                         height: root.tile / 0.75;
                         game: game;
@@ -54,6 +56,13 @@ export component TvGrid inherits Rectangle {
                         overflow: elide;
                         color: game.focused ? Theme.text-strong : Theme.text-secondary;
                         font-weight: game.focused ? 600 : 400;
+                        horizontal-alignment: Locale.start;
+                    }
+                    if root.consoles: Text {
+                        text: game.platform;
+                        overflow: elide;
+                        color: Theme.text-muted;
+                        font-size: Theme.font-small;
                         horizontal-alignment: Locale.start;
                     }
                 }
