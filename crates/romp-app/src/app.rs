@@ -19,7 +19,7 @@ use crate::covers::Covers;
 use crate::credentials::{FileSecrets, Keychain, SignIns, TokenStore, WithFileFallback};
 use crate::grid::{row_count, row_range, CoverSlots, RecentRows, RECENT_ROWS};
 use crate::restore::{LastView, Observed, Placement, Sidebar, SIDEBAR_KEY, VIEW_KEY, WINDOW_KEY};
-use crate::romm::client::{check_version, server_candidates, Client, Error};
+use crate::romm::client::{check_version, server_candidates, Client, Error, Hello};
 use crate::romm::pairing::{PollStep, Poller};
 use crate::romm::types::{DeviceAuth, PollOutcome, User};
 use crate::store::{GameFilter, GameItem, SortOrder, Store};
@@ -1282,9 +1282,10 @@ async fn begin_pairing(
     };
     let mut last_error =
         tr!("Could not reach the server. Check the address and that RomM is running.");
+    let mut untrusted = false;
     for base in candidates {
         let client = Client::new(base);
-        match client.heartbeat().await {
+        match client.hello().await {
             Ok(hb) => {
                 check_version(&hb.system.version)?;
                 return match client.device_init(&device_id, &name).await {
@@ -1295,9 +1296,18 @@ async fn begin_pairing(
                     Err(e) => Err(tr!("Could not start sign-in: {e}.", e)),
                 };
             }
-            Err(Error::Unreachable) => {}
-            Err(e) => last_error = tr!("That doesn't look like a RomM server ({e}).", e),
+            Err(Hello::Untrusted) => untrusted = true,
+            Err(Hello::Other(Error::Unreachable)) => {}
+            Err(Hello::Other(e)) => {
+                last_error = tr!("That doesn't look like a RomM server ({e}).", e);
+            }
         }
+    }
+    // The address is right and a server is there, which no other failure says as much about.
+    if untrusted {
+        return Err(tr!(
+            "This computer doesn't trust the server's certificate. If the server signed it itself, add it to this computer's trusted certificates."
+        ));
     }
     Err(last_error)
 }

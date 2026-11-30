@@ -18,6 +18,7 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 - The parts of Settings and a game's page scroll all the way to their end when descriptions wrap onto several lines.
 - Mega Drive and Genesis games whose file ends in .md, as No-Intro names them, download and start, instead of failing with "nothing to launch". RomP took them for Markdown readmes. ([#64](https://github.com/RompEmu/RomP/issues/64))
 - Arcade, Neo Geo and CPS games play with FinalBurn Neo, and Commodore 64 tapes open in VICE, instead of FinalBurn Neo reporting missing romsets and VICE failing to open the file. RomP told these emulators a successful seek in files had failed. ([#55](https://github.com/RompEmu/RomP/issues/55), [#56](https://github.com/RompEmu/RomP/issues/56))
+- Signing in to a server whose certificate this computer doesn't trust says so, instead of "Could not reach the server".
 
 ## [0.22.0] - 2026-11-15
 

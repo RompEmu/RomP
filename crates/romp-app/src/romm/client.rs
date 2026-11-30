@@ -24,6 +24,35 @@ pub enum Error {
     Cancelled,
 }
 
+/// Why sign-in's first request to a server failed.
+#[derive(Debug)]
+pub enum Hello {
+    /// The server answered over HTTPS with a certificate this computer doesn't trust.
+    Untrusted,
+    Other(Error),
+}
+
+fn untrusted(error: &(dyn std::error::Error + 'static)) -> bool {
+    if let Some(tls) = error.downcast_ref::<rustls::Error>() {
+        return matches!(tls, rustls::Error::InvalidCertificate(_));
+    }
+    // An io::Error's source skips the error it wraps, which is where rustls's is.
+    let wrapped = error
+        .downcast_ref::<std::io::Error>()
+        .and_then(|io| io.get_ref());
+    wrapped.is_some_and(|inner| untrusted(inner)) || error.source().is_some_and(untrusted)
+}
+
+/// What a status the server answered with means for the request, if it failed.
+fn refusal(status: u16) -> Option<Error> {
+    match status {
+        200..=299 => None,
+        401 => Some(Error::Unauthorized),
+        409 => Some(Error::Conflict),
+        status => Some(Error::Status(status)),
+    }
+}
+
 pub fn server_candidates(input: &str) -> Result<Vec<Url>, String> {
     let input = input.trim().trim_end_matches('/');
     if input.is_empty() {
@@ -194,6 +223,25 @@ impl Client {
 
     pub async fn heartbeat(&self) -> Result<Heartbeat, Error> {
         self.get_json("/api/heartbeat", &[]).await
+    }
+
+    /// The heartbeat as sign-in asks for it, which tells a certificate this computer doesn't
+    /// trust from a server that isn't there.
+    pub async fn hello(&self) -> Result<Heartbeat, Hello> {
+        let req = self.request(reqwest::Method::GET, "/api/heartbeat");
+        let resp = req.send().await.map_err(|e| {
+            tracing::debug!("request failed: {e:?}");
+            match untrusted(&e) {
+                true => Hello::Untrusted,
+                false => Hello::Other(Error::Unreachable),
+            }
+        })?;
+        if let Some(error) = refusal(resp.status().as_u16()) {
+            return Err(Hello::Other(error));
+        }
+        resp.json()
+            .await
+            .map_err(|e| Hello::Other(Error::Decode(e.to_string())))
     }
 
     pub async fn server_time(&self) -> Option<std::time::SystemTime> {
@@ -877,11 +925,9 @@ impl Client {
             tracing::debug!("request failed: {e:?}");
             Error::Unreachable
         })?;
-        match resp.status().as_u16() {
-            200..=299 => Ok(resp),
-            401 => Err(Error::Unauthorized),
-            409 => Err(Error::Conflict),
-            status => Err(Error::Status(status)),
+        match refusal(resp.status().as_u16()) {
+            None => Ok(resp),
+            Some(error) => Err(error),
         }
     }
 
@@ -1617,6 +1663,68 @@ pub(crate) mod tests {
             .is_err());
         let resp = client.download(client.url("/big"), 0).await.unwrap();
         assert_eq!(resp.text().await.unwrap(), "data");
+    }
+
+    /// An HTTPS server whose certificate nobody signed but itself.
+    fn self_signed_server() -> Url {
+        use std::sync::Arc;
+        let key = rcgen::KeyPair::generate().unwrap();
+        let cert = rcgen::CertificateParams::new(vec!["localhost".to_string()])
+            .unwrap()
+            .self_signed(&key)
+            .unwrap();
+        let key = rustls::pki_types::PrivateKeyDer::try_from(key.serialize_der()).unwrap();
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+        let config = rustls::ServerConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![cert.der().clone()], key)
+            .unwrap();
+        let config = Arc::new(config);
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut tls = rustls::ServerConnection::new(config.clone()).unwrap();
+                while tls.is_handshaking() && tls.complete_io(&mut stream).is_ok() {}
+            }
+        });
+        Url::parse(&format!("https://localhost:{port}/")).unwrap()
+    }
+
+    #[tokio::test]
+    async fn hello_tells_an_untrusted_certificate_from_a_server_that_is_not_there() {
+        let client = Client::new(self_signed_server());
+        assert!(matches!(client.hello().await, Err(Hello::Untrusted)));
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        drop(listener);
+        let gone = Client::new(Url::parse(&format!("https://localhost:{port}/")).unwrap());
+        assert!(matches!(
+            gone.hello().await,
+            Err(Hello::Other(Error::Unreachable))
+        ));
+    }
+
+    #[tokio::test]
+    async fn hello_reads_the_heartbeat_and_reports_a_status() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/heartbeat"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "SYSTEM": {"VERSION": "5.3.1"}
+            })))
+            .mount(&server)
+            .await;
+        let hb = Client::new(base_of(&server, "/")).hello().await.unwrap();
+        assert_eq!(hb.system.version, "5.3.1");
+        let elsewhere = Client::new(base_of(&server, "/nothing/"));
+        assert!(matches!(
+            elsewhere.hello().await,
+            Err(Hello::Other(Error::Status(404)))
+        ));
     }
 
     fn save_json(id: i64) -> serde_json::Value {

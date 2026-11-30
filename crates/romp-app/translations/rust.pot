@@ -596,6 +596,10 @@ msgstr ""
 msgid "That doesn't look like a RomM server ({e})."
 msgstr ""
 
+#: crates/romp-app/src/app.rs
+msgid "This computer doesn't trust the server's certificate. If the server signed it itself, add it to this computer's trusted certificates."
+msgstr ""
+
 #: crates/romp-app/src/app/achievements.rs
 msgid "Enter your RetroAchievements username and password."
 msgstr ""
