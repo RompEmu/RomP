@@ -67,11 +67,14 @@ export component TvTiles inherits Rectangle {
     in property <[TvTile]> tiles;
     in property <int> focus-row;
     in property <string> empty-text;
+    /// Tiles carry a square of game covers above their name, as collections do.
+    in property <bool> with-covers;
     callback tile-clicked(string);
     out property <int> columns: 5;
     property <length> gap: 22px;
     property <length> tile-width: (self.width - 96px - (self.columns - 1) * self.gap) / self.columns;
-    property <length> row-height: self.tile-width * 0.62 + self.gap;
+    property <length> tile-height: self.with-covers ? self.tile-width + 68px : self.tile-width * 0.62;
+    property <length> row-height: self.tile-height + self.gap;
 
     VerticalLayout {
         padding-left: 48px;
@@ -97,7 +100,7 @@ export component TvTiles inherits Rectangle {
                 x: Locale.rtl ? parent.width - self.at - self.width : self.at;
                 y: floor(i / root.columns) * root.row-height + 6px;
                 width: root.tile-width;
-                height: root.tile-width * 0.62;
+                height: root.tile-height;
                 border-radius: Theme.radius-large;
                 background: tile.focused ? Theme.surface-selected : Theme.surface-raised;
                 border-width: tile.focused ? 3px : 0;
@@ -108,6 +111,25 @@ export component TvTiles inherits Rectangle {
                     width: parent.width * 0.6;
                     source: tile.image;
                     image-fit: contain;
+                }
+                if root.with-covers: Rectangle {
+                    property <int> side: max(1, round(sqrt(tile.covers.length)));
+                    property <length> cell: (self.width - (self.side - 1) * 3px) / self.side;
+                    x: 8px;
+                    y: 8px;
+                    width: parent.width - 16px;
+                    height: self.width;
+                    border-radius: Theme.radius;
+                    background: Theme.surface-muted;
+                    clip: true;
+                    for art[n] in tile.covers: Image {
+                        x: mod(n, parent.side) * (parent.cell + 3px);
+                        y: floor(n / parent.side) * (parent.cell + 3px);
+                        width: parent.cell;
+                        height: parent.cell;
+                        source: art;
+                        image-fit: cover;
+                    }
                 }
                 VerticalLayout {
                     alignment: end;

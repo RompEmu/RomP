@@ -3544,6 +3544,7 @@ export component AppWindow inherits Window {
     in property <bool> tv-in-bar;
     in property <int> tv-bar-item;
     in property <[TvTile]> tv-tiles;
+    in property <bool> tv-tiles-covers;
     in property <int> tv-tiles-row;
     in property <string> tv-hero-title;
     in property <string> tv-hero-detail;
@@ -4143,6 +4144,7 @@ export component AppWindow inherits Window {
         if root.screen == 2 && !root.tv-grid-open && (root.tv-tab == 1 || root.tv-tab == 2): TvTiles {
             title: root.tv-tab == 1 ? @tr("Consoles") : @tr("Collections");
             tiles: root.tv-tiles;
+            with-covers: root.tv-tiles-covers;
             focus-row: root.tv-tiles-row;
             empty-text: root.tv-tab == 1 ? @tr("No consoles yet.") : @tr("No collections yet.");
             tile-clicked(key) => { root.tv-tile-clicked(key); }
