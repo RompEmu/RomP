@@ -46,6 +46,35 @@ component BarItem inherits Rectangle {
     TouchArea { clicked => { root.clicked(); } }
 }
 
+// On a panel of its own: the hints sit over covers and artwork of any colour.
+export component TvHints inherits Rectangle {
+    in property <[PadHint]> hints;
+    if root.hints.length > 0: Rectangle {
+        y: parent.height - self.height - 16px;
+        x: Locale.rtl ? 40px : parent.width - self.width - 40px;
+        width: min(hint-row.preferred-width, parent.width - 80px);
+        height: 42px;
+        border-radius: 21px;
+        background: Theme.surface-raised;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 18px;
+        drop-shadow-color: Theme.shadow;
+        hint-row := HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 20px;
+            padding-top: 9px;
+            padding-bottom: 9px;
+            spacing: 22px;
+            for hint in root.hints: HorizontalLayout {
+                spacing: 6px;
+                for key in hint.keys: PadBadge { key: key; }
+                Text { text: hint.action; color: Theme.text; font-weight: 500; vertical-alignment: center; }
+            }
+        }
+    }
+}
+
 export component TvShell inherits FocusScope {
     in property <int> tab;
     in property <bool> bar-focused;
@@ -105,31 +134,7 @@ export component TvShell inherits FocusScope {
             @children
         }
     }
-    // On a panel of its own: the hints sit over covers and artwork of any colour.
-    if root.hints.length > 0: Rectangle {
-        y: parent.height - self.height - 16px;
-        x: Locale.rtl ? 40px : parent.width - self.width - 40px;
-        width: min(hint-row.preferred-width, parent.width - 80px);
-        height: 42px;
-        border-radius: 21px;
-        background: Theme.surface-raised;
-        border-width: 1px;
-        border-color: Theme.border;
-        drop-shadow-blur: 18px;
-        drop-shadow-color: Theme.shadow;
-        hint-row := HorizontalLayout {
-            padding-left: 16px;
-            padding-right: 20px;
-            padding-top: 9px;
-            padding-bottom: 9px;
-            spacing: 22px;
-            for hint in root.hints: HorizontalLayout {
-                spacing: 6px;
-                for key in hint.keys: PadBadge { key: key; }
-                Text { text: hint.action; color: Theme.text; font-weight: 500; vertical-alignment: center; }
-            }
-        }
-    }
+    TvHints { hints: root.hints; }
     if root.notifications-open: Rectangle {
         background: Theme.scrim;
         TouchArea { clicked => { root.close-notifications(); } }

@@ -24,6 +24,10 @@ pub(super) struct TvSettings {
     /// The choice row whose list is open, and the choice in focus there.
     choosing: Option<(Id, usize)>,
     editing: Option<Id>,
+    /// Whether the keyboard has been up for the text being edited: once it goes, so does the edit.
+    typing: bool,
+    /// The controller whose page is open; the page follows it through the list.
+    page_device: Option<String>,
     watch: Option<Timer>,
     model: Rc<VecModel<TvSettingRow>>,
 }
@@ -71,6 +75,7 @@ fn state(ui: &crate::AppWindow) -> State {
             .get_settings_devices()
             .iter()
             .map(|d| Device {
+                key: d.key.to_string(),
                 name: d.name.to_string(),
                 detail: d.detail.to_string(),
                 player: index(d.player),
@@ -174,7 +179,11 @@ fn kind_name(kind: &Kind) -> &'static str {
 fn shown_row(ui: &crate::AppWindow, state: &State, row: &Row) -> TvSettingRow {
     let current = match (&row.kind, &row.id) {
         (Kind::Choice { current, .. }, _) => *current,
-        (_, Id::Device(i)) => state.devices.get(*i).map_or(0, |d| d.player),
+        (_, Id::Device(key)) => state
+            .devices
+            .iter()
+            .find(|d| &d.key == key)
+            .map_or(0, |d| d.player),
         _ => 0,
     };
     let value = match &row.id {
@@ -220,6 +229,20 @@ impl Controller {
         let settings = &mut *settings;
         settings.focus.section = index(ui.get_settings_section()) % model::SECTIONS;
         let keep = settings.rows.get(settings.focus.row).map(|r| r.id.clone());
+        match settings.focus.page {
+            Some(i) if settings.focus.section == model::PLAYERS && i != model::SHORTCUTS_PAGE => {
+                match &settings.page_device {
+                    None => settings.page_device = now.devices.get(i).map(|d| d.key.clone()),
+                    Some(key) => {
+                        settings.focus.page = now.devices.iter().position(|d| &d.key == key);
+                    }
+                }
+                if settings.focus.page.is_none() {
+                    settings.page_device = None;
+                }
+            }
+            _ => settings.page_device = None,
+        }
         settings.rows = rows(&now, settings.focus.section, settings.focus.page);
         // A page whose controller or console went away has nothing to show.
         if settings.rows.is_empty() && settings.focus.page.is_some() {
@@ -278,6 +301,16 @@ impl Controller {
             self.tv_settings.borrow_mut().watch = None;
             return;
         }
+        let keyboard = self.osk.borrow().is_open();
+        let abandoned = {
+            let mut settings = self.tv_settings.borrow_mut();
+            let typed = settings.typing;
+            settings.typing = typed || keyboard;
+            settings.editing.is_some() && typed && !keyboard
+        };
+        if abandoned {
+            self.tv_settings_editing_closed();
+        }
         let changed = self.tv_settings.borrow().shown.as_ref() != Some(&state(&ui));
         if changed {
             self.show_tv_settings();
@@ -294,6 +327,7 @@ impl Controller {
             settings.rows.clear();
             settings.choosing = None;
             settings.editing = None;
+            settings.page_device = None;
         }
         if let Some(ui) = self.ui() {
             ui.set_tv_settings_choices_open(false);
@@ -407,7 +441,9 @@ impl Controller {
                 };
                 ui.set_tv_settings_editing_text(text);
                 ui.set_tv_settings_editing(id.key().into());
-                self.tv_settings.borrow_mut().editing = Some(id);
+                let mut settings = self.tv_settings.borrow_mut();
+                settings.editing = Some(id);
+                settings.typing = false;
             }
         }
         self.show_tv_settings();
@@ -457,12 +493,7 @@ impl Controller {
             Id::Appearance => ui.set_pref_appearance(choice),
             Id::RaPopups => ui.set_pref_achievement_popups(choice),
             Id::RaCorner => ui.set_pref_achievement_corner(choice),
-            Id::DevicePlayer(i) => {
-                if let Some(device) = ui.get_settings_devices().row_data(*i) {
-                    ui.invoke_assign_player(device.key, choice);
-                }
-                return;
-            }
+            Id::DevicePlayer(key) => return ui.invoke_assign_player(key.as_str().into(), choice),
             Id::ConsoleOption(g, i) => {
                 let option = ui
                     .get_settings_consoles()
@@ -470,6 +501,8 @@ impl Controller {
                     .and_then(|group| group.options.row_data(*i));
                 if let Some(option) = option {
                     ui.invoke_console_option_changed(option.key, choice);
+                    // The desktop's dropdown remembers what was picked; these rows read the list.
+                    self.show_consoles();
                 }
                 return;
             }
@@ -492,11 +525,7 @@ impl Controller {
             Id::RaSignIn => {
                 ui.invoke_ra_sign_in(ui.get_ra_username_input(), ui.get_ra_password_input());
             }
-            Id::DeviceCustomize(i) => {
-                if let Some(device) = ui.get_settings_devices().row_data(*i) {
-                    ui.invoke_customize(device.key);
-                }
-            }
+            Id::DeviceCustomize(key) => ui.invoke_customize(key.as_str().into()),
             Id::ShortcutsCustomize => ui.invoke_customize(super::settings::SHORTCUTS.into()),
             Id::ClearImages => ui.invoke_clear_images(),
             Id::LibraryClear => ui.invoke_clear_library_folder(),
@@ -563,7 +592,8 @@ impl Controller {
 
     /// A click on one of a slider's arrows.
     pub(super) fn tv_settings_step_clicked(&self, row: usize, by: i32) {
-        let button = if by < 0 {
+        // Mirrored like the D-pad, so an arrow and the direction it points to agree.
+        let button = if (by < 0) != crate::i18n::rtl() {
             crate::input::LEFT
         } else {
             crate::input::RIGHT

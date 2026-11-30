@@ -1,5 +1,6 @@
 import { Locale, Theme } from "../theme.slint";
-import { TvListRow, TvSettingRow } from "../shared.slint";
+import { PadHint, TvListRow, TvSettingRow } from "../shared.slint";
+import { TvHints } from "tv.slint";
 import { TvList } from "tv_list.slint";
 import { TextField } from "../text_field.slint";
 
@@ -22,6 +23,7 @@ export component TvSettings inherits FocusScope {
     in property <string> editing;
     in property <string> editing-text;
     in property <bool> dialog-open;
+    in property <[PadHint]> hints;
     callback key(string) -> bool;
     callback row-clicked(int);
     callback step-clicked(int, int);
@@ -275,18 +277,25 @@ export component TvSettings inherits FocusScope {
                         if row.kind != "heading" && row.kind != "slider": TouchArea { clicked => { root.row-clicked(i); } }
                     }
                 }
+                if root.rows.length == 0 && root.section >= 4: Text {
+                    text: root.section == 4 ? @tr("None of the emulators on this computer has settings yet.") : @tr("Consoles appear here once your library has games for them.");
+                    font-size: Theme.font-subtitle;
+                    color: Theme.text-muted;
+                    horizontal-alignment: Locale.start;
+                    wrap: word-wrap;
+                }
                 Text {
-                    height: 56px;
+                    min-height: 56px;
                     text: root.in-rows ? root.detail(root.current) : "";
                     font-size: Theme.font-body-large;
                     color: root.current.key == "library-folder" && root.current.detail != "" ? Theme.warning : Theme.text-secondary;
                     horizontal-alignment: Locale.start;
                     wrap: word-wrap;
-                    overflow: elide;
                 }
             }
         }
     }
+    TvHints { hints: root.hints; }
 
     if root.choices-open: Rectangle {
         background: Theme.scrim;

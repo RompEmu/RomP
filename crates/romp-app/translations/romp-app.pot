@@ -248,7 +248,6 @@ msgid "Signed in"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
-#: crates/romp-app/ui/app.slint
 msgid "TV mode"
 msgstr ""
 
@@ -448,7 +447,8 @@ msgid "Storage"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
-#: crates/romp-app/ui/app.slint crates/romp-app/ui/tv/tv.slint
+#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Consoles"
 msgstr ""
 
@@ -834,6 +834,7 @@ msgid ""
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "None of the emulators on this computer has settings yet."
 msgstr ""
 
@@ -844,6 +845,7 @@ msgid ""
 "it live, so you can see the difference."
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "Consoles appear here once your library has games for them."
 msgstr ""

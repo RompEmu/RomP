@@ -4011,6 +4011,7 @@ export component AppWindow inherits Window {
             editing: root.tv-settings-editing;
             editing-text: root.tv-settings-editing-text;
             dialog-open: root.dialog-open || root.remap-open;
+            hints: root.osk-open ? [] : root.pad-hints;
             key(text) => { return root.tv-key(text); }
             row-clicked(i) => { root.tv-settings-row-clicked(i); }
             step-clicked(i, by) => { root.tv-settings-step-clicked(i, by); }
@@ -4021,7 +4022,7 @@ export component AppWindow inherits Window {
             editing-closed => { root.tv-settings-editing-closed(); }
         }
         if root.screen == 4 && !root.tv: SettingsPage {
-            back-label: root.tv ? @tr("TV mode") : root.heading;
+            back-label: root.heading;
             open-link(url) => { root.open-url(url); }
             remap-open: root.remap-open;
             section <=> root.settings-section;
@@ -4104,7 +4105,7 @@ export component AppWindow inherits Window {
         reset => { root.remap-reset(); }
         close => { root.remap-close(); }
     }
-    if root.pad-hints.length > 0 && !root.dialog-open && !root.osk-open: Rectangle {
+    if root.pad-hints.length > 0 && !root.dialog-open && !root.osk-open && !(root.tv && root.screen == 4): Rectangle {
         x: Locale.rtl ? 16px : parent.width - self.width - 16px;
         y: parent.height - self.height - 12px;
         width: hints-row.preferred-width;
