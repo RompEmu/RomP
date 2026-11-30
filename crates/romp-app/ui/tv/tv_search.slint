@@ -92,6 +92,7 @@ export component TvSearch inherits FocusScope {
         if root.query != "": TvGrid {
             vertical-stretch: 1;
             title: "";
+            consoles: true;
             rows: root.rows;
             focus-row: root.focus-row;
             empty-text: @tr("No games match.");
