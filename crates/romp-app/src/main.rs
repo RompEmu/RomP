@@ -6,6 +6,7 @@ mod avatar;
 mod awake;
 mod azahar_saves;
 mod big_picture;
+mod big_picture_settings;
 mod bios;
 mod cemu;
 mod channels;
