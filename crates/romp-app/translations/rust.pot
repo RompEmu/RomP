@@ -830,6 +830,14 @@ msgstr ""
 msgid "Change"
 msgstr ""
 
+#: crates/romp-app/src/app/navigation.rs crates/romp-app/src/controllers.rs crates/romp-app/src/mapping.rs crates/romp-app/src/pad_labels.rs
+msgid "Select"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Adjust"
+msgstr ""
+
 #: crates/romp-app/src/app/navigation.rs crates/romp-app/src/app/osk.rs
 msgid "Space"
 msgstr ""
@@ -1064,10 +1072,6 @@ msgstr ""
 
 #: crates/romp-app/src/controllers.rs crates/romp-app/src/mapping.rs
 msgid "Right"
-msgstr ""
-
-#: crates/romp-app/src/controllers.rs crates/romp-app/src/mapping.rs crates/romp-app/src/pad_labels.rs
-msgid "Select"
 msgstr ""
 
 #: crates/romp-app/src/controllers.rs crates/romp-app/src/mapping.rs crates/romp-app/src/pad_labels.rs

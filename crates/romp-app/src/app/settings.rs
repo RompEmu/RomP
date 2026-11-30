@@ -132,8 +132,15 @@ impl Controller {
         ui.set_pref_nintendo_labels(mappings.nintendo_labels);
         ui.set_pref_stick_dpad(mappings.stick_dpad);
         drop(mappings);
+        let reopened = ui.get_screen() == SCREEN_SETTINGS;
         ui.set_screen(SCREEN_SETTINGS);
         self.settings_section_changed(ui.get_settings_section());
+        // A change of language opens Settings again where it is; the focus stays on its row.
+        if reopened {
+            self.show_tv_settings();
+        } else {
+            self.open_tv_settings();
+        }
     }
 
     pub(super) fn open_players(&self) {
