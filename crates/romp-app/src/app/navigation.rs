@@ -1142,7 +1142,7 @@ mod tests {
         assert_eq!(actions(BigPictureView::SearchField), ["Type", "Back"]);
         assert_eq!(
             actions(BigPictureView::SearchResults),
-            ["Open", "Back", "Switch tabs"]
+            ["Open", "Back", "Settings", "Switch tabs"]
         );
     }
 
