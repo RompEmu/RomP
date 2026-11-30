@@ -4339,6 +4339,7 @@ export component AppWindow inherits Window {
             editing: root.big-picture-settings-editing;
             editing-text: root.big-picture-settings-editing-text;
             dialog-open: root.dialog-open || root.remap-open;
+            hints: root.osk-open ? [] : root.pad-hints;
             key(text) => { return root.big-picture-key(text); }
             row-clicked(i) => { root.big-picture-settings-row-clicked(i); }
             step-clicked(i, by) => { root.big-picture-settings-step-clicked(i, by); }
@@ -4349,7 +4350,7 @@ export component AppWindow inherits Window {
             editing-closed => { root.big-picture-settings-editing-closed(); }
         }
         if root.screen == 4 && !root.big-picture: SettingsPage {
-            back-label: root.big-picture ? @tr("Big Picture mode") : root.heading;
+            back-label: root.heading;
             open-link(url) => { root.open-url(url); }
             remap-open: root.remap-open;
             section <=> root.settings-section;
@@ -4446,7 +4447,7 @@ export component AppWindow inherits Window {
         reset => { root.remap-reset(); }
         close => { root.remap-close(); }
     }
-    if root.pad-hints.length > 0 && !root.dialog-open && !root.osk-open: Rectangle {
+    if root.pad-hints.length > 0 && !root.dialog-open && !root.osk-open && !(root.big-picture && root.screen == 4): Rectangle {
         x: Locale.rtl ? 16px : parent.width - self.width - 16px;
         y: parent.height - self.height - 12px;
         width: hints-row.preferred-width;
