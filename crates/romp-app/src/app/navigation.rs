@@ -7,7 +7,7 @@ use super::{with_controller, Controller, SCREEN_GAME, SCREEN_LIBRARY, SCREEN_SET
 use crate::gamepads::Button;
 use crate::gettext_noop;
 use crate::i18n::translate;
-use crate::input::{A, B, DOWN, L, LEFT, R, RIGHT, START, UP, X, Y};
+use crate::input::{A, B, DOWN, L, LEFT, R, RIGHT, SELECT, START, UP, X, Y};
 use crate::mapping::{default_physical, BUTTONS};
 use crate::navigation::{move_in_grid, Dir};
 use crate::pad_keys::SETTINGS_SECTIONS;
@@ -296,6 +296,7 @@ impl Controller {
                     return;
                 }
                 START => return self.open_settings(),
+                SELECT if view != BigPictureView::Game => return self.open_notifications(),
                 X if view != BigPictureView::Game => {
                     return self.big_picture_tab_clicked(TAB_SEARCH)
                 }
@@ -305,7 +306,7 @@ impl Controller {
         }
         match view {
             BigPictureView::Notifications => {
-                if matches!(button, A | B) {
+                if matches!(button, A | B | SELECT) {
                     ui.set_notifications_open(false);
                 }
             }
@@ -722,11 +723,14 @@ fn big_picture_hints(view: BigPictureView, family: Family, surprise: bool) -> Ve
     let back = vec![key(family.back())];
     let tabs = vec![key(Button::LeftTrigger), key(Button::RightTrigger)];
     let dice = surprise.then(|| (vec![key(default_physical(Y))], gettext_noop!("Surprise me")));
+    let settings = (vec![key(Button::Start)], gettext_noop!("Settings"));
+    let inbox = (vec![key(Button::Select)], gettext_noop!("Notifications"));
     match view {
         BigPictureView::Home => [
             Some((confirm, gettext_noop!("Open"))),
             dice,
-            Some((vec![key(Button::Start)], gettext_noop!("Settings"))),
+            Some(inbox),
+            Some(settings),
             Some((tabs, gettext_noop!("Switch tabs"))),
         ]
         .into_iter()
@@ -734,13 +738,15 @@ fn big_picture_hints(view: BigPictureView, family: Family, surprise: bool) -> Ve
         .collect(),
         BigPictureView::Tiles => vec![
             (confirm, gettext_noop!("Open")),
-            (vec![key(Button::Start)], gettext_noop!("Settings")),
+            inbox,
+            settings,
             (tabs, gettext_noop!("Switch tabs")),
         ],
         BigPictureView::Grid | BigPictureView::SearchResults => [
             Some((confirm, gettext_noop!("Open"))),
             Some((back, gettext_noop!("Back"))),
             dice,
+            Some(settings),
             Some((tabs, gettext_noop!("Switch tabs"))),
         ]
         .into_iter()
@@ -748,6 +754,8 @@ fn big_picture_hints(view: BigPictureView, family: Family, surprise: bool) -> Ve
         .collect(),
         BigPictureView::Bar => vec![
             (confirm, gettext_noop!("Choose")),
+            inbox,
+            settings,
             (tabs, gettext_noop!("Switch tabs")),
         ],
         BigPictureView::Game => big_picture_game_hints(0, family, false, false),
@@ -956,7 +964,7 @@ mod tests {
         };
         assert_eq!(
             actions(BigPictureView::Home),
-            ["Open", "Settings", "Switch tabs"]
+            ["Open", "Notifications", "Settings", "Switch tabs"]
         );
         assert_eq!(
             actions(BigPictureView::Game),
@@ -979,15 +987,21 @@ mod tests {
         };
         assert_eq!(
             actions(BigPictureView::Home, true),
-            ["Open", "Surprise me", "Settings", "Switch tabs"]
+            [
+                "Open",
+                "Surprise me",
+                "Notifications",
+                "Settings",
+                "Switch tabs"
+            ]
         );
         assert_eq!(
             actions(BigPictureView::Home, false),
-            ["Open", "Settings", "Switch tabs"]
+            ["Open", "Notifications", "Settings", "Switch tabs"]
         );
         assert_eq!(
             actions(BigPictureView::Grid, true),
-            ["Open", "Back", "Surprise me", "Switch tabs"]
+            ["Open", "Back", "Surprise me", "Settings", "Switch tabs"]
         );
         assert!(!actions(BigPictureView::Bar, true).contains(&"Surprise me"));
         assert!(!actions(BigPictureView::Tiles, true).contains(&"Surprise me"));
