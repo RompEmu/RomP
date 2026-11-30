@@ -287,10 +287,11 @@ pub fn rows(state: &State, section: usize, page: Option<usize>) -> Vec<Row> {
         (GENERAL, _) => vec![
             switch(Id::PauseUnfocused, state.pause_unfocused),
             switch(Id::Resume, state.resume),
-            switch(Id::Fullscreen, state.fullscreen),
-            switch(Id::SplitFullscreen, state.split_fullscreen),
+            // TV mode always plays full screen in one window, at its own size.
+            switch(Id::Fullscreen, state.fullscreen).enabled(false),
+            switch(Id::SplitFullscreen, state.split_fullscreen).enabled(false),
             Row::new(Id::Volume, Kind::Slider(state.volume)).value(&format!("{}%", state.volume)),
-            choice(Id::UiScale, state.ui_scale, &state.scales, false),
+            choice(Id::UiScale, state.ui_scale, &state.scales, false).enabled(false),
             switch(Id::TvMode, state.tv_mode),
             choice(Id::TvScale, state.tv_scale, &state.scales, false),
             choice(Id::Language, state.language, &state.languages, false),
@@ -765,6 +766,20 @@ mod tests {
         let rows = rows(&s, ACCOUNT, None);
         let row = rows.iter().find(|r| r.id == Id::RaPassword).unwrap();
         assert_eq!(row.value, "•••••••");
+    }
+
+    #[test]
+    fn settings_for_desktop_mode_cannot_be_changed_from_the_tv() {
+        let rows = rows(&state(), GENERAL, None);
+        for id in [Id::Fullscreen, Id::SplitFullscreen, Id::UiScale] {
+            let at = rows.iter().position(|r| r.id == id).unwrap();
+            assert!(!rows[at].enabled);
+            let mut focus = in_rows(GENERAL);
+            focus.row = at;
+            assert_eq!(focus.button(A, &rows), Outcome::Nothing);
+            assert_eq!(focus.button(RIGHT, &rows), Outcome::Nothing);
+        }
+        assert!(rows.iter().find(|r| r.id == Id::TvScale).unwrap().enabled);
     }
 
     #[test]

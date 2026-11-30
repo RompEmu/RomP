@@ -2644,7 +2644,7 @@ component SettingsPage inherits FocusScope {
                                 detail: @tr("Disc games kept in a zip or .7z start faster after the first time. An unpacked disc takes as much room as the disc itself.");
                                 Switch { checked <=> root.keep-unpacked-discs; toggled => { root.prefs-changed(); } }
                                 label: @tr("Use two displays for Nintendo DS games in full screen");
-                                detail: @tr("Each screen fills a display. When off, both screens share one.");
+                                detail: @tr("Each screen fills a display. When off, and always in TV mode, both screens share one.");
                                 Switch { checked <=> root.split-fullscreen; toggled => { root.prefs-changed(); } }
                             }
                             SettingRow {
