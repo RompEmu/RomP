@@ -13,7 +13,7 @@ export component TvGrid inherits Rectangle {
     callback open-game(int);
     property <length> tile: 240px;
     property <length> gap: 22px;
-    property <length> row-height: self.tile / 0.75 + (self.consoles ? 72px : 52px);
+    property <length> row-height: self.tile / 0.75 + (self.consoles ? 68px : 52px);
     property <int> columns: max(1, floor((self.width - 96px + root.gap) / (root.tile + root.gap)));
     changed columns => { root.columns-changed(self.columns); }
     init => { root.columns-changed(self.columns); }
@@ -51,19 +51,24 @@ export component TvGrid inherits Rectangle {
                         game: game;
                         clicked => { root.open-game(game.id); }
                     }
-                    Text {
-                        text: game.title;
-                        overflow: elide;
-                        color: game.focused ? Theme.text-strong : Theme.text-secondary;
-                        font-weight: game.focused ? 600 : 400;
-                        horizontal-alignment: Locale.start;
-                    }
-                    if root.consoles: Text {
-                        text: game.platform;
-                        overflow: elide;
-                        color: Theme.text-muted;
-                        font-size: Theme.font-small;
-                        horizontal-alignment: Locale.start;
+                    // Kept together at the top: the layout would otherwise share out the spare height.
+                    VerticalLayout {
+                        alignment: start;
+                        spacing: 2px;
+                        Text {
+                            text: game.title;
+                            overflow: elide;
+                            color: game.focused ? Theme.text-strong : Theme.text-secondary;
+                            font-weight: game.focused ? 600 : 400;
+                            horizontal-alignment: Locale.start;
+                        }
+                        if root.consoles: Text {
+                            text: game.platform;
+                            overflow: elide;
+                            color: Theme.text-muted;
+                            font-size: Theme.font-small;
+                            horizontal-alignment: Locale.start;
+                        }
                     }
                 }
             }
