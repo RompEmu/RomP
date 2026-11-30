@@ -1,5 +1,5 @@
 import { Locale, Row, Theme } from "theme.slint";
-import { Fact, GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey, Shot, FoundServer, TvKey, TvKeyRow, TvListRow, TvPowerItem, TvShelf, TvTile } from "shared.slint";
+import { Fact, GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey, Shot, FoundServer, TvKey, TvKeyRow, TvListRow, TvPowerItem, TvSettingRow, TvShelf, TvTile } from "shared.slint";
 import { FocusRing, FocusTrap, KeyActivator } from "focus.slint";
 import { Pad } from "pad.slint";
 import { TextField } from "text_field.slint";
@@ -12,6 +12,7 @@ import { TvGrid, TvTiles } from "tv/tv_grid.slint";
 import { TvGame } from "tv/tv_game.slint";
 import { TvPower } from "tv/tv_power.slint";
 import { TvSearch } from "tv/tv_search.slint";
+import { TvSettings } from "tv/tv_settings.slint";
 import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, ProgressIndicator, ScrollView, Slider, Spinner, Switch } from "std-widgets.slint";
 
 export struct SidebarEntry { header: bool, key: string, name: string, initial: string, count: int, icon: image, has-icon: bool, tint: bool, glyph: string, expanded: bool, can-add: bool, editable: bool, note: bool }
@@ -3429,7 +3430,7 @@ component AboutDialog inherits Rectangle {
     }
 }
 
-export { FoundServer, Fact, GameCard, GameRow, NotificationRow, PadHint, PadKey, Shot, TvKey, TvKeyRow, TvListRow, TvPowerItem, TvShelf, TvTile }
+export { FoundServer, Fact, GameCard, GameRow, NotificationRow, PadHint, PadKey, Shot, TvKey, TvKeyRow, TvListRow, TvPowerItem, TvSettingRow, TvShelf, TvTile }
 
 export component AppWindow inherits Window {
     default-font-family: Locale.font;
@@ -3552,6 +3553,28 @@ export component AppWindow inherits Window {
     in property <bool> tv-in-bar;
     in property <int> tv-bar-item;
     in property <[TvTile]> tv-tiles;
+    in property <[TvSettingRow]> tv-settings-rows;
+    in property <bool> tv-settings-in-rows;
+    in property <int> tv-settings-row;
+    in property <string> tv-settings-page;
+    in property <bool> tv-settings-choices-open;
+    in property <[TvListRow]> tv-settings-choices;
+    in property <int> tv-settings-choice-focus;
+    in property <string> tv-settings-editing;
+    in property <string> tv-settings-editing-text;
+    // The names of choices whose words are this file's, for the TV Settings rows Rust builds.
+    public pure function tv-choice-name(key: string, i: int) -> string {
+        if key == "appearance" { return i == 0 ? @tr("System") : i == 1 ? @tr("Light") : @tr("Dark"); }
+        return i == 0 ? @tr("Off") : @tr("Player {}", i);
+    }
+    public pure function tv-settings-shortcuts-name() -> string { return @tr("Shortcuts"); }
+    callback tv-settings-row-clicked(int);
+    callback tv-settings-step-clicked(int, int);
+    callback tv-settings-section-clicked(int);
+    callback tv-settings-choice-clicked(int);
+    callback tv-settings-choices-closed();
+    callback tv-settings-text(string, string);
+    callback tv-settings-editing-closed();
     in property <bool> tv-tiles-covers;
     in property <int> tv-tiles-row;
     in property <string> tv-hero-title;
@@ -3972,7 +3995,32 @@ export component AppWindow inherits Window {
             files-downloaded: root.game-files-downloaded;
             choose-file(index) => { root.choose-game-file(index); }
         }
-        if root.screen == 4: SettingsPage {
+        if root.screen == 4 && root.tv: TvSettings {
+            rows: root.tv-settings-rows;
+            section: root.settings-section;
+            in-rows: root.tv-settings-in-rows;
+            focus-row: root.tv-settings-row;
+            page: root.tv-settings-page;
+            clock: root.tv-clock;
+            offline: root.offline;
+            storage-total: root.settings-storage-total;
+            storage-busy: root.settings-storage-busy;
+            choices-open: root.tv-settings-choices-open;
+            choices: root.tv-settings-choices;
+            choice-focus: root.tv-settings-choice-focus;
+            editing: root.tv-settings-editing;
+            editing-text: root.tv-settings-editing-text;
+            dialog-open: root.dialog-open || root.remap-open;
+            key(text) => { return root.tv-key(text); }
+            row-clicked(i) => { root.tv-settings-row-clicked(i); }
+            step-clicked(i, by) => { root.tv-settings-step-clicked(i, by); }
+            section-clicked(i) => { root.tv-settings-section-clicked(i); }
+            choice-clicked(i) => { root.tv-settings-choice-clicked(i); }
+            choices-closed => { root.tv-settings-choices-closed(); }
+            text-entered(key, text) => { root.tv-settings-text(key, text); }
+            editing-closed => { root.tv-settings-editing-closed(); }
+        }
+        if root.screen == 4 && !root.tv: SettingsPage {
             back-label: root.tv ? @tr("TV mode") : root.heading;
             open-link(url) => { root.open-url(url); }
             remap-open: root.remap-open;
