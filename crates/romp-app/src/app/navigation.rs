@@ -297,7 +297,7 @@ impl Controller {
                 }
                 START => return self.open_settings(),
                 SELECT if view != TvView::Game => return self.open_notifications(),
-                X if view != TvView::Game => return self.tv_tab_clicked(TAB_SEARCH),
+                X if view != TvView::Game => return self.tv_type_search(),
                 Y if self.tv_can_surprise(view) => return self.tv_surprise(view),
                 _ => {}
             }

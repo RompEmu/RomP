@@ -796,6 +796,7 @@ impl Controller {
 
     pub(super) fn tv_tab_clicked(&self, tab: i32) {
         let Some(ui) = self.ui() else { return };
+        ui.set_tv_search_typing(false);
         if clears_search(ui.get_tv_tab(), tab) {
             self.clear_tv_search();
         }
@@ -807,6 +808,16 @@ impl Controller {
             TAB_SEARCH => self.open_tv_search(),
             _ => self.show_tv_tiles(),
         }
+    }
+
+    /// Search, with the keyboard up. Passing through the tab leaves the keyboard closed, since it
+    /// would take the buttons that switch tabs.
+    pub(super) fn tv_type_search(&self) {
+        self.tv_tab_clicked(TAB_SEARCH);
+        if let Some(ui) = self.ui() {
+            ui.set_tv_search_typing(true);
+        }
+        self.osk_open();
     }
 
     fn open_tv_search(&self) {
@@ -827,6 +838,9 @@ impl Controller {
 
     /// Up from the search field goes to the bar, Down to the results.
     pub(super) fn tv_leave_search_field(&self, step: i32) {
+        if let Some(ui) = self.ui() {
+            ui.set_tv_search_typing(false);
+        }
         if step > 0 {
             return self.tv_search_results();
         }
@@ -840,6 +854,7 @@ impl Controller {
     /// From the search field to the first result, when there are any.
     pub(super) fn tv_search_results(&self) {
         let Some(ui) = self.ui() else { return };
+        ui.set_tv_search_typing(false);
         if self.library.borrow().games.is_empty() || ui.get_search().is_empty() {
             return;
         }

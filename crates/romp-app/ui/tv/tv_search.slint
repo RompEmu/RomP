@@ -5,6 +5,8 @@ import { TvGrid } from "tv_grid.slint";
 export component TvSearch inherits FocusScope {
     in-out property <string> query;
     in property <bool> field-focused;
+    /// Whether the keyboard opens as the field takes focus: only when the player asked to search.
+    in property <bool> typing;
     in property <[GameRow]> rows;
     in property <int> focus-row;
     callback edited(string);
@@ -36,7 +38,7 @@ export component TvSearch inherits FocusScope {
         padding-top: 20px;
         spacing: 8px;
         field := TextField {
-            opens-keyboard: true;
+            opens-keyboard: root.typing;
             placeholder-text: @tr("Search your games");
             text <=> root.query;
             edited(text) => { root.edited(text); }
