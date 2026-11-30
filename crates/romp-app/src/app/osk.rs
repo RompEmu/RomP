@@ -35,7 +35,6 @@ impl Context {
 }
 
 struct Field {
-    layout: Layout,
     password: bool,
     context: Context,
 }
@@ -88,7 +87,7 @@ impl OskState {
 }
 
 impl Controller {
-    pub(super) fn osk_field(&self, focused: bool, layout: i32, opens: bool, password: bool) {
+    pub(super) fn osk_field(&self, focused: bool, opens: bool, password: bool) {
         let Some(ui) = self.ui() else { return };
         if !focused {
             self.osk.borrow_mut().blur();
@@ -97,13 +96,7 @@ impl Controller {
             }
             return;
         }
-        let layout = if layout == 2 {
-            Layout::Address
-        } else {
-            Layout::Letters
-        };
         self.osk.borrow_mut().focus(Field {
-            layout,
             password,
             context: Context::of(&ui),
         });
@@ -135,11 +128,11 @@ impl Controller {
             return false;
         }
         let mut osk = self.osk.borrow_mut();
-        let Some(layout) = osk.field.as_ref().map(|f| f.layout) else {
+        if osk.field.is_none() {
             return false;
-        };
+        }
         osk.open = true;
-        osk.keyboard = Keyboard::new(layout);
+        osk.keyboard = Keyboard::new(Layout::Letters);
         drop(osk);
         self.show_osk();
         true
@@ -287,11 +280,7 @@ mod tests {
     }
 
     fn field(context: Context, password: bool) -> Field {
-        Field {
-            layout: Layout::Letters,
-            password,
-            context,
-        }
+        Field { password, context }
     }
 
     #[test]

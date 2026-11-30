@@ -3,14 +3,13 @@ import { Pad } from "pad.slint";
 
 /// A LineEdit that tells TV mode when it has focus, so the on-screen keyboard can type into it.
 export component TextField inherits LineEdit {
-    in property <int> keyboard: 0;
     in property <bool> opens-keyboard;
     property <bool> tv: Pad.tv;
     changed has-focus => { self.report(); }
     changed tv => { if self.has-focus { self.report(); } }
     function report() {
         if Pad.tv {
-            Pad.field(self.has-focus, self.keyboard, self.opens-keyboard, self.input-type == InputType.password);
+            Pad.field(self.has-focus, self.opens-keyboard, self.input-type == InputType.password);
             Pad.field-text(self.text);
         }
     }
