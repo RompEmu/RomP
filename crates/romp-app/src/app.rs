@@ -18,6 +18,7 @@ mod settings;
 mod slots;
 mod surprise;
 mod tv;
+mod tv_settings;
 mod updates;
 mod whats_new;
 
@@ -209,6 +210,7 @@ struct Controller {
     fresh_start: Cell<bool>,
     tv: Cell<bool>,
     tv_state: RefCell<tv::TvState>,
+    tv_settings: RefCell<tv_settings::TvSettings>,
 }
 
 thread_local! {
@@ -363,6 +365,7 @@ pub fn run(tv: bool) -> anyhow::Result<Option<std::path::PathBuf>> {
         fresh_start: Cell::new(false),
         tv: Cell::new(false),
         tv_state: RefCell::default(),
+        tv_settings: RefCell::default(),
     });
     ui.set_rows(ModelRc::from(controller.library.borrow().rows.clone()));
     CONTROLLER.with(|c| *c.borrow_mut() = Some(controller.clone()));
@@ -594,6 +597,23 @@ impl Controller {
         ui.on_tv_bar_clicked(|item| with_controller(|c| c.tv_bar_clicked(item)));
         ui.on_tv_power_closed(|| with_controller(|c| c.close_power()));
         ui.on_tv_power_clicked(|i| with_controller(|c| c.power_clicked(i)));
+        ui.on_tv_settings_row_clicked(|i| {
+            with_controller(|c| c.tv_settings_row_clicked(i.max(0) as usize));
+        });
+        ui.on_tv_settings_step_clicked(|i, by| {
+            with_controller(|c| c.tv_settings_step_clicked(i.max(0) as usize, by));
+        });
+        ui.on_tv_settings_section_clicked(|i| {
+            with_controller(|c| c.tv_settings_section_clicked(i.max(0) as usize));
+        });
+        ui.on_tv_settings_choice_clicked(|i| {
+            with_controller(|c| c.tv_settings_choice_clicked(i.max(0) as usize));
+        });
+        ui.on_tv_settings_choices_closed(|| with_controller(|c| c.tv_settings_choices_closed()));
+        ui.on_tv_settings_text(|_, text| {
+            with_controller(|c| c.tv_settings_text(text.to_string()));
+        });
+        ui.on_tv_settings_editing_closed(|| with_controller(|c| c.tv_settings_editing_closed()));
         ui.on_tv_key(|text| {
             let mut handled = false;
             with_controller(|c| handled = c.tv_key_pressed(&text));

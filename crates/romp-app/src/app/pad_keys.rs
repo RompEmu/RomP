@@ -1,5 +1,5 @@
 use super::{with_controller, Controller, SCREEN_CONNECT, SCREEN_FIND, SCREEN_PAIRING};
-use crate::pad_keys::{pad_key, place_for, PadKey, Place, SETTINGS_SECTIONS};
+use crate::pad_keys::{pad_key, place_for, PadKey, Place};
 use slint::platform::{Key, WindowEvent};
 use slint::{ComponentHandle, SharedString};
 use std::time::Duration;
@@ -31,12 +31,6 @@ impl Controller {
     pub(super) fn pad_button(&self, button: u32, place: Place, ui: &crate::AppWindow) {
         match pad_key(button, place, crate::i18n::rtl()) {
             PadKey::Press(key) => self.press_key(char::from(key).into()),
-            PadKey::Section(step) => {
-                let section = (ui.get_settings_section() + step).rem_euclid(SETTINGS_SECTIONS);
-                ui.set_settings_section(section);
-                self.settings_section_changed(section);
-            }
-            PadKey::CloseSettings => self.back_to_library(),
             PadKey::Back => self.setup_back(ui),
             PadKey::Nothing => {}
         }

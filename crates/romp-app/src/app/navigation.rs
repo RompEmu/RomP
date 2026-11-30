@@ -10,7 +10,7 @@ use crate::i18n::translate;
 use crate::input::{A, B, DOWN, L, LEFT, R, RIGHT, START, UP, X, Y};
 use crate::mapping::{default_physical, BUTTONS};
 use crate::navigation::{move_in_grid, Dir};
-use crate::pad_keys::{Place, SETTINGS_SECTIONS};
+use crate::pad_keys::SETTINGS_SECTIONS;
 use crate::pad_labels::{badge, Badge, Family};
 use slint::platform::Key;
 use slint::ComponentHandle;
@@ -75,7 +75,10 @@ impl Controller {
             (Some(family), _) if self.osk.borrow().is_open() => osk_hints(family),
             (None, _) if self.osk.borrow().is_open() => Vec::new(),
             _ if ui.get_dialog_open() || ui.get_remap_open() => Vec::new(),
-            (Some(family), Some(place)) => pad_hints(place, family),
+            (Some(family), Some(_)) => pad_hints(family),
+            (Some(family), None) if self.tv_settings_open() => {
+                tv_settings_hints(&self.tv_settings_hints(), family)
+            }
             (Some(family), None) if shell && self.tv_view(&ui) == TvView::Game => {
                 let slot = ui
                     .get_game_save_slots()
@@ -166,6 +169,9 @@ impl Controller {
         }
         if self.tv.get() && matches!(ui.get_screen(), SCREEN_LIBRARY | SCREEN_GAME) {
             return self.tv_button(button, &ui);
+        }
+        if self.tv_settings_open() {
+            return self.tv_settings_button(button);
         }
         match (ui.get_screen(), button) {
             (SCREEN_LIBRARY, UP) => self.move_card(Dir::Up),
@@ -775,9 +781,9 @@ fn tv_game_hints(panel: i32, family: Family, slot_deletable: bool, hardcore: boo
     }
 }
 
-fn pad_hints(place: Place, family: Family) -> Vec<Hint> {
+fn pad_hints(family: Family) -> Vec<Hint> {
     let key = |button: Button| badge(family, button);
-    let mut hints = vec![
+    let hints = vec![
         (
             vec![Badge::Text(gettext_noop!("D-pad"))],
             gettext_noop!("Move"),
@@ -785,13 +791,33 @@ fn pad_hints(place: Place, family: Family) -> Vec<Hint> {
         (vec![key(family.confirm())], gettext_noop!("Choose")),
         (vec![key(family.back())], gettext_noop!("Back")),
     ];
-    if place == Place::Settings {
-        hints.push((
-            vec![key(Button::LeftTrigger), key(Button::RightTrigger)],
-            gettext_noop!("Change section"),
-        ));
-    }
     hints
+}
+
+/// The hints of TV mode's Settings screen, for the row in focus.
+fn tv_settings_hints(hints: &[crate::tv_settings::Hint], family: Family) -> Vec<Hint> {
+    use crate::tv_settings::Hint as Row;
+    let key = |button: Button| badge(family, button);
+    let confirm = || vec![key(family.confirm())];
+    hints
+        .iter()
+        .map(|hint| match hint {
+            Row::Change => (confirm(), gettext_noop!("Change")),
+            Row::Choose => (confirm(), gettext_noop!("Choose")),
+            Row::Select => (confirm(), gettext_noop!("Select")),
+            Row::Type => (confirm(), gettext_noop!("Type")),
+            Row::Open => (confirm(), gettext_noop!("Open")),
+            Row::Adjust => (
+                vec![Badge::Text(gettext_noop!("D-pad"))],
+                gettext_noop!("Adjust"),
+            ),
+            Row::Back => (vec![key(family.back())], gettext_noop!("Back")),
+            Row::Section => (
+                vec![key(Button::LeftTrigger), key(Button::RightTrigger)],
+                gettext_noop!("Change section"),
+            ),
+        })
+        .collect()
 }
 
 fn osk_hints(family: Family) -> Vec<Hint> {
@@ -1105,21 +1131,23 @@ mod tests {
 
     #[test]
     fn key_driven_places_name_their_buttons() {
-        let actions = |place| {
-            pad_hints(place, Family::Xbox)
-                .into_iter()
-                .map(|(_, action)| action)
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(
-            actions(Place::Settings),
-            ["Move", "Choose", "Back", "Change section"]
+        let hints = pad_hints(Family::Xbox);
+        let actions: Vec<_> = hints.iter().map(|(_, action)| *action).collect();
+        assert_eq!(actions, ["Move", "Choose", "Back"]);
+        assert_eq!(hints[1].0, [Badge::Text("A")]);
+    }
+
+    #[test]
+    fn tv_settings_hints_name_their_buttons() {
+        use crate::tv_settings::Hint as Row;
+        let hints = tv_settings_hints(
+            &[Row::Change, Row::Adjust, Row::Back, Row::Section],
+            Family::Xbox,
         );
-        assert_eq!(actions(Place::Setup), ["Move", "Choose", "Back"]);
-        assert_eq!(
-            pad_hints(Place::Settings, Family::Xbox)[1].0,
-            [Badge::Text("A")]
-        );
+        let actions: Vec<_> = hints.iter().map(|(_, action)| *action).collect();
+        assert_eq!(actions, ["Change", "Adjust", "Back", "Change section"]);
+        assert_eq!(hints[0].0, [Badge::Text("A")]);
+        assert_eq!(hints[2].0, [Badge::Text("B")]);
     }
 
     #[test]
