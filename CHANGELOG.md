@@ -4,6 +4,8 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-11-30
+
 ### Added
 
 - PlayStation games can run on SwanStation instead of Beetle PSX HW, chosen under **Emulator core** in the Consoles part of Settings. The memory card follows the game between the two, on RomM too, while each keeps its own save states. Achievements work best with Beetle. Thanks to @Meesayen for bringing in SwanStation.
@@ -376,7 +378,8 @@ First release, for macOS and Linux.
 - Two windows for Nintendo DS screens, and rotated screens for vertical arcade games.
 - Interface sizes of 1x, 1.5x and 2x, and the window, last view and scroll position remembered between runs.
 
-[Unreleased]: https://github.com/RompEmu/RomP/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/RompEmu/RomP/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/RompEmu/RomP/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/RompEmu/RomP/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/RompEmu/RomP/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/RompEmu/RomP/compare/v0.19.0...v0.20.0
