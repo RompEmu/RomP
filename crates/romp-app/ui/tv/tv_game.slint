@@ -28,6 +28,37 @@ export component TvButton inherits Rectangle {
     TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
 }
 
+component MoreMenu inherits Flickable {
+    in property <[string]> items;
+    in property <int> focus-index;
+    callback clicked(int);
+    property <length> step: 56px;
+    interactive: false;
+    height: min(self.items.length, 6) * self.step;
+    content-height: self.items.length * self.step;
+    content-y: -max(0, min(self.focus-index - 2, self.items.length - 6)) * self.step;
+    animate content-y { duration: 150ms; }
+    for item[i] in root.items: Rectangle {
+        y: i * root.step;
+        height: root.step - 4px;
+        border-radius: Theme.radius;
+        background: i == root.focus-index ? Theme.surface-selected : transparent;
+        Text {
+            x: 14px;
+            width: parent.width - 28px;
+            text: item;
+            color: i == root.focus-index ? Theme.text-strong : Theme.text;
+            font-size: Theme.font-subtitle;
+            overflow: elide;
+            vertical-alignment: center;
+            horizontal-alignment: Locale.start;
+        }
+        accessible-role: list-item;
+        accessible-label: item;
+        TouchArea { clicked => { root.clicked(i); } }
+    }
+}
+
 // Button ids, shared with Rust: 0 the main action, 1 start over, 2 save states, 3 achievements, 4 more.
 // Panels: 1 save states, 2 achievements, 3 more, 4 a save conflict, 5 versions, 6 files, 7 status.
 export component TvGame inherits Rectangle {
@@ -57,6 +88,7 @@ export component TvGame inherits Rectangle {
     in property <string> conflict-text;
     callback button-clicked(int);
     callback panel-clicked(int);
+    callback panel-closed();
 
     Image {
         source: root.shots.length > 0 && root.shots[0].loaded ? root.shots[0].image : root.cover;
@@ -114,7 +146,7 @@ export component TvGame inherits Rectangle {
                 }
             }
             if root.status != "": Text { text: root.status; color: Theme.warning; wrap: word-wrap; horizontal-alignment: Locale.start; }
-            if root.panel == 0: VerticalLayout {
+            if root.panel == 0 || root.panel == 3 || root.panel >= 5: VerticalLayout {
                 spacing: 10px;
                 padding-top: 10px;
                 Text {
@@ -203,26 +235,41 @@ export component TvGame inherits Rectangle {
                     }
                 }
             }
-            if root.panel >= 5: VerticalLayout {
-                spacing: 8px;
-                padding-top: 12px;
-                alignment: start;
-                Text { text: root.list-title; color: Theme.text-secondary; font-weight: 600; horizontal-alignment: Locale.start; }
-                TvList {
-                    max-width: 520px;
-                    rows: root.list;
+        }
+    }
+
+    // The more menu and the lists behind it open over the page, which stays as it was beneath.
+    if root.panel == 3 || root.panel >= 5: Rectangle {
+        background: Theme.scrim;
+        TouchArea { clicked => { root.panel-closed(); } }
+        Rectangle {
+            width: min(parent.width - 96px, 520px);
+            height: menu.preferred-height;
+            border-radius: Theme.radius-large;
+            background: Theme.surface-raised;
+            drop-shadow-blur: 30px;
+            drop-shadow-color: Theme.shadow;
+            TouchArea { }
+            menu := VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                Text {
+                    text: root.panel == 3 ? root.title : root.list-title;
+                    font-size: Theme.font-title;
+                    font-weight: 700;
+                    color: Theme.text-strong;
+                    overflow: elide;
+                    horizontal-alignment: Locale.start;
+                }
+                if root.panel == 3: MoreMenu {
+                    items: root.more-items;
                     focus-index: root.panel-focus;
                     clicked(i) => { root.panel-clicked(i); }
                 }
-            }
-            if root.panel == 3: VerticalLayout {
-                spacing: 8px;
-                padding-top: 12px;
-                alignment: start;
-                for item[i] in root.more-items: TvButton {
-                    text: item;
-                    focused: i == root.panel-focus;
-                    clicked => { root.panel-clicked(i); }
+                if root.panel >= 5: TvList {
+                    rows: root.list;
+                    focus-index: root.panel-focus;
+                    clicked(i) => { root.panel-clicked(i); }
                 }
             }
         }

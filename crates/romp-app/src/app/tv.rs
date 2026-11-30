@@ -1218,6 +1218,16 @@ impl Controller {
         }
     }
 
+    /// Back one step from a panel: a list to the more menu, anything else to the page.
+    pub(super) fn tv_game_panel_closed(&self) {
+        let Some(ui) = self.ui() else { return };
+        match ui.get_tv_game_panel() {
+            PANEL_CONFLICT => self.tv_back_from_game(),
+            PANEL_VERSIONS | PANEL_FILES | PANEL_STATUS => self.close_tv_game_list(),
+            _ => ui.set_tv_game_panel(0),
+        }
+    }
+
     /// Back from a list panel to the more list, on the entry the panel was opened from.
     pub(super) fn close_tv_game_list(&self) {
         let Some(ui) = self.ui() else { return };
