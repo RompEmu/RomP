@@ -3826,6 +3826,7 @@ export component AppWindow inherits Window {
     in property <bool> big-picture-search-field;
     in property <bool> big-picture-search-typing;
     in property <string> big-picture-grid-title;
+    in property <bool> big-picture-grid-consoles;
     in property <[BigPictureShelf]> big-picture-shelves;
     in property <int> big-picture-row: -1;
     in property <bool> big-picture-in-bar;
@@ -4528,6 +4529,7 @@ export component AppWindow inherits Window {
         }
         if root.screen == 2 && root.big-picture-grid-open: BigPictureGrid {
             title: root.big-picture-grid-title;
+            consoles: root.big-picture-grid-consoles;
             rows: root.rows;
             focus-row: root.grid-focus-row;
             empty-text: @tr("No games here.");

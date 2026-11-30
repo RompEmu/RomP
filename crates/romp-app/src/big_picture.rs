@@ -26,6 +26,11 @@ impl ShelfKind {
     }
 }
 
+/// Whether a list can hold games of more than one console, so each has to say which it is for.
+pub fn mixes_consoles(key: &str) -> bool {
+    !key.starts_with("p:")
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Shelf {
     pub kind: ShelfKind,
@@ -235,6 +240,14 @@ pub fn main_action(s: PageState) -> MainAction {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_console_list_holds_one_console() {
+        assert!(!mixes_consoles(&ShelfKind::Console(4).key()));
+        assert!(mixes_consoles(&ShelfKind::Collection("c:7".into()).key()));
+        assert!(mixes_consoles(&ShelfKind::Backlog.key()));
+        assert!(mixes_consoles(&ShelfKind::Added.key()));
+    }
     use crate::store::{CollectionItem, CollectionKind, GameItem, PlatformItem};
 
     fn game(id: i64) -> GameItem {

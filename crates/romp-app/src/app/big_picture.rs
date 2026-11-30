@@ -778,6 +778,7 @@ impl Controller {
         self.nav_card.set(None);
         self.select(key.to_string());
         ui.set_big_picture_grid_title(title.into());
+        ui.set_big_picture_grid_consoles(crate::big_picture::mixes_consoles(key));
         ui.set_big_picture_grid_open(true);
         ui.set_big_picture_in_bar(false);
         self.focus_card(Some(0));
