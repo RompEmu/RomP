@@ -772,6 +772,8 @@ struct CoreOptionsState {
     values: std::collections::HashMap<String, CString>,
     dirty: bool,
     retired: Vec<CString>,
+    /// What the app chose, kept for a core that lists its options only after it was told them.
+    chosen: Vec<(String, String)>,
 }
 
 static CORE_OPTIONS: std::sync::Mutex<Option<CoreOptionsState>> = std::sync::Mutex::new(None);
@@ -781,16 +783,23 @@ fn with_core_options<R>(f: impl FnOnce(&mut CoreOptionsState) -> R) -> R {
     f(guard.get_or_insert_with(CoreOptionsState::default))
 }
 
+/// A core may list its options more than once, and as late as when it starts: DOSBox Pure
+/// does both. An option keeps the value it has, and a new one takes what the app chose for it.
 fn store_core_option_defs(defs: Vec<CoreOptionDef>) {
     with_core_options(|st| {
-        st.values = defs
-            .iter()
-            .filter_map(|d| {
-                CString::new(d.default_value.as_str())
-                    .ok()
-                    .map(|c| (d.key.clone(), c))
-            })
-            .collect();
+        let mut before = std::mem::take(&mut st.values);
+        for def in &defs {
+            let value = before.remove(&def.key).or_else(|| {
+                let chosen = st.chosen.iter().find(|(key, _)| key == &def.key);
+                let value = chosen.map_or(def.default_value.as_str(), |(_, v)| v.as_str());
+                CString::new(value).ok()
+            });
+            if let Some(value) = value {
+                st.values.insert(def.key.clone(), value);
+            }
+        }
+        // The core may still hold a pointer to the value of an option it no longer lists.
+        st.retired.extend(before.into_values());
         st.defs = defs;
         st.dirty = true;
     });
@@ -812,6 +821,7 @@ pub fn core_option_defs() -> Vec<CoreOptionDef> {
 
 pub fn set_core_option_values(values: &[(String, String)]) {
     with_core_options(|st| {
+        st.chosen = values.to_vec();
         for (key, value) in values {
             if st.defs.iter().any(|d| &d.key == key) {
                 if let Ok(c) = CString::new(value.as_str()) {
@@ -841,6 +851,7 @@ pub fn clear_core_options() {
         st.defs.clear();
         st.values.clear();
         st.retired.clear();
+        st.chosen.clear();
         st.dirty = false;
     });
 }
@@ -1513,6 +1524,7 @@ mod tests {
 
     #[test]
     fn options_set_with_translations_take_their_english_definitions() {
+        let _serial = CORE_OPTIONS_IN_TESTS.lock().unwrap();
         clear_core_options();
         let key = CString::new("pokemini_rumble_lv").unwrap();
         let ten = CString::new("10").unwrap();
@@ -1587,6 +1599,45 @@ mod tests {
     }
 
     static GLOBAL_CALLBACKS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn option(key: &str, default: &str) -> CoreOptionDef {
+        CoreOptionDef {
+            key: key.into(),
+            label: String::new(),
+            info: String::new(),
+            category: String::new(),
+            default_value: default.into(),
+            values: Vec::new(),
+        }
+    }
+
+    fn option_value(key: &str) -> Option<String> {
+        let found = core_option_values().into_iter().find(|(k, _)| k == key);
+        found.map(|(_, value)| value)
+    }
+
+    #[test]
+    fn a_core_that_lists_its_options_late_or_again_keeps_what_was_chosen() {
+        let _serial = CORE_OPTIONS_IN_TESTS.lock().unwrap();
+        clear_core_options();
+        set_core_option_values(&[("disk".into(), "diff".into())]);
+        assert_eq!(option_value("disk"), None);
+
+        store_core_option_defs(vec![option("disk", "false"), option("midi", "none")]);
+        assert_eq!(option_value("disk").as_deref(), Some("diff"));
+        assert_eq!(option_value("midi").as_deref(), Some("none"));
+
+        update_core_option("midi", "frontend");
+        store_core_option_defs(vec![option("disk", "false"), option("midi", "none")]);
+        assert_eq!(option_value("disk").as_deref(), Some("diff"));
+        assert_eq!(option_value("midi").as_deref(), Some("frontend"));
+
+        store_core_option_defs(vec![option("midi", "none")]);
+        assert_eq!(option_value("disk"), None);
+        clear_core_options();
+    }
+
+    static CORE_OPTIONS_IN_TESTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[test]
     fn input_read_from_a_core_thread_uses_the_input_source() {

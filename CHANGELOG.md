@@ -4,6 +4,10 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- A system installed for DOSBox Pure, such as Windows 98, starts from the disk RomM has in its DOS firmware, instead of still failing with "Unable to open OS image file" and "file is read-only!". RomP gave DOSBox Pure its settings before DOSBox Pure had listed them, so the one that keeps the disk as it is was dropped. An emulator that lists its settings late, or more than once, now keeps what RomP and you chose. ([#52](https://github.com/RompEmu/RomP/issues/52))
+
 ## [0.23.0] - 2026-11-30
 
 ### Added
