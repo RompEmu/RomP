@@ -81,6 +81,7 @@ export component TvShell inherits FocusScope {
             padding-top: 20px;
             spacing: 8px;
             height: 72px;
+            Rectangle { width: 40px; Image { source: @image-url("../icons/app-icon-clear.png"); width: 40px; height: 40px; } }
             Text { text: "RomP"; font-size: Theme.font-heading; font-weight: 800; color: Theme.text-strong; vertical-alignment: center; }
             Rectangle { width: 16px; }
             BarItem { text: @tr("Home"); selected: root.tab == 0; focused: root.bar-focused && root.bar-item == 0; clicked => { root.bar-clicked(0); } }
