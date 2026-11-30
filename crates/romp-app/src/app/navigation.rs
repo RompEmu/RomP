@@ -1113,7 +1113,7 @@ mod tests {
         assert_eq!(actions(TvView::SearchField), ["Type", "Back"]);
         assert_eq!(
             actions(TvView::SearchResults),
-            ["Open", "Back", "Switch tabs"]
+            ["Open", "Back", "Settings", "Switch tabs"]
         );
     }
 
