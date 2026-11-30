@@ -37,14 +37,8 @@ pub struct Shelf {
 /// A collection tile shows a square of covers, at most this many along a side.
 pub const MOSAIC_SIDE: usize = 4;
 
-/// The games whose covers a collection's tile shows, as (id, cover): the largest full square
-/// the collection can fill, so no cell is left empty.
-pub fn mosaic(games: &[GameItem]) -> Vec<(i64, String)> {
-    let mut covers: Vec<(i64, String)> = games
-        .iter()
-        .filter_map(|g| Some((g.id, g.cover.clone()?)))
-        .take(MOSAIC_SIDE * MOSAIC_SIDE)
-        .collect();
+/// Cuts a collection's covers to the largest full square they can fill, so no cell is left empty.
+pub fn mosaic(mut covers: Vec<(i64, String)>) -> Vec<(i64, String)> {
     let side = (1..=MOSAIC_SIDE)
         .rev()
         .find(|s| s * s <= covers.len())
@@ -259,27 +253,14 @@ mod tests {
 
     #[test]
     fn a_collection_tile_shows_the_largest_full_square_of_covers() {
-        let with_covers = |n: i64| -> Vec<GameItem> {
-            (0..n)
-                .map(|id| GameItem {
-                    cover: Some(format!("c{id}")),
-                    ..game(id)
-                })
-                .collect()
-        };
-        assert!(mosaic(&games(0..5)).is_empty(), "games without covers");
-        assert_eq!(mosaic(&with_covers(1)).len(), 1);
-        assert_eq!(mosaic(&with_covers(3)).len(), 1);
-        assert_eq!(mosaic(&with_covers(8)).len(), 4);
-        assert_eq!(mosaic(&with_covers(15)).len(), 9);
-        assert_eq!(mosaic(&with_covers(40)).len(), 16);
-        let mut mixed = games(0..2);
-        mixed.extend(with_covers(5).into_iter().skip(2));
-        assert_eq!(
-            mosaic(&mixed)[0],
-            (2, "c2".to_string()),
-            "skips the ones without"
-        );
+        let covers =
+            |n: i64| -> Vec<(i64, String)> { (0..n).map(|id| (id, format!("c{id}"))).collect() };
+        assert!(mosaic(covers(0)).is_empty());
+        assert_eq!(mosaic(covers(1)).len(), 1);
+        assert_eq!(mosaic(covers(3)).len(), 1);
+        assert_eq!(mosaic(covers(8)).len(), 4);
+        assert_eq!(mosaic(covers(15)).len(), 9);
+        assert_eq!(mosaic(covers(40)), covers(16));
     }
 
     fn games(ids: std::ops::Range<i64>) -> Vec<GameItem> {
