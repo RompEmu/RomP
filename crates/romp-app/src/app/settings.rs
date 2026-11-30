@@ -94,6 +94,7 @@ impl Controller {
         ui.set_pref_resume(prefs.resume);
         ui.set_pref_fullscreen(prefs.fullscreen);
         ui.set_pref_keep_unpacked_discs(prefs.keep_unpacked_discs);
+        ui.set_pref_split_fullscreen(prefs.split_fullscreen);
         ui.set_pref_check_updates(prefs.check_updates);
         ui.set_pref_accept_installs(prefs.accept_installs);
         ui.set_pref_volume(f32::from(prefs.volume));
@@ -151,6 +152,7 @@ impl Controller {
             pause_unfocused: ui.get_pref_pause_unfocused(),
             resume: ui.get_pref_resume(),
             fullscreen: ui.get_pref_fullscreen(),
+            split_fullscreen: ui.get_pref_split_fullscreen(),
             volume: ui.get_pref_volume().round().clamp(0.0, 100.0) as u8,
             ui_scale: UI_SCALES
                 .get(ui.get_pref_ui_scale() as usize)
