@@ -44,7 +44,7 @@ fn untrusted(error: &(dyn std::error::Error + 'static)) -> bool {
 }
 
 /// What a status the server answered with means for the request, if it failed.
-fn refusal(status: u16) -> Option<Error> {
+pub(crate) fn refusal(status: u16) -> Option<Error> {
     match status {
         200..=299 => None,
         401 => Some(Error::Unauthorized),
@@ -898,15 +898,29 @@ impl Client {
         self.fetch_bytes(&format!("/api/states/{id}/content")).await
     }
 
-    pub async fn download(&self, url: Url, offset: u64) -> Result<reqwest::Response, Error> {
+    /// The server's answer whatever its status, for the caller to read how long a busy server
+    /// asks to be left alone. `version` is the ETag or date of the file the bytes before
+    /// `offset` came from: a server whose file has changed since sends all of it again.
+    pub async fn download(
+        &self,
+        url: Url,
+        offset: u64,
+        version: Option<&str>,
+    ) -> Result<reqwest::Response, Error> {
         let mut req = self.transfer.get(url);
         if let Some(token) = &self.token {
             req = req.bearer_auth(token);
         }
         if offset > 0 {
             req = req.header(reqwest::header::RANGE, format!("bytes={offset}-"));
+            if let Some(version) = version {
+                req = req.header(reqwest::header::IF_RANGE, version);
+            }
         }
-        self.send(req).await
+        req.send().await.map_err(|e| {
+            tracing::debug!("request failed: {e:?}");
+            Error::Unreachable
+        })
     }
 
     pub(crate) fn request(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
@@ -1661,7 +1675,7 @@ pub(crate) mod tests {
             .get_json::<serde_json::Value>("/big", &[])
             .await
             .is_err());
-        let resp = client.download(client.url("/big"), 0).await.unwrap();
+        let resp = client.download(client.url("/big"), 0, None).await.unwrap();
         assert_eq!(resp.text().await.unwrap(), "data");
     }
 
