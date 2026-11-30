@@ -4,7 +4,6 @@ use crate::navigation::Dir;
 pub enum Layout {
     Letters,
     Symbols,
-    Address,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,15 +24,14 @@ pub enum Typed {
     Nothing,
 }
 
-const LETTERS: [&str; 4] = ["1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,.-"];
+/// Rows of different lengths, centred, so the letters sit staggered as on a real keyboard.
+const LETTERS: [&str; 4] = ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
 const SYMBOLS: [&str; 4] = ["1234567890", "!@#$%^&*()", "-_=+[]{};:", "/\\?<>,.~|\""];
-const ADDRESS: [&str; 4] = ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
 impl Layout {
     fn next(self) -> Self {
         match self {
             Self::Letters => Self::Symbols,
-            Self::Symbols => Self::Address,
-            Self::Address => Self::Letters,
+            Self::Symbols => Self::Letters,
         }
     }
 
@@ -42,12 +40,12 @@ impl Layout {
         match self.next() {
             Self::Letters => "ABC",
             Self::Symbols => "?123",
-            Self::Address => ".:/",
         }
     }
 }
 
-const ADDRESS_TOP: [&str; 6] = [".local", ":", "/", ".", "-", "_"];
+/// What names, sentences and server addresses need, above the letters.
+const LETTERS_TOP: [&str; 8] = [".local", ":", "/", ".", "-", "_", "'", ","];
 const BOTTOM: [Cap; 5] = [Cap::Shift, Cap::Layout, Cap::Space, Cap::Delete, Cap::Done];
 
 /// Every key on a row of one-character keys; all of them are ASCII.
@@ -75,10 +73,9 @@ impl Keyboard {
 
     pub fn rows(&self) -> Vec<Vec<Cap>> {
         let mut rows: Vec<Vec<Cap>> = match self.layout {
-            Layout::Letters => LETTERS.iter().map(|r| keys(r)).collect(),
             Layout::Symbols => SYMBOLS.iter().map(|r| keys(r)).collect(),
-            Layout::Address => std::iter::once(ADDRESS_TOP.iter().map(|t| Cap::Text(t)).collect())
-                .chain(ADDRESS.iter().map(|r| keys(r)))
+            Layout::Letters => std::iter::once(LETTERS_TOP.iter().map(|t| Cap::Text(t)).collect())
+                .chain(LETTERS.iter().map(|r| keys(r)))
                 .collect(),
         };
         rows.push(BOTTOM.to_vec());
@@ -189,8 +186,8 @@ mod tests {
     #[test]
     fn a_key_can_be_picked_directly() {
         let mut k = Keyboard::new(Layout::Letters);
-        k.focus(1, 2);
-        assert_eq!((k.row, k.col), (1, 2));
+        k.focus(2, 2);
+        assert_eq!((k.row, k.col), (2, 2));
         assert_eq!(k.press(), Typed::Insert("e".into()));
         k.focus(99, 99);
         assert_eq!(k.press(), Typed::Done, "past the end is the last key");
@@ -201,8 +198,6 @@ mod tests {
         let mut k = Keyboard::new(Layout::Letters);
         assert_eq!(k.layout.next_label(), "?123");
         k.cycle();
-        assert_eq!(k.layout.next_label(), ".:/");
-        k.cycle();
         assert_eq!(k.layout.next_label(), "ABC");
     }
     use crate::navigation::Dir;
@@ -211,7 +206,7 @@ mod tests {
     fn moving_wraps_along_a_row_and_stops_at_the_top() {
         let mut k = Keyboard::new(Layout::Letters);
         k.step(Dir::Left);
-        assert_eq!((k.row, k.col), (0, 9));
+        assert_eq!((k.row, k.col), (0, 7));
         k.step(Dir::Right);
         assert_eq!((k.row, k.col), (0, 0));
         k.step(Dir::Up);
@@ -221,25 +216,28 @@ mod tests {
     #[test]
     fn moving_down_onto_a_shorter_row_lands_on_its_last_key() {
         let mut k = Keyboard::new(Layout::Letters);
+        k.row = 2;
         k.col = 9;
-        for _ in 0..4 {
-            k.step(Dir::Down);
-        }
+        k.step(Dir::Down);
+        assert_eq!(k.press(), Typed::Insert("l".into()));
+        k.step(Dir::Down);
+        assert_eq!(k.press(), Typed::Insert("m".into()));
+        k.step(Dir::Down);
         assert_eq!(k.focused(), Cap::Done);
         k.step(Dir::Down);
-        assert_eq!(k.row, 4);
+        assert_eq!(k.row, 5);
     }
 
     #[test]
     fn letters_type_and_shift_capitalises_one() {
         let mut k = Keyboard::new(Layout::Letters);
-        k.row = 1;
+        k.row = 2;
         assert_eq!(k.press(), Typed::Insert("q".into()));
-        k.row = 4;
+        k.row = 5;
         k.col = 0;
         assert_eq!(k.press(), Typed::Nothing);
         assert!(k.shift);
-        k.row = 1;
+        k.row = 2;
         assert_eq!(k.press(), Typed::Insert("Q".into()));
         assert_eq!(k.press(), Typed::Insert("q".into()));
     }
@@ -247,7 +245,7 @@ mod tests {
     #[test]
     fn the_bottom_row_spaces_deletes_and_finishes() {
         let mut k = Keyboard::new(Layout::Letters);
-        k.row = 4;
+        k.row = 5;
         k.col = 2;
         assert_eq!(k.press(), Typed::Insert(" ".into()));
         k.col = 3;
@@ -266,15 +264,13 @@ mod tests {
         k.row = 3;
         k.col = 9;
         k.cycle();
-        assert_eq!(k.layout, Layout::Address);
-        assert_eq!((k.row, k.col), (3, 8));
-        k.cycle();
         assert_eq!(k.layout, Layout::Letters);
+        assert_eq!((k.row, k.col), (3, 8));
     }
 
     #[test]
-    fn the_address_layout_starts_with_what_addresses_need() {
-        let mut k = Keyboard::new(Layout::Address);
+    fn the_letters_start_with_what_addresses_need() {
+        let mut k = Keyboard::new(Layout::Letters);
         assert_eq!(k.press(), Typed::Insert(".local".into()));
         k.col = 1;
         assert_eq!(k.press(), Typed::Insert(":".into()));
@@ -296,7 +292,7 @@ mod tests {
 
     #[test]
     fn every_row_has_keys() {
-        for layout in [Layout::Letters, Layout::Symbols, Layout::Address] {
+        for layout in [Layout::Letters, Layout::Symbols] {
             assert!(Keyboard::new(layout).rows().iter().all(|r| !r.is_empty()));
         }
     }

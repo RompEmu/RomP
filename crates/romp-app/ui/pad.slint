@@ -3,7 +3,7 @@ export global Pad {
     /// The way the controller last moved focus: -1 back, 1 forward.
     in property <int> last-step;
     callback step(int);
-    callback field(bool, int, bool, bool);
+    callback field(bool, bool, bool);
     callback field-text(string);
 
     /// Up and Down move focus like Tab in TV mode; inside a popup this isn't reached, so the popup gets them.

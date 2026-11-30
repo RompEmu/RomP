@@ -509,8 +509,8 @@ impl Controller {
         ui.on_find_back(|| with_controller(|c| c.find_back()));
         let pad = ui.global::<crate::Pad>();
         pad.on_step(|step| with_controller(|c| c.pad_step(step)));
-        pad.on_field(|focused, layout, opens, password| {
-            with_controller(|c| c.osk_field(focused, layout, opens, password));
+        pad.on_field(|focused, opens, password| {
+            with_controller(|c| c.osk_field(focused, opens, password));
         });
         pad.on_field_text(|text| with_controller(|c| c.osk_field_text(text.to_string())));
         ui.on_tv_shelf_clicked(|row, i| {

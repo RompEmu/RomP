@@ -279,7 +279,6 @@ component Connect inherits SetupFrame {
         spacing: 8px;
         padding-bottom: 24px;
         url := TextField {
-            keyboard: 2;
             opens-keyboard: true;
             placeholder-text: "romm.example.com";
             text <=> root.server-url;
@@ -2801,7 +2800,7 @@ component ConsolePicker inherits Rectangle {
     property <int> cursor: -1;
     // The search box goes with the popup before it can say it lost focus, so TV mode is told here.
     changed opened => {
-        if !self.opened && Pad.tv { Pad.field(false, 0, false, false); }
+        if !self.opened && Pad.tv { Pad.field(false, false, false); }
     }
     function open-popup() {
         root.query = "";
