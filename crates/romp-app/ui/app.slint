@@ -1,5 +1,5 @@
 import { Locale, Row, Theme } from "theme.slint";
-import { Fact, GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey, Shot, FoundServer, BigPictureKey, BigPictureKeyRow, BigPictureListRow, BigPicturePowerItem, BigPictureShelf, BigPictureTile } from "shared.slint";
+import { Fact, GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey, Shot, FoundServer, BigPictureKey, BigPictureKeyRow, BigPictureListRow, BigPicturePowerItem, BigPictureSettingRow, BigPictureShelf, BigPictureTile } from "shared.slint";
 import { FocusRing, FocusTrap, KeyActivator } from "focus.slint";
 import { Pad } from "pad.slint";
 import { TextField } from "text_field.slint";
@@ -12,6 +12,7 @@ import { BigPictureGrid, BigPictureTiles } from "big_picture/big_picture_grid.sl
 import { BigPictureGame } from "big_picture/big_picture_game.slint";
 import { BigPicturePower } from "big_picture/big_picture_power.slint";
 import { BigPictureSearch } from "big_picture/big_picture_search.slint";
+import { BigPictureSettings } from "big_picture/big_picture_settings.slint";
 import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, ProgressIndicator, ScrollView, Slider, Spinner, Switch } from "std-widgets.slint";
 
 export struct SidebarEntry { header: bool, key: string, name: string, initial: string, count: int, icon: image, has-icon: bool, tint: bool, glyph: string, expanded: bool, can-add: bool, editable: bool, note: bool }
@@ -3696,7 +3697,7 @@ component AboutDialog inherits Rectangle {
     }
 }
 
-export { FoundServer, Fact, GameCard, GameRow, NotificationRow, PadHint, PadKey, Shot, BigPictureKey, BigPictureKeyRow, BigPictureListRow, BigPicturePowerItem, BigPictureShelf, BigPictureTile }
+export { FoundServer, Fact, GameCard, GameRow, NotificationRow, PadHint, PadKey, Shot, BigPictureKey, BigPictureKeyRow, BigPictureListRow, BigPicturePowerItem, BigPictureSettingRow, BigPictureShelf, BigPictureTile }
 
 export component AppWindow inherits Window {
     default-font-family: Locale.font;
@@ -3829,6 +3830,28 @@ export component AppWindow inherits Window {
     in property <bool> big-picture-in-bar;
     in property <int> big-picture-bar-item;
     in property <[BigPictureTile]> big-picture-tiles;
+    in property <[BigPictureSettingRow]> big-picture-settings-rows;
+    in property <bool> big-picture-settings-in-rows;
+    in property <int> big-picture-settings-row;
+    in property <string> big-picture-settings-page;
+    in property <bool> big-picture-settings-choices-open;
+    in property <[BigPictureListRow]> big-picture-settings-choices;
+    in property <int> big-picture-settings-choice-focus;
+    in property <string> big-picture-settings-editing;
+    in property <string> big-picture-settings-editing-text;
+    // The names of choices whose words are this file's, for the Big Picture Settings rows Rust builds.
+    public pure function big-picture-choice-name(key: string, i: int) -> string {
+        if key == "appearance" { return i == 0 ? @tr("System") : i == 1 ? @tr("Light") : @tr("Dark"); }
+        return i == 0 ? @tr("Off") : @tr("Player {}", i);
+    }
+    public pure function big-picture-settings-shortcuts-name() -> string { return @tr("Shortcuts"); }
+    callback big-picture-settings-row-clicked(int);
+    callback big-picture-settings-step-clicked(int, int);
+    callback big-picture-settings-section-clicked(int);
+    callback big-picture-settings-choice-clicked(int);
+    callback big-picture-settings-choices-closed();
+    callback big-picture-settings-text(string, string);
+    callback big-picture-settings-editing-closed();
     in property <bool> big-picture-tiles-covers;
     in property <int> big-picture-tiles-row;
     in property <string> big-picture-hero-title;
@@ -4300,7 +4323,32 @@ export component AppWindow inherits Window {
             files-downloaded: root.game-files-downloaded;
             choose-file(index) => { root.choose-game-file(index); }
         }
-        if root.screen == 4: SettingsPage {
+        if root.screen == 4 && root.big-picture: BigPictureSettings {
+            rows: root.big-picture-settings-rows;
+            section: root.settings-section;
+            in-rows: root.big-picture-settings-in-rows;
+            focus-row: root.big-picture-settings-row;
+            page: root.big-picture-settings-page;
+            clock: root.big-picture-clock;
+            offline: root.offline;
+            storage-total: root.settings-storage-total;
+            storage-busy: root.settings-storage-busy;
+            choices-open: root.big-picture-settings-choices-open;
+            choices: root.big-picture-settings-choices;
+            choice-focus: root.big-picture-settings-choice-focus;
+            editing: root.big-picture-settings-editing;
+            editing-text: root.big-picture-settings-editing-text;
+            dialog-open: root.dialog-open || root.remap-open;
+            key(text) => { return root.big-picture-key(text); }
+            row-clicked(i) => { root.big-picture-settings-row-clicked(i); }
+            step-clicked(i, by) => { root.big-picture-settings-step-clicked(i, by); }
+            section-clicked(i) => { root.big-picture-settings-section-clicked(i); }
+            choice-clicked(i) => { root.big-picture-settings-choice-clicked(i); }
+            choices-closed => { root.big-picture-settings-choices-closed(); }
+            text-entered(key, text) => { root.big-picture-settings-text(key, text); }
+            editing-closed => { root.big-picture-settings-editing-closed(); }
+        }
+        if root.screen == 4 && !root.big-picture: SettingsPage {
             back-label: root.big-picture ? @tr("Big Picture mode") : root.heading;
             open-link(url) => { root.open-url(url); }
             remap-open: root.remap-open;
