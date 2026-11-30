@@ -67,6 +67,33 @@ impl Store {
         tx.commit().expect("commit");
     }
 
+    /// Up to `limit` games of a collection that have a cover, by name, as (id, cover): one per
+    /// card, so two versions of a game don't both show.
+    pub fn collection_covers(
+        &self,
+        key: &str,
+        downloaded_only: bool,
+        limit: usize,
+    ) -> Vec<(i64, String)> {
+        let mut stmt = self
+            .conn
+            .prepare_cached(
+                "SELECT MIN(g.id), g.cover_small FROM collection_roms m
+                   JOIN games g ON g.id = m.rom_id
+                 WHERE m.key = ?1 AND g.cover_small IS NOT NULL
+                   AND (?2 = 0 OR g.local_path IS NOT NULL)
+                 GROUP BY g.card
+                 ORDER BY g.title COLLATE NOCASE, g.id LIMIT ?3",
+            )
+            .expect("prepare");
+        stmt.query_map(params![key, downloaded_only, limit as i64], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .expect("query")
+        .filter_map(Result::ok)
+        .collect()
+    }
+
     pub fn add_collection(&mut self, record: &CollectionRecord) {
         let tx = self.conn.transaction().expect("tx");
         let position: i64 = tx
@@ -220,6 +247,38 @@ mod tests {
             record("s:2", CollectionKind::Smart, "Recent", &[2]),
         ]);
         s
+    }
+
+    #[test]
+    fn a_collection_lists_its_games_that_have_covers() {
+        let mut s = Store::open_in_memory().unwrap();
+        let game = |id, title: &str, cover: Option<&str>| {
+            let mut r = rom(id, 1, title, "t");
+            r.path_cover_small = cover.map(str::to_string);
+            r
+        };
+        s.upsert_games(&[
+            game(1, "B", Some("cover1")),
+            game(2, "A", Some("cover2")),
+            game(3, "C", None),
+            game(4, "D", Some("cover4")),
+        ]);
+        s.replace_collections(&[record(
+            "c:1",
+            CollectionKind::Mine,
+            "Couch",
+            &[1, 2, 3, 4, 99],
+        )]);
+        let covers = s.collection_covers("c:1", false, 2);
+        assert_eq!(
+            covers,
+            [(2, "cover2".to_string()), (1, "cover1".to_string())]
+        );
+        assert_eq!(s.collection_covers("c:1", false, 16).len(), 3);
+        assert!(
+            s.collection_covers("c:1", true, 16).is_empty(),
+            "none downloaded"
+        );
     }
 
     #[test]

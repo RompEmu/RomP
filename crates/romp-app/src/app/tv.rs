@@ -57,7 +57,8 @@ pub(super) struct TvState {
     pub tiles: Vec<String>,
     pub tile_names: Vec<String>,
     /// The games on each tile's square of covers, for collections.
-    pub tile_covers: Vec<Vec<(i64, String)>>,
+    /// `None` until the tile has come near the focus: there can be hundreds of collections.
+    pub tile_covers: Vec<Option<Vec<(i64, String)>>>,
     pub tile_focus: usize,
     pub tiles_model: Rc<VecModel<TvTile>>,
     pub covers: std::collections::HashMap<i64, Image>,
@@ -406,9 +407,9 @@ impl Controller {
             }
         }
         for (i, covers) in state.tile_covers.iter().enumerate() {
-            if !covers.iter().any(|(game, _)| *game == id) {
+            let Some(covers) = covers.as_ref().filter(|c| c.iter().any(|(g, _)| *g == id)) else {
                 continue;
-            }
+            };
             if let Some(mut tile) = state.tiles_model.row_data(i) {
                 tile.covers = tile_images(covers, &state.covers);
                 state.tiles_model.set_row_data(i, tile);
@@ -492,8 +493,7 @@ impl Controller {
         let tab = ui.get_tv_tab();
         let downloaded_only = self.library.borrow().filter.downloaded_only || self.offline.get();
         let show_collections = self.has_scope("collections.read");
-        type Entry = (String, String, String, Option<Image>, Vec<(i64, String)>);
-        let entries: Vec<Entry> = {
+        let entries: Vec<(String, String, String, Option<Image>)> = {
             let store = self.shared.store.lock().unwrap();
             if tab == 1 {
                 store
@@ -506,7 +506,7 @@ impl Controller {
                             .cached_icon(&p.slug)
                             .and_then(|path| Image::load_from_path(&path).ok());
                         let count = tr!("{n} game" | "{n} games" % p.count);
-                        (format!("p:{}", p.id), p.name, count, icon, Vec::new())
+                        (format!("p:{}", p.id), p.name, count, icon)
                     })
                     .collect()
             } else if show_collections {
@@ -520,13 +520,7 @@ impl Controller {
                             c.name
                         };
                         let count = tr!("{n} game" | "{n} games" % c.count);
-                        let covers = tv::mosaic(&store.games(&GameFilter {
-                            scope: Scope::Collection(c.key.clone()),
-                            search: String::new(),
-                            downloaded_only,
-                            sort: SortOrder::Name,
-                        }));
-                        (c.key, name, count, None, covers)
+                        (c.key, name, count, None)
                     })
                     .collect()
             } else {
@@ -538,17 +532,17 @@ impl Controller {
         let focus = state.tile_focus;
         state.tiles = entries.iter().map(|e| e.0.clone()).collect();
         state.tile_names = entries.iter().map(|e| e.1.clone()).collect();
-        state.tile_covers = entries.iter().map(|e| e.4.clone()).collect();
+        state.tile_covers = vec![None; if tab == 2 { entries.len() } else { 0 }];
         let tiles: Vec<TvTile> = entries
             .into_iter()
             .enumerate()
-            .map(|(i, (key, name, detail, image, covers))| TvTile {
+            .map(|(i, (key, name, detail, image))| TvTile {
                 key: key.into(),
                 name: name.into(),
                 detail: detail.into(),
                 has_image: image.is_some(),
                 image: image.unwrap_or_default(),
-                covers: tile_images(&covers, &state.covers),
+                covers: ModelRc::default(),
                 focused: i == focus,
             })
             .collect();
@@ -559,22 +553,66 @@ impl Controller {
         self.tv_tile_covers();
     }
 
-    /// Asks for the covers on the tiles around the focused one.
+    /// Fills in the covers on the tiles around the focused one.
     fn tv_tile_covers(&self) {
-        let wanted: Vec<(i64, String)> = {
-            let state = self.tv_state.borrow();
-            let row = state.tile_focus / TILE_COLUMNS;
-            state
-                .tile_covers
-                .iter()
-                .skip(row.saturating_sub(1) * TILE_COLUMNS)
-                .take(4 * TILE_COLUMNS)
-                .flatten()
-                .filter(|(id, _)| !state.covers.contains_key(id))
-                .cloned()
-                .collect()
-        };
-        self.tv_load_covers(wanted);
+        let downloaded_only = self.library.borrow().filter.downloaded_only || self.offline.get();
+        let mut cached = Vec::new();
+        let mut missing = Vec::new();
+        {
+            let mut state = self.tv_state.borrow_mut();
+            let state = &mut *state;
+            let first = (state.tile_focus / TILE_COLUMNS).saturating_sub(1) * TILE_COLUMNS;
+            let last = (first + 4 * TILE_COLUMNS).min(state.tile_covers.len());
+            let store = self.shared.store.lock().unwrap();
+            let mut library = self.library.borrow_mut();
+            for i in first..last {
+                if state.tile_covers[i].is_some() {
+                    continue;
+                }
+                let side = tv::MOSAIC_SIDE * tv::MOSAIC_SIDE;
+                let covers =
+                    tv::mosaic(store.collection_covers(&state.tiles[i], downloaded_only, side));
+                if let Some(mut tile) = state.tiles_model.row_data(i) {
+                    tile.covers = tile_images(&covers, &state.covers);
+                    state.tiles_model.set_row_data(i, tile);
+                }
+                for (id, cover) in &covers {
+                    if state.covers.contains_key(id) {
+                        continue;
+                    }
+                    let path = self.shared.covers.path_for(*id, cover);
+                    if !path.exists() {
+                        missing.push((*id, cover.clone()));
+                    } else if library.loading.insert(*id) {
+                        cached.push((*id, path));
+                    }
+                }
+                state.tile_covers[i] = Some(covers);
+            }
+        }
+        self.tv_load_covers(missing);
+        if cached.is_empty() {
+            return;
+        }
+        // Hundreds of small pictures: decoding them here would hold up the whole screen.
+        self.shared.rt.spawn_blocking(move || {
+            for (id, path) in cached {
+                let pixels = image::open(&path).ok().map(|picture| {
+                    let rgba = picture.to_rgba8();
+                    slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+                        rgba.as_raw(),
+                        rgba.width(),
+                        rgba.height(),
+                    )
+                });
+                on_ui(move |c| {
+                    c.library.borrow_mut().loading.remove(&id);
+                    if let Some(pixels) = pixels {
+                        c.set_tv_cover(id, Image::from_rgba8(pixels));
+                    }
+                });
+            }
+        });
     }
 
     pub(super) fn focus_tv_tile(&self, index: usize) {
