@@ -14,6 +14,18 @@ use std::time::{Duration, SystemTime};
 use tr::tr;
 
 pub(super) const TILE_COLUMNS: usize = 5;
+
+/// A tile's covers in order; one not loaded yet is an empty image, so the others keep their place.
+fn tile_images(
+    covers: &[(i64, String)],
+    loaded: &std::collections::HashMap<i64, Image>,
+) -> ModelRc<Image> {
+    let images: Vec<Image> = covers
+        .iter()
+        .map(|(id, _)| loaded.get(id).cloned().unwrap_or_default())
+        .collect();
+    ModelRc::from(Rc::new(VecModel::from(images)))
+}
 pub(super) const TAB_SEARCH: i32 = 3;
 pub(super) const BIG_PICTURE_TABS: i32 = 4;
 pub(super) const BAR_ITEMS: i32 = 7;
@@ -44,6 +56,8 @@ pub(super) struct BigPictureState {
     pub model: Rc<VecModel<BigPictureShelf>>,
     pub tiles: Vec<String>,
     pub tile_names: Vec<String>,
+    /// The games on each tile's square of covers, for collections.
+    pub tile_covers: Vec<Vec<(i64, String)>>,
     pub tile_focus: usize,
     pub tiles_model: Rc<VecModel<BigPictureTile>>,
     pub covers: std::collections::HashMap<i64, Image>,
@@ -349,6 +363,10 @@ impl Controller {
                 .filter_map(|g| Some((g.id, g.cover.clone()?)))
                 .collect()
         };
+        self.big_picture_load_covers(wanted);
+    }
+
+    fn big_picture_load_covers(&self, wanted: Vec<(i64, String)>) {
         let client = self.client.borrow().clone();
         for (id, cover) in wanted {
             let cached = self.shared.covers.path_for(id, &cover);
@@ -394,6 +412,15 @@ impl Controller {
                     card.has_cover = true;
                     cards.set_row_data(i, card);
                 }
+            }
+        }
+        for (i, covers) in state.tile_covers.iter().enumerate() {
+            if !covers.iter().any(|(game, _)| *game == id) {
+                continue;
+            }
+            if let Some(mut tile) = state.tiles_model.row_data(i) {
+                tile.covers = tile_images(covers, &state.covers);
+                state.tiles_model.set_row_data(i, tile);
             }
         }
     }
@@ -474,7 +501,8 @@ impl Controller {
         let tab = ui.get_big_picture_tab();
         let downloaded_only = self.library.borrow().filter.downloaded_only || self.offline.get();
         let show_collections = self.has_scope("collections.read");
-        let entries: Vec<(String, String, String, Option<Image>)> = {
+        type Entry = (String, String, String, Option<Image>, Vec<(i64, String)>);
+        let entries: Vec<Entry> = {
             let store = self.shared.store.lock().unwrap();
             if tab == 1 {
                 store
@@ -487,7 +515,7 @@ impl Controller {
                             .cached_icon(&p.slug)
                             .and_then(|path| Image::load_from_path(&path).ok());
                         let count = tr!("{n} game" | "{n} games" % p.count);
-                        (format!("p:{}", p.id), p.name, count, icon)
+                        (format!("p:{}", p.id), p.name, count, icon, Vec::new())
                     })
                     .collect()
             } else if show_collections {
@@ -501,7 +529,13 @@ impl Controller {
                             c.name
                         };
                         let count = tr!("{n} game" | "{n} games" % c.count);
-                        (c.key, name, count, None)
+                        let covers = big_picture::mosaic(&store.games(&GameFilter {
+                            scope: Scope::Collection(c.key.clone()),
+                            search: String::new(),
+                            downloaded_only,
+                            sort: SortOrder::Name,
+                        }));
+                        (c.key, name, count, None, covers)
                     })
                     .collect()
             } else {
@@ -513,20 +547,43 @@ impl Controller {
         let focus = state.tile_focus;
         state.tiles = entries.iter().map(|e| e.0.clone()).collect();
         state.tile_names = entries.iter().map(|e| e.1.clone()).collect();
+        state.tile_covers = entries.iter().map(|e| e.4.clone()).collect();
         let tiles: Vec<BigPictureTile> = entries
             .into_iter()
             .enumerate()
-            .map(|(i, (key, name, detail, image))| BigPictureTile {
+            .map(|(i, (key, name, detail, image, covers))| BigPictureTile {
                 key: key.into(),
                 name: name.into(),
                 detail: detail.into(),
                 has_image: image.is_some(),
                 image: image.unwrap_or_default(),
+                covers: tile_images(&covers, &state.covers),
                 focused: i == focus,
             })
             .collect();
         state.tiles_model.set_vec(tiles);
         ui.set_big_picture_tiles_row((focus / TILE_COLUMNS) as i32);
+        ui.set_big_picture_tiles_covers(tab == 2);
+        drop(state);
+        self.big_picture_tile_covers();
+    }
+
+    /// Asks for the covers on the tiles around the focused one.
+    fn big_picture_tile_covers(&self) {
+        let wanted: Vec<(i64, String)> = {
+            let state = self.big_picture_state.borrow();
+            let row = state.tile_focus / TILE_COLUMNS;
+            state
+                .tile_covers
+                .iter()
+                .skip(row.saturating_sub(1) * TILE_COLUMNS)
+                .take(4 * TILE_COLUMNS)
+                .flatten()
+                .filter(|(id, _)| !state.covers.contains_key(id))
+                .cloned()
+                .collect()
+        };
+        self.big_picture_load_covers(wanted);
     }
 
     pub(super) fn focus_big_picture_tile(&self, index: usize) {
@@ -541,6 +598,8 @@ impl Controller {
             }
         }
         ui.set_big_picture_tiles_row((index / TILE_COLUMNS) as i32);
+        drop(state);
+        self.big_picture_tile_covers();
     }
 
     fn start_big_picture_clock(&self) {

@@ -3824,6 +3824,7 @@ export component AppWindow inherits Window {
     in property <bool> big-picture-in-bar;
     in property <int> big-picture-bar-item;
     in property <[BigPictureTile]> big-picture-tiles;
+    in property <bool> big-picture-tiles-covers;
     in property <int> big-picture-tiles-row;
     in property <string> big-picture-hero-title;
     in property <string> big-picture-hero-detail;
@@ -4488,6 +4489,7 @@ export component AppWindow inherits Window {
         if root.screen == 2 && !root.big-picture-grid-open && (root.big-picture-tab == 1 || root.big-picture-tab == 2): BigPictureTiles {
             title: root.big-picture-tab == 1 ? @tr("Consoles") : @tr("Collections");
             tiles: root.big-picture-tiles;
+            with-covers: root.big-picture-tiles-covers;
             focus-row: root.big-picture-tiles-row;
             empty-text: root.big-picture-tab == 1 ? @tr("No consoles yet.") : @tr("No collections yet.");
             tile-clicked(key) => { root.big-picture-tile-clicked(key); }
