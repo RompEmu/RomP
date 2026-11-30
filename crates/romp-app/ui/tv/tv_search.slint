@@ -1,6 +1,52 @@
 import { GameRow } from "../shared.slint";
-import { TextField } from "../text_field.slint";
+import { Locale, Theme } from "../theme.slint";
+import { Pad } from "../pad.slint";
 import { TvGrid } from "tv_grid.slint";
+
+// A field for the TV: large type on a single line, with no box around it. It reports to the
+// on-screen keyboard as TextField does.
+component TvField inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    in property <bool> opens-keyboard;
+    callback edited(string);
+    height: 72px;
+    forward-focus: input;
+    function report() {
+        Pad.field(input.has-focus, root.opens-keyboard, false);
+        Pad.field-text(input.text);
+    }
+    if input.text == "": Text {
+        x: 0;
+        width: parent.width;
+        text: root.placeholder;
+        font-size: Theme.font-display;
+        color: Theme.text-muted;
+        horizontal-alignment: Locale.start;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    input := TextInput {
+        x: 0;
+        width: parent.width;
+        height: parent.height - 4px;
+        font-size: Theme.font-display;
+        font-weight: 600;
+        color: Theme.text-strong;
+        single-line: true;
+        horizontal-alignment: Locale.start;
+        vertical-alignment: center;
+        accessible-placeholder-text: root.placeholder;
+        changed has-focus => { root.report(); }
+        changed text => { if self.has-focus { Pad.field-text(self.text); } }
+        edited => { root.edited(self.text); }
+    }
+    Rectangle {
+        y: parent.height - self.height;
+        height: input.has-focus ? 3px : 1px;
+        background: input.has-focus ? Theme.accent : Theme.divider;
+    }
+}
 
 export component TvSearch inherits FocusScope {
     in-out property <string> query;
@@ -36,10 +82,10 @@ export component TvSearch inherits FocusScope {
         padding-left: 48px;
         padding-right: 48px;
         padding-top: 20px;
-        spacing: 8px;
-        field := TextField {
+        spacing: 16px;
+        field := TvField {
             opens-keyboard: root.typing;
-            placeholder-text: @tr("Search your games");
+            placeholder: @tr("Search your games");
             text <=> root.query;
             edited(text) => { root.edited(text); }
         }
