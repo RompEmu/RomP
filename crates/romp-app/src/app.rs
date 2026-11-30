@@ -1,6 +1,7 @@
 mod achievements;
 mod activity;
 mod big_picture;
+mod big_picture_settings;
 mod collections;
 mod find;
 mod game;
@@ -209,6 +210,7 @@ struct Controller {
     fresh_start: Cell<bool>,
     big_picture: Cell<bool>,
     big_picture_state: RefCell<big_picture::BigPictureState>,
+    big_picture_settings: RefCell<big_picture_settings::BigPictureSettings>,
 }
 
 thread_local! {
@@ -363,6 +365,7 @@ pub fn run(big_picture: bool) -> anyhow::Result<Option<std::path::PathBuf>> {
         fresh_start: Cell::new(false),
         big_picture: Cell::new(false),
         big_picture_state: RefCell::default(),
+        big_picture_settings: RefCell::default(),
     });
     ui.set_rows(ModelRc::from(controller.library.borrow().rows.clone()));
     CONTROLLER.with(|c| *c.borrow_mut() = Some(controller.clone()));
@@ -598,6 +601,27 @@ impl Controller {
         ui.on_big_picture_bar_clicked(|item| with_controller(|c| c.big_picture_bar_clicked(item)));
         ui.on_big_picture_power_closed(|| with_controller(|c| c.close_power()));
         ui.on_big_picture_power_clicked(|i| with_controller(|c| c.power_clicked(i)));
+        ui.on_big_picture_settings_row_clicked(|i| {
+            with_controller(|c| c.big_picture_settings_row_clicked(i.max(0) as usize));
+        });
+        ui.on_big_picture_settings_step_clicked(|i, by| {
+            with_controller(|c| c.big_picture_settings_step_clicked(i.max(0) as usize, by));
+        });
+        ui.on_big_picture_settings_section_clicked(|i| {
+            with_controller(|c| c.big_picture_settings_section_clicked(i.max(0) as usize));
+        });
+        ui.on_big_picture_settings_choice_clicked(|i| {
+            with_controller(|c| c.big_picture_settings_choice_clicked(i.max(0) as usize));
+        });
+        ui.on_big_picture_settings_choices_closed(|| {
+            with_controller(|c| c.big_picture_settings_choices_closed())
+        });
+        ui.on_big_picture_settings_text(|_, text| {
+            with_controller(|c| c.big_picture_settings_text(text.to_string()));
+        });
+        ui.on_big_picture_settings_editing_closed(|| {
+            with_controller(|c| c.big_picture_settings_editing_closed())
+        });
         ui.on_big_picture_key(|text| {
             let mut handled = false;
             with_controller(|c| handled = c.big_picture_key_pressed(&text));
