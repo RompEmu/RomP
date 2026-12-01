@@ -1,8 +1,15 @@
 use std::path::{Path, PathBuf};
 
 /// Cores that write into the system folder keep their data in a subfolder, so the sandbox can
-/// let them write there without opening the whole folder: (core id, subfolder).
-const SYSTEM_CACHE_DIRS: [(&str, &str); 1] = [("swanstation", "swanstation")];
+/// let them write there without opening the whole folder: (core id, subfolder). The PS2
+/// emulators' folder also holds the BIOS from RomM, so only the cache inside it is opened, and
+/// Mupen64Plus-Next writes its game settings to its folder at every start.
+const SYSTEM_CACHE_DIRS: [(&str, &str); 4] = [
+    ("swanstation", "swanstation"),
+    ("armsx2", "pcsx2/cache"),
+    ("pcsx2", "pcsx2/cache"),
+    ("mupen64plus_next", "Mupen64plus"),
+];
 
 /// Where a core keeps data it writes outside its save folder, if it does.
 pub fn core_cache_dir(core_path: &Path, system_dir: &Path) -> Option<PathBuf> {
@@ -407,6 +414,60 @@ mod tests {
         let open = writes(&build_profile(&dosbox(true)));
         assert!(open.contains("\"/s/dosbox_pure\""));
         assert!(!open.contains("\"/s\""));
+    }
+
+    #[test]
+    fn the_ps2_emulators_and_mupen_have_a_cache_folder() {
+        let system = Path::new("/s");
+        for (lib, folder) in [
+            ("/c/armsx2/armsx2_libretro.dylib", "/s/pcsx2/cache"),
+            ("/c/pcsx2/pcsx2_libretro.dll", "/s/pcsx2/cache"),
+            ("/c/pcsx2/pcsx2_libretro.so", "/s/pcsx2/cache"),
+            (
+                "/c/mupen64plus_next/mupen64plus_next_libretro.so",
+                "/s/Mupen64plus",
+            ),
+        ] {
+            assert_eq!(
+                core_cache_dir(Path::new(lib), system),
+                Some(PathBuf::from(folder))
+            );
+        }
+    }
+
+    #[test]
+    fn a_cache_folder_is_made_with_the_folders_above_it() {
+        let system = tempfile::tempdir().unwrap();
+        let core = Path::new("/c/armsx2/armsx2_libretro.dylib");
+        create_core_cache_dirs(core, system.path()).unwrap();
+        assert!(system.path().join("pcsx2/cache").is_dir());
+        assert!(!system.path().join("pcsx2/bios").exists());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_ps2_run_writes_to_its_cache_and_not_to_its_bios() {
+        let p = build_profile(&SandboxParams {
+            rom_path: Path::new("/r/g.iso"),
+            core_path: Path::new(
+                "/Users/t/Library/Application Support/Romp/cores/armsx2/armsx2_libretro.dylib",
+            ),
+            socket_path: Path::new("/tmp/romp-1.sock"),
+            system_dir: Path::new("/Users/t/Library/Application Support/Romp/system"),
+            save_dir: Path::new("/Users/t/Library/Application Support/Romp/saves/1"),
+            home_dir: Path::new("/Users/t"),
+            vulkan_library: None,
+            needs_jit: true,
+            installs_system: false,
+            permissive_mach: false,
+            permissive_read: false,
+        });
+        let writes = &p[p.find("(allow file-write*").unwrap()..];
+        let writes = &writes[..writes.find("))").unwrap()];
+        assert!(writes.contains("Romp/system/pcsx2/cache\""));
+        assert!(!writes.contains("Romp/system/pcsx2\""));
+        assert!(!writes.contains("pcsx2/bios"));
+        assert!(!writes.contains("Romp/system\""));
     }
 
     #[test]
