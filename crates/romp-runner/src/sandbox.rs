@@ -49,10 +49,20 @@ pub fn writable_system_dir(p: &SandboxParams<'_>) -> Option<PathBuf> {
     }
 }
 
-/// A system folder of the core's own that this run must not write to. Windows keeps a folder
-/// writable once a run was allowed to write there, so it has to be closed again.
-pub fn closed_system_dir(p: &SandboxParams<'_>) -> Option<PathBuf> {
-    own_system_dir(p.core_path, p.system_dir).filter(|_| !p.installs_system)
+/// Every folder in the system folder that some run may write to and this one must not: other
+/// cores' folders, and this core's own in a run that isn't given it. Windows keeps a folder
+/// writable once a run was allowed to write there, so each has to be closed again.
+pub fn closed_system_dirs(p: &SandboxParams<'_>) -> Vec<PathBuf> {
+    let open = writable_system_dir(p);
+    let mut dirs: Vec<PathBuf> = SYSTEM_CACHE_DIRS
+        .iter()
+        .chain(&OWN_SYSTEM_DIRS)
+        .map(|(_, folder)| p.system_dir.join(folder))
+        .filter(|dir| Some(dir) != open.as_ref())
+        .collect();
+    dirs.sort();
+    dirs.dedup();
+    dirs
 }
 
 /// Creates those folders before the sandbox takes hold, which only lets a core write inside one
@@ -390,15 +400,12 @@ mod tests {
     #[test]
     fn dosbox_pure_writes_in_its_folder_only_in_a_run_that_installs_a_system() {
         assert_eq!(writable_system_dir(&dosbox(false)), None);
-        assert_eq!(
-            closed_system_dir(&dosbox(false)),
-            Some(PathBuf::from("/s/dosbox_pure"))
-        );
+        assert!(closed_system_dirs(&dosbox(false)).contains(&PathBuf::from("/s/dosbox_pure")));
         assert_eq!(
             writable_system_dir(&dosbox(true)),
             Some(PathBuf::from("/s/dosbox_pure"))
         );
-        assert_eq!(closed_system_dir(&dosbox(true)), None);
+        assert!(!closed_system_dirs(&dosbox(true)).contains(&PathBuf::from("/s/dosbox_pure")));
     }
 
     #[cfg(target_os = "macos")]
@@ -414,34 +421,6 @@ mod tests {
         let open = writes(&build_profile(&dosbox(true)));
         assert!(open.contains("\"/s/dosbox_pure\""));
         assert!(!open.contains("\"/s\""));
-    }
-
-    #[test]
-    fn the_ps2_emulators_and_mupen_have_a_cache_folder() {
-        let system = Path::new("/s");
-        for (lib, folder) in [
-            ("/c/armsx2/armsx2_libretro.dylib", "/s/pcsx2/cache"),
-            ("/c/pcsx2/pcsx2_libretro.dll", "/s/pcsx2/cache"),
-            ("/c/pcsx2/pcsx2_libretro.so", "/s/pcsx2/cache"),
-            (
-                "/c/mupen64plus_next/mupen64plus_next_libretro.so",
-                "/s/Mupen64plus",
-            ),
-        ] {
-            assert_eq!(
-                core_cache_dir(Path::new(lib), system),
-                Some(PathBuf::from(folder))
-            );
-        }
-    }
-
-    #[test]
-    fn a_cache_folder_is_made_with_the_folders_above_it() {
-        let system = tempfile::tempdir().unwrap();
-        let core = Path::new("/c/armsx2/armsx2_libretro.dylib");
-        create_core_cache_dirs(core, system.path()).unwrap();
-        assert!(system.path().join("pcsx2/cache").is_dir());
-        assert!(!system.path().join("pcsx2/bios").exists());
     }
 
     #[cfg(target_os = "macos")]
@@ -534,5 +513,68 @@ mod tests {
             let closes = p.bytes().filter(|&b| b == b')').count();
             assert_eq!(opens, closes);
         }
+    }
+}
+
+#[cfg(test)]
+mod folder_tests {
+    use super::*;
+
+    fn run_of(core_path: &'static str) -> SandboxParams<'static> {
+        SandboxParams {
+            rom_path: Path::new("/r/g.iso"),
+            core_path: Path::new(core_path),
+            socket_path: Path::new("/tmp/romp-1.sock"),
+            system_dir: Path::new("/s"),
+            save_dir: Path::new("/v"),
+            home_dir: Path::new("/h"),
+            vulkan_library: None,
+            needs_jit: false,
+            installs_system: false,
+            permissive_mach: false,
+            permissive_read: false,
+        }
+    }
+
+    #[test]
+    fn a_run_closes_every_folder_another_core_may_write_to() {
+        let closed = closed_system_dirs(&run_of("/c/snes9x/snes9x_libretro.so"));
+        for folder in ["swanstation", "pcsx2/cache", "Mupen64plus", "dosbox_pure"] {
+            assert!(closed.contains(&Path::new("/s").join(folder)), "{folder}");
+        }
+        assert_eq!(closed.len(), 4);
+
+        let ps2 = closed_system_dirs(&run_of("/c/armsx2/armsx2_libretro.dylib"));
+        assert!(!ps2.contains(&Path::new("/s").join("pcsx2/cache")));
+        assert!(ps2.contains(&Path::new("/s").join("Mupen64plus")));
+        assert_eq!(ps2.len(), 3);
+    }
+
+    #[test]
+    fn the_ps2_emulators_and_mupen_have_a_cache_folder() {
+        let system = Path::new("/s");
+        for (lib, folder) in [
+            ("/c/armsx2/armsx2_libretro.dylib", "/s/pcsx2/cache"),
+            ("/c/pcsx2/pcsx2_libretro.dll", "/s/pcsx2/cache"),
+            ("/c/pcsx2/pcsx2_libretro.so", "/s/pcsx2/cache"),
+            (
+                "/c/mupen64plus_next/mupen64plus_next_libretro.so",
+                "/s/Mupen64plus",
+            ),
+        ] {
+            assert_eq!(
+                core_cache_dir(Path::new(lib), system),
+                Some(PathBuf::from(folder))
+            );
+        }
+    }
+
+    #[test]
+    fn a_cache_folder_is_made_with_the_folders_above_it() {
+        let system = tempfile::tempdir().unwrap();
+        let core = Path::new("/c/armsx2/armsx2_libretro.dylib");
+        create_core_cache_dirs(core, system.path()).unwrap();
+        assert!(system.path().join("pcsx2/cache").is_dir());
+        assert!(!system.path().join("pcsx2/bios").exists());
     }
 }
