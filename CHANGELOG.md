@@ -4,6 +4,8 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.23.1] - 2026-12-01
+
 ### Fixed
 
 - A system installed for DOSBox Pure, such as Windows 98, starts from the disk RomM has in its DOS firmware, instead of still failing with "Unable to open OS image file" and "file is read-only!". RomP gave DOSBox Pure its settings before DOSBox Pure had listed them, so the one that keeps the disk as it is was dropped. An emulator that lists its settings late, or more than once, now keeps what RomP and you chose. ([#52](https://github.com/RompEmu/RomP/issues/52))
@@ -382,7 +384,8 @@ First release, for macOS and Linux.
 - Two windows for Nintendo DS screens, and rotated screens for vertical arcade games.
 - Interface sizes of 1x, 1.5x and 2x, and the window, last view and scroll position remembered between runs.
 
-[Unreleased]: https://github.com/RompEmu/RomP/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/RompEmu/RomP/compare/v0.23.1...HEAD
+[0.23.1]: https://github.com/RompEmu/RomP/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/RompEmu/RomP/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/RompEmu/RomP/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/RompEmu/RomP/compare/v0.20.0...v0.21.0
