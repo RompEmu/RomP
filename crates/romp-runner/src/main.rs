@@ -16,6 +16,41 @@ use tracing_subscriber::EnvFilter;
 const UNLOAD_GRACE: Duration = Duration::from_secs(2);
 const RESUME_WAIT: Duration = Duration::from_secs(10);
 
+/// Frames a core is left to run before it's given where the player left off. ARMSX2 takes a
+/// state while the PS2 is still starting, and in swapping the BIOS's memory table for the game's
+/// it loses mappings of a game that lays its table out its own way, such as Jak and Daxter: a
+/// black screen until the game is reset. Once the game has started, the table is already its own.
+fn resume_after(core: &std::path::Path) -> u64 {
+    match core.file_stem().and_then(|s| s.to_str()) {
+        Some("armsx2_libretro") => 300,
+        _ => 0,
+    }
+}
+
+/// A game that starts where the player left off, and when it's given its state.
+struct Resume {
+    slot: u8,
+    after: u64,
+    give_up: Option<Instant>,
+}
+
+impl Resume {
+    /// Whether the core is still being left to start, with nothing of it shown or heard.
+    fn waiting(&self, frames: u64) -> bool {
+        frames < self.after
+    }
+
+    /// The slot to load once the core has run long enough, and when to stop trying: counted
+    /// from the first try, as a core may take long over the frames before it.
+    fn due(&mut self, frames: u64, now: Instant) -> Option<(u8, Instant)> {
+        if self.waiting(frames) {
+            return None;
+        }
+        let give_up = *self.give_up.get_or_insert(now + RESUME_WAIT);
+        Some((self.slot, give_up))
+    }
+}
+
 #[derive(Parser)]
 #[command(name = "romp-runner")]
 struct Args {
@@ -233,17 +268,29 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
     // Some cores initialise lazily on the first run, and some boot on a thread of their own
     // and refuse a state until they have, so loading is retried for a while.
     let mut rumbled = false;
-    let mut resume = args
-        .load_slot
-        .map(|slot| (slot, Instant::now() + RESUME_WAIT));
-    if let Some((slot, _)) = resume {
+    let mut resume = args.load_slot.map(|slot| Resume {
+        slot,
+        after: resume_after(&args.core),
+        give_up: None,
+    });
+    let mut frames_run: u64 = 0;
+    if let Some(pending) = &mut resume {
         core.run(frontend);
-        if saves.try_load_state(slot, &mut core, frontend).is_ok() {
-            resume = None;
+        frames_run += 1;
+        if let Some((slot, _)) = pending.due(frames_run, Instant::now()) {
+            if saves.try_load_state(slot, &mut core, frontend).is_ok() {
+                resume = None;
+            }
         }
         frontend.video_dirty = false;
         frontend.hw_frame_dirty = false;
     }
+    let mut volume = args.volume;
+    let silent = |resume: &Option<Resume>, frames: u64| {
+        resume
+            .as_ref()
+            .is_some_and(|pending| pending.waiting(frames))
+    };
 
     let av = core.av_info(frontend);
     let sample_rate = av.timing.sample_rate.round() as u32;
@@ -255,7 +302,11 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
             pipe.set_producer(producer);
             pipe.set_rates(sample_rate, output.rate);
             pipe.refill();
-            pipe.set_volume(args.volume);
+            pipe.set_volume(if silent(&resume, frames_run) {
+                0
+            } else {
+                volume
+            });
             Some(output)
         }
         Err(e) => {
@@ -301,7 +352,12 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
                     }
                     paused = p;
                 }
-                AppMsg::Volume(v) => frontend.audio.lock().set_volume(v),
+                AppMsg::Volume(v) => {
+                    volume = v;
+                    if !silent(&resume, frames_run) {
+                        frontend.audio.lock().set_volume(v);
+                    }
+                }
                 AppMsg::Key {
                     code,
                     character,
@@ -389,17 +445,24 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
                 }
                 link.send(&RunnerMsg::Rumble { port, strong, weak });
             }
-            if let Some((slot, give_up)) = resume {
-                match saves.try_load_state(slot, &mut core, frontend) {
-                    Ok(()) => {
-                        resume = None;
-                        send_discs(link, &mut core, frontend);
+            frames_run += 1;
+            if let Some(pending) = &mut resume {
+                let was_silent = pending.waiting(frames_run - 1);
+                if let Some((slot, give_up)) = pending.due(frames_run, Instant::now()) {
+                    match saves.try_load_state(slot, &mut core, frontend) {
+                        Ok(()) => {
+                            resume = None;
+                            send_discs(link, &mut core, frontend);
+                        }
+                        Err(e) if Instant::now() > give_up => {
+                            warn!("{e}");
+                            resume = None;
+                        }
+                        Err(_) => {}
                     }
-                    Err(e) if Instant::now() > give_up => {
-                        warn!("{e}");
-                        resume = None;
+                    if was_silent {
+                        frontend.audio.lock().set_volume(volume);
                     }
-                    Err(_) => {}
                 }
                 frontend.video_dirty = false;
                 frontend.hw_frame_dirty = false;
@@ -557,6 +620,38 @@ fn apply_sandbox(args: &Args, vulkan_library: Option<&std::path::Path>) -> anyho
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_armsx2_is_left_to_start_before_it_resumes() {
+        let core = |name: &str| resume_after(std::path::Path::new(name));
+        assert_eq!(core("/c/armsx2/armsx2_libretro.dylib"), 300);
+        assert_eq!(core("/c/pcsx2/pcsx2_libretro.so"), 0);
+        assert_eq!(core("/c/snes9x/snes9x_libretro.dll"), 0);
+    }
+
+    #[test]
+    fn a_resume_waits_for_its_frames_and_then_counts_its_tries_from_the_first() {
+        let start = Instant::now();
+        let mut resume = Resume {
+            slot: 0,
+            after: 300,
+            give_up: None,
+        };
+        assert!(resume.waiting(299));
+        assert_eq!(resume.due(299, start), None);
+        assert!(!resume.waiting(300));
+        assert_eq!(resume.due(300, start), Some((0, start + RESUME_WAIT)));
+        let later = start + Duration::from_secs(3);
+        assert_eq!(resume.due(301, later), Some((0, start + RESUME_WAIT)));
+
+        let mut at_once = Resume {
+            slot: 2,
+            after: 0,
+            give_up: None,
+        };
+        assert!(!at_once.waiting(1));
+        assert_eq!(at_once.due(1, start), Some((2, start + RESUME_WAIT)));
+    }
 
     #[test]
     fn emulator_debug_messages_are_left_out_unless_asked_for() {
