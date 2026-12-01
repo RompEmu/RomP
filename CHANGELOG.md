@@ -4,6 +4,10 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- PS2 games keep the shaders they have compiled between launches, instead of compiling them again every time and stuttering in each new area. The sandbox refused the emulator's cache folder; it can now write there, and still not to the BIOS beside it. Nintendo 64 games get the same for Mupen64Plus-Next's own files. ([#72](https://github.com/RompEmu/RomP/issues/72))
+
 ## [0.23.1] - 2026-12-01
 
 ### Fixed
