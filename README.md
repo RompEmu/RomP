@@ -143,7 +143,7 @@ RomP downloads the emulator for each system the first time you play one of its g
 | DOS | DOSBox Pure |
 | Fairchild Channel F | FreeChaF |
 | Intellivision | FreeIntv |
-| Magnavox Odyssey 2 | O2EM |
+| Magnavox Odyssey 2 and Philips Videopac | O2EM |
 | Mega Duck / Cougar Boy | SameDuck |
 | MSX, MSX2 and MSX2+ | blueMSX |
 | NEC PC Engine / TurboGrafx-16 | Beetle PCE Fast |

@@ -29,6 +29,7 @@ static REQUIRED: &[(&str, &[&[&str]])] = &[
     ),
     ("intellivision", &[&["grom.bin"], &["exec.bin"]]),
     ("odyssey-2", &[&["o2rom.bin"]]),
+    (VIDEOPAC_PLUS, &[&VIDEOPAC_BIOS]),
     ("3do", &[&["panafz1.bin", "panafz10.bin", "goldstar.bin"]]),
     ("lynx", &[&["lynxboot.img"]]),
     ("fds", &[&["disksys.rom"]]),
@@ -69,6 +70,24 @@ static REQUIRED: &[(&str, &[&[&str]])] = &[
     ("neogeoaes", &[&["neogeo.zip"]]),
     ("neogeomvs", &[&["neogeo.zip"]]),
 ];
+
+const VIDEOPAC_PLUS: &str = "videopac-g7400";
+
+/// The BIOS files O2EM can start a Videopac+ with, best first: the Videopac+'s own, the French
+/// one, the older Videopac G7000's, and the Odyssey 2's, which still plays the older games.
+const VIDEOPAC_BIOS: [&str; 4] = ["g7400.bin", "jopac.bin", "c52.bin", "o2rom.bin"];
+
+/// The emulator option that names the BIOS a console starts with, when RomP chooses it by what
+/// is in the system folder. O2EM starts an Odyssey 2 with its own choice, o2rom.bin.
+pub fn choice(platform_slug: &str, system_dir: &Path) -> Option<(&'static str, &'static str)> {
+    if platform_slug != VIDEOPAC_PLUS {
+        return None;
+    }
+    let found = VIDEOPAC_BIOS
+        .iter()
+        .find(|file| present(system_dir, platform_slug, file))?;
+    Some(("o2em_bios", found))
+}
 
 pub fn placement(platform_slug: &str, file_name: &str) -> PathBuf {
     if ARCADE.contains(&platform_slug) {
@@ -585,6 +604,37 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn a_videopac_plus_plays_with_the_best_bios_there_is() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(
+            missing("videopac-g7400", dir.path()),
+            ["g7400.bin, jopac.bin, c52.bin or o2rom.bin"]
+        );
+        assert_eq!(choice("videopac-g7400", dir.path()), None);
+
+        std::fs::write(dir.path().join("o2rom.bin"), b"x").unwrap();
+        assert!(missing("videopac-g7400", dir.path()).is_empty());
+        assert_eq!(
+            choice("videopac-g7400", dir.path()),
+            Some(("o2em_bios", "o2rom.bin"))
+        );
+
+        std::fs::write(dir.path().join("C52.BIN"), b"x").unwrap();
+        assert_eq!(
+            choice("videopac-g7400", dir.path()),
+            Some(("o2em_bios", "c52.bin"))
+        );
+        std::fs::write(dir.path().join("g7400.bin"), b"x").unwrap();
+        assert_eq!(
+            choice("videopac-g7400", dir.path()),
+            Some(("o2em_bios", "g7400.bin"))
+        );
+        // An Odyssey 2 keeps the BIOS O2EM starts with, whatever else is in the folder.
+        assert_eq!(choice("odyssey-2", dir.path()), None);
+        assert_eq!(choice("snes", dir.path()), None);
     }
 
     #[test]

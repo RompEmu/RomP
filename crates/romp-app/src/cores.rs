@@ -258,7 +258,10 @@ static CORES: &[(&[&str], CoreInfo)] = &[
         &["intellivision"],
         core("freeintv", "FreeIntv", "freeintv_libretro", false),
     ),
-    (&["odyssey-2"], core("o2em", "O2EM", "o2em_libretro", false)),
+    (
+        &["odyssey-2", "videopac-g7400"],
+        core("o2em", "O2EM", "o2em_libretro", false),
+    ),
     (&["psp"], core("ppsspp", "PPSSPP", "ppsspp_libretro", true)),
     (&["3do"], core("opera", "Opera", "opera_libretro", false)),
     (
@@ -564,6 +567,17 @@ pub fn with_platform_options(
     options
 }
 
+/// The BIOS a console was found to have (see `bios::choice`), set over the emulator's own.
+pub fn with_bios(
+    mut options: Vec<(String, String)>,
+    choice: Option<(&str, &str)>,
+) -> Vec<(String, String)> {
+    if let Some(choice) = choice {
+        set_options(&mut options, &[choice]);
+    }
+    options
+}
+
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Manifest {
     id: String,
@@ -837,6 +851,21 @@ mod tests {
         );
         assert!(installs_systems("dosbox_pure") && !installs_systems("snes9x"));
         assert_eq!(for_installing("snes9x", Vec::new()), Vec::new());
+    }
+
+    #[test]
+    fn both_videopac_platforms_play_on_o2em() {
+        assert_eq!(core_for_platform("odyssey-2").unwrap().id, "o2em");
+        assert_eq!(core_for_platform("videopac-g7400").unwrap().id, "o2em");
+    }
+
+    #[test]
+    fn a_chosen_bios_is_set_over_the_emulators_own() {
+        let options = vec![("o2em_region".to_string(), "auto".to_string())];
+        let set = with_bios(options.clone(), Some(("o2em_bios", "g7400.bin")));
+        assert!(set.contains(&("o2em_bios".to_string(), "g7400.bin".to_string())));
+        assert!(set.contains(&("o2em_region".to_string(), "auto".to_string())));
+        assert_eq!(with_bios(options.clone(), None), options);
     }
 
     #[test]

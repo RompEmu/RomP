@@ -31,7 +31,7 @@ const CONSOLES: &[(&[&str], u32)] = &[
     (&["nds"], 18),
     (&["wii"], 19),
     (&["ps2"], 21),
-    (&["odyssey-2"], 23),
+    (&["odyssey-2", "videopac-g7400"], 23),
     (&["pokemon-mini"], 24),
     (&["atari2600"], 25),
     (&["dos"], 26),
@@ -527,6 +527,8 @@ mod tests {
         assert_eq!(console_id("psx"), 12);
         assert_eq!(console_id("neogeomvs"), 27);
         assert_eq!(console_id("atari7800"), 51);
+        assert_eq!(console_id("odyssey-2"), 23);
+        assert_eq!(console_id("videopac-g7400"), 23);
         assert_eq!(console_id("atari-jaguar-cd"), 77);
         // RetroAchievements' console 68 is the Sega Pico, not PICO-8.
         assert_eq!(console_id("pico"), 0);

@@ -1487,6 +1487,10 @@ impl Controller {
                     &detail.platform_slug,
                     crate::console_settings::core_options(core.id, &choices),
                 );
+                let options = crate::cores::with_bios(
+                    options,
+                    bios::choice(&detail.platform_slug, &paths::system_dir()),
+                );
                 if install_system {
                     crate::cores::for_installing(core.id, options)
                 } else {

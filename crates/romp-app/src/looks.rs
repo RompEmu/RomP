@@ -104,7 +104,7 @@ const HANDHELDS: [&str; 14] = [
     "mega-duck-slash-cougar-boy",
 ];
 
-const TELEVISION: [&str; 27] = [
+const TELEVISION: [&str; 28] = [
     "nes",
     "famicom",
     "fds",
@@ -125,6 +125,7 @@ const TELEVISION: [&str; 27] = [
     "colecovision",
     "intellivision",
     "odyssey-2",
+    "videopac-g7400",
     "3do",
     "neogeoaes",
     "neo-geo-cd",
@@ -483,6 +484,8 @@ mod tests {
     #[test]
     fn consoles_start_with_the_screen_they_were_played_on() {
         assert_eq!(default_choice("snes").look, Look::Crt);
+        assert_eq!(default_choice("odyssey-2").look, Look::Crt);
+        assert_eq!(default_choice("videopac-g7400").look, Look::Crt);
         assert_eq!(default_choice("snes").tuning.screen, 0);
         assert_eq!(default_choice("arcade").look, Look::Crt);
         assert_eq!(default_choice("arcade").tuning.screen, 1);
