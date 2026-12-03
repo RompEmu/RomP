@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
 "Report-Msgid-Bugs-To: \n"
-"PO-Revision-Date: 2026-11-28 20:53\n"
+"PO-Revision-Date: 2026-11-30 20:30\n"
 "Last-Translator: \n"
 "Language-Team: French\n"
 "Language: fr_FR\n"
@@ -595,6 +595,10 @@ msgstr "Impossible de démarrer la connexion : {e}."
 #: crates/romp-app/src/app.rs
 msgid "That doesn't look like a RomM server ({e})."
 msgstr "Cela ne ressemble pas à un serveur RomM ({e})."
+
+#: crates/romp-app/src/app.rs
+msgid "This computer doesn't trust the server's certificate. If the server signed it itself, add it to this computer's trusted certificates."
+msgstr ""
 
 #: crates/romp-app/src/app/achievements.rs
 msgid "Enter your RetroAchievements username and password."
