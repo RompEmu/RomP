@@ -7,7 +7,8 @@ pub struct Language {
     pub rtl: bool,
 }
 
-pub const LANGUAGES: [Language; 4] = [
+/// A player's choice is saved as its place in this list, so a new language goes at the end.
+pub const LANGUAGES: [Language; 5] = [
     Language {
         code: "fr",
         name: "Français",
@@ -27,6 +28,12 @@ pub const LANGUAGES: [Language; 4] = [
         code: "ar",
         name: "العربية",
         rtl: true,
+    },
+    // Crowdin's Brazilian Portuguese, which a system set to any Portuguese gets.
+    Language {
+        code: "pt",
+        name: "Português (Brasil)",
+        rtl: false,
     },
 ];
 
@@ -83,6 +90,7 @@ fn slint_catalog(code: &str) -> Option<&'static [u8]> {
         "es" => include_bytes!("../translations/es/LC_MESSAGES/romp-app.po"),
         "de" => include_bytes!("../translations/de/LC_MESSAGES/romp-app.po"),
         "ar" => include_bytes!("../translations/ar/LC_MESSAGES/romp-app.po"),
+        "pt" => include_bytes!("../translations/pt/LC_MESSAGES/romp-app.po"),
         _ => return None,
     })
 }
@@ -104,6 +112,7 @@ fn catalog(code: &str) -> Option<&'static [u8]> {
         "es" => include_bytes!("../translations/es/LC_MESSAGES/rust.po"),
         "de" => include_bytes!("../translations/de/LC_MESSAGES/rust.po"),
         "ar" => include_bytes!("../translations/ar/LC_MESSAGES/rust.po"),
+        "pt" => include_bytes!("../translations/pt/LC_MESSAGES/rust.po"),
         #[cfg(debug_assertions)]
         "xx" => std::fs::read(concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -228,6 +237,8 @@ mod tests {
         assert_eq!(code("de_AT.UTF-8"), Some("de"));
         assert_eq!(code("ar_EG"), Some("ar"));
         assert_eq!(code("AR"), Some("ar"));
+        assert_eq!(code("pt-BR"), Some("pt"));
+        assert_eq!(code("pt_PT.UTF-8"), Some("pt"));
         assert_eq!(code("en-US"), None);
         assert_eq!(code("zh-Hant"), None);
         assert_eq!(choose(0, None, all).map(|l| l.code), None);
@@ -237,6 +248,16 @@ mod tests {
     fn a_chosen_language_wins_over_the_system() {
         assert_eq!(choose(4, Some("fr-FR"), all).map(|l| l.code), Some("de"));
         assert_eq!(choose(2, None, all).map(|l| l.code), Some("fr"));
+    }
+
+    #[test]
+    fn a_new_language_goes_last_as_choices_are_saved_by_their_place() {
+        let codes: Vec<&str> = LANGUAGES.iter().map(|l| l.code).collect();
+        assert_eq!(codes, ["fr", "es", "de", "ar", "pt"]);
+        assert_eq!(
+            choose(6, None, all).map(|l| l.name),
+            Some("Português (Brasil)")
+        );
     }
 
     #[test]

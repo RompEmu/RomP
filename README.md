@@ -113,7 +113,7 @@ The [questions page](https://rompemu.github.io/faq/) has short answers about wha
 - **In-game menu:** pause, restart, save slots, changing discs, looks, volume, screenshots and full screen.
 - **Picks up where you left off:** the last console, game and scroll position, and the size and position of every window.
 - **Keeps you posted:** RomP tells you when a newer version is out and what's new in it, and shows RomM's notifications, such as a finished library scan, behind a bell in the sidebar (RomM 5.4 or newer).
-- **In your language:** French, Spanish, German and Arabic so far, with interface sizes of 1x, 1.5x or 2x.
+- **In your language:** French, Spanish, German, Arabic and Brazilian Portuguese so far, with interface sizes of 1x, 1.5x or 2x.
 
 ## Supported systems
 
@@ -229,7 +229,7 @@ RomP is translated by the people who use it, on [Crowdin](https://crowdin.com/pr
 2. Translate strings, or vote for the best suggestions others made.
 3. New translations reach the app within a day and ship in the next release.
 
-RomP is being translated into French, Spanish, German and Arabic so far. To add another language, [open an issue](https://github.com/RompEmu/RomP/issues).
+RomP is being translated into French, Spanish, German, Arabic and Brazilian Portuguese so far. To add another language, [open an issue](https://github.com/RompEmu/RomP/issues).
 
 A few things to keep in mind:
 

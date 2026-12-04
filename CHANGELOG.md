@@ -7,6 +7,7 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 ### Added
 
 - Games on RomM's Videopac+ G7400 platform play, on O2EM, the emulator that already plays the Odyssey 2 and Videopac G7000. RomP starts them with the best BIOS in that platform's firmware on RomM: g7400.bin, then jopac.bin, c52.bin and o2rom.bin. ([#74](https://github.com/RompEmu/RomP/issues/74))
+- Brazilian Portuguese joins the languages RomP is being translated into on [Crowdin](https://crowdin.com/project/romp), and can be chosen under Language in the General part of Settings. Strings not translated yet show in English.
 
 ### Fixed
 
