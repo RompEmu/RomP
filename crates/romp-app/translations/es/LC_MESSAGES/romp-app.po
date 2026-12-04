@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
-"PO-Revision-Date: 2026-12-03 03:48\n"
+"PO-Revision-Date: 2026-12-04 05:12\n"
 "Last-Translator: \n"
 "Language-Team: Spanish\n"
 "Language: es_ES\n"
@@ -363,7 +363,7 @@ msgstr "Guardados"
 
 #: crates/romp-app/ui/app.slint
 msgid "Loading save states is off in hardcore mode."
-msgstr "La carga de estados guardados está desactivada en modo duro."
+msgstr "La carga de estados guardados está desactivada en modo hardcore."
 
 #: crates/romp-app/ui/app.slint
 msgid "Use this save"
@@ -423,7 +423,7 @@ msgstr "Pausar cuando la ventana de juego no está enfocada"
 
 #: crates/romp-app/ui/app.slint
 msgid "Switching to another window pauses the game. Coming back resumes it."
-msgstr "Cambiar a otra ventana detiene el juego. Volver a reanudarlo."
+msgstr "Cambiar a otra ventana detiene el juego. Volver lo reanuda."
 
 #: crates/romp-app/ui/app.slint
 msgid "Resume where you left off"
