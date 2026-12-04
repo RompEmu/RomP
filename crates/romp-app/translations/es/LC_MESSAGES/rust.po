@@ -142,7 +142,7 @@ msgstr "RetroAchievements no aceptó el inicio de sesión"
 
 #: crates/romp-app/src/app/game.rs
 msgid "Plays from"
-msgstr ""
+msgstr "Se juega desde"
 
 #: crates/romp-app/src/app/game.rs
 msgid "RomM's library on this computer"
@@ -234,13 +234,13 @@ msgstr "No se pudo iniciar el juego: {e}"
 
 #: crates/romp-app/src/app/game.rs
 msgid "{name}'s Vulkan graphics stopped working, so it now uses OpenGL. You can change it back under Graphics in the Consoles part of Settings."
-msgstr ""
+msgstr "Los gráficos Vulkan de {name} dejaron de funcionar, así que ahora usa OpenGL. Puedes volver a cambiarlo en Gráficos, en la sección Consolas de Ajustes."
 
 #: crates/romp-app/src/installs.rs
 msgid "{n} more waiting"
 msgid_plural "{n} more waiting"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} más en espera"
+msgstr[1] "{n} más en espera"
 
 #: crates/romp-app/src/installs.rs
 msgid "{0} sent from RomM"
@@ -480,7 +480,7 @@ msgstr "Esta carpeta no se parece a la biblioteca de RomM: no tiene ninguna carp
 
 #: crates/romp-app/src/app/settings.rs
 msgid "No game was played in RomP’s last five launches."
-msgstr ""
+msgstr "No se jugó ningún juego en los últimos cinco inicios de RomP."
 
 #: crates/romp-app/src/app/settings.rs
 msgid "Copied. Paste it into your bug report."
@@ -488,7 +488,7 @@ msgstr "Copiado. Pégalo en tu informe de error."
 
 #: crates/romp-app/src/app/settings.rs
 msgid "The log couldn’t be copied. Use Show log and attach romp.log instead."
-msgstr ""
+msgstr "No se pudo copiar el registro. Usa Mostrar registro y adjunta romp.log en su lugar."
 
 #: crates/romp-app/src/slots.rs
 msgid "Where you left off"
@@ -546,15 +546,15 @@ msgstr "Se sincronizará cuando el servidor sea accesible"
 
 #: crates/romp-app/src/slots.rs
 msgid "On RomM · comes down when you play"
-msgstr ""
+msgstr "En RomM · se descarga cuando juegas"
 
 #: crates/romp-app/src/slots.rs
 msgid "On RomM from {} · {}"
-msgstr ""
+msgstr "En RomM, de {} · {}"
 
 #: crates/romp-app/src/slots.rs
 msgid "On this computer only · pair RomP to sync it"
-msgstr ""
+msgstr "Solo en esta computadora · empareja RomP para sincronizarlo"
 
 #: crates/romp-app/src/slots.rs
 msgid "In-game save"
@@ -646,7 +646,7 @@ msgstr "Para ti"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Backlog"
-msgstr ""
+msgstr "Pendientes"
 
 #: crates/romp-app/src/app/collections.rs crates/romp-app/src/storage.rs
 msgid "Games"
@@ -668,7 +668,7 @@ msgstr "Plataformas"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "No consoles match"
-msgstr ""
+msgstr "Ninguna consola coincide"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Collections"
@@ -716,7 +716,7 @@ msgstr "Eliminar"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "The save state is removed from this computer and from your RomM server. A backup stays in the game's save folder."
-msgstr ""
+msgstr "El estado de guardado se elimina de esta computadora y de tu servidor RomM. Queda una copia de seguridad en la carpeta de guardados del juego."
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Couldn't rename \"{0}\": {1}."
@@ -728,7 +728,7 @@ msgstr "No se pudo eliminar \"{0}\": {1}."
 
 #: crates/romp-app/src/app/installs.rs
 msgid "This game isn't in RomP's library."
-msgstr ""
+msgstr "Este juego no está en la biblioteca de RomP."
 
 #: crates/romp-app/src/app/installs.rs
 msgid "A game"
@@ -736,7 +736,7 @@ msgstr "Un juego"
 
 #: crates/romp-app/src/app/installs.rs
 msgid "Paused on this device"
-msgstr ""
+msgstr "En pausa en este dispositivo"
 
 #: crates/romp-app/src/app/navigation.rs
 msgid "D-pad"
@@ -808,19 +808,19 @@ msgstr "No se pudo borrar el estado de guardado: {}."
 
 #: crates/romp-app/src/app/whats_new.rs
 msgid "New"
-msgstr ""
+msgstr "Nuevo"
 
 #: crates/romp-app/src/app/whats_new.rs
 msgid "Changed"
-msgstr ""
+msgstr "Cambiado"
 
 #: crates/romp-app/src/app/whats_new.rs
 msgid "Fixed"
-msgstr ""
+msgstr "Corregido"
 
 #: crates/romp-app/src/app/whats_new.rs
 msgid "Removed"
-msgstr ""
+msgstr "Eliminado"
 
 #: crates/romp-app/src/app/whats_new.rs
 msgid "Security"
@@ -832,15 +832,15 @@ msgstr "Este juego necesita archivos BIOS que tu servidor no tiene: {}. Añádel
 
 #: crates/romp-app/src/console_settings.rs
 msgid "Emulator core"
-msgstr ""
+msgstr "Núcleo del emulador"
 
 #: crates/romp-app/src/console_settings.rs
 msgid "Swaps the emulator that runs this console's games. Achievements work best with Beetle."
-msgstr ""
+msgstr "Cambia el emulador que ejecuta los juegos de esta consola. Los logros funcionan mejor con Beetle."
 
 #: crates/romp-app/src/console_settings.rs
 msgid "Graphics"
-msgstr ""
+msgstr "Gráficos"
 
 #: crates/romp-app/src/console_settings.rs
 msgid "Vulkan is usually faster and sharper. RomP switches to OpenGL by itself when Vulkan stops working."
@@ -904,15 +904,15 @@ msgstr "Comenzar"
 
 #: crates/romp-app/src/controllers.rs
 msgid "Disk side"
-msgstr ""
+msgstr "Cara del disco"
 
 #: crates/romp-app/src/controllers.rs
 msgid "Eject disk"
-msgstr ""
+msgstr "Expulsar disco"
 
 #: crates/romp-app/src/controllers.rs
 msgid "Mode"
-msgstr ""
+msgstr "Modo"
 
 #: crates/romp-app/src/controllers.rs crates/romp-app/src/pad_labels.rs
 msgid "Cross"
@@ -1136,11 +1136,11 @@ msgstr "El servidor envió una ruta de archivo no válida"
 
 #: crates/romp-app/src/download.rs
 msgid "Not in RomM's library on this computer"
-msgstr ""
+msgstr "No está en la biblioteca de RomM en esta computadora"
 
 #: crates/romp-app/src/download.rs
 msgid "This copy is in {0}'s own format ({1}), which RomP can't play. A {2} copy of the game would play."
-msgstr ""
+msgstr "Esta copia está en el formato propio de {0} ({1}), que RomP no puede reproducir. Una copia del juego en {2} sí se podría jugar."
 
 #: crates/romp-app/src/external.rs
 msgid "Could not reach GitHub to download {name}"
@@ -1152,7 +1152,7 @@ msgstr "{name} no está disponible ahora mismo ({e})"
 
 #: crates/romp-app/src/external.rs
 msgid "The {name} download did not match its checksum"
-msgstr ""
+msgstr "La descarga de {name} no coincide con su suma de comprobación"
 
 #: crates/romp-app/src/external.rs
 msgid "Could not unpack {name}: {e}"
@@ -1550,5 +1550,5 @@ msgstr "No se pudo acceder a GitHub para descargar el disco duro de Xbox"
 
 #: crates/romp-app/src/xemu.rs
 msgid "The Xbox hard disk download did not match its checksum"
-msgstr ""
+msgstr "La descarga del disco duro de Xbox no coincide con su suma de comprobación"
 

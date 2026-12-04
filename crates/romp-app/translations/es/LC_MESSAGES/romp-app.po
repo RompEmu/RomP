@@ -133,7 +133,7 @@ msgstr "Otras formas de jugar"
 
 #: crates/romp-app/ui/app.slint
 msgid "Systems run as they are. What a game changes is kept with its saves."
-msgstr ""
+msgstr "Los sistemas se ejecutan tal como están. Lo que un juego cambia se conserva con sus guardados."
 
 #: crates/romp-app/ui/app.slint
 msgid "Play and install a system"
@@ -141,7 +141,7 @@ msgstr "Jugar e instalar un sistema"
 
 #: crates/romp-app/ui/app.slint
 msgid "For installing from a CD, and for carrying on an install. DOSBox Pure can create and change system disks for this run. Don't change a system your games already use."
-msgstr ""
+msgstr "Para instalar desde un CD y para continuar una instalación. DOSBox Pure puede crear y modificar discos de sistema durante esta sesión. No cambies un sistema que tus juegos ya usan."
 
 #: crates/romp-app/ui/app.slint
 msgid "{n} game"
@@ -487,7 +487,7 @@ msgstr "Buscar actualizaciones"
 
 #: crates/romp-app/ui/app.slint
 msgid "Once a day, RomP asks GitHub for its newest version, and tells you when there is one."
-msgstr ""
+msgstr "Una vez al día, RomP consulta en GitHub su versión más reciente y te avisa cuando hay una."
 
 #: crates/romp-app/ui/app.slint
 msgid "Help translate RomP on Crowdin"
@@ -527,7 +527,7 @@ msgstr "Aceptar juegos enviados desde RomM"
 
 #: crates/romp-app/ui/app.slint
 msgid "Choose this device under Install on device in RomM, and it downloads the game straight away."
-msgstr ""
+msgstr "Elige este dispositivo en Instalar en dispositivo en RomM y el juego se descarga de inmediato."
 
 #: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
@@ -656,7 +656,7 @@ msgstr "Biblioteca de RomM en esta computadora"
 
 #: crates/romp-app/ui/app.slint
 msgid "Only for when this computer can open RomM's library folder itself: RomM runs here, or its library is mounted here. Choose the folder that holds RomM's roms folder, and games found in it play from there instead of being downloaded. RomP only reads that folder, and its own downloads stay where they are. Emulators run in RomP's sandbox, which stops them writing there on macOS and, as far as the system allows, on Windows and Linux."
-msgstr ""
+msgstr "Solo para cuando esta computadora puede abrir por sí misma la carpeta de la biblioteca de RomM: RomM se ejecuta aquí o su biblioteca está montada aquí. Elige la carpeta que contiene la carpeta roms de RomM y los juegos que se encuentren en ella se jugarán desde allí en lugar de descargarse. RomP solo lee esa carpeta y sus propias descargas se quedan donde están. Los emuladores se ejecutan en el entorno aislado de RomP, que les impide escribir allí en macOS y, en la medida en que el sistema lo permite, en Windows y Linux."
 
 #: crates/romp-app/ui/app.slint
 msgid "Not set"
