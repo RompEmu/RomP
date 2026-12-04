@@ -19,34 +19,34 @@ msgstr ""
 #: crates/romp-app/src/achievements/popups.rs crates/romp-app/src/achievements/mod.rs
 msgid "{n} point"
 msgid_plural "{n} points"
-msgstr[0] "Point {n}"
-msgstr[1] "Points {n}"
+msgstr[0] "{n} point"
+msgstr[1] "{n} points"
 
 #: crates/romp-app/src/achievements/popups.rs
 msgid "{n} achievement for {title}"
 msgid_plural "{n} achievements for {title}"
-msgstr[0] "Réalisation {n} pour {title}"
-msgstr[1] "Succès {n} pour {title}"
+msgstr[0] "{n} succès pour {title}"
+msgstr[1] "{n} succès pour {title}"
 
 #: crates/romp-app/src/achievements/popups.rs
 msgid "RetroAchievements sign-in failed"
-msgstr "Échec de la connexion aux succès"
+msgstr "Échec de la connexion à RetroAchievements"
 
 #: crates/romp-app/src/achievements/popups.rs
 msgid "{reason}. Sign in again in Settings."
-msgstr ""
+msgstr "{reason}. Reconnectez-vous dans les paramètres."
 
 #: crates/romp-app/src/achievements/popups.rs
 msgid "Unlocked: {title}"
-msgstr "Déverrouillé: {title}"
+msgstr "Déverrouillé : {title}"
 
 #: crates/romp-app/src/achievements/popups.rs
 msgid "Game mastered"
-msgstr "Maîtrisé par le jeu"
+msgstr "Jeu maîtrisé"
 
 #: crates/romp-app/src/achievements/popups.rs
 msgid "Every achievement is yours."
-msgstr "Chaque réalisation est à vous."
+msgstr "Tous les succès sont à vous."
 
 #: crates/romp-app/src/achievements/popups.rs
 msgid "Leaderboard attempt started"
@@ -58,27 +58,27 @@ msgstr "Échec de la tentative de classement"
 
 #: crates/romp-app/src/achievements/popups.rs
 msgid "Leaderboard score submitted"
-msgstr "Score du Classement envoyé"
+msgstr "Score de classement envoyé"
 
 #: crates/romp-app/src/achievements/popups.rs
 msgid "RetroAchievements is unreachable"
-msgstr "Les succès rétropositifs sont injoignables"
+msgstr "RetroAchievements est injoignable"
 
 #: crates/romp-app/src/achievements/popups.rs
 msgid "Unlocks will be sent when it's back."
-msgstr "Les déverrouillages seront envoyés quand ils seront de retour."
+msgstr "Les succès déverrouillés seront envoyés à son retour."
 
 #: crates/romp-app/src/achievements/popups.rs
 msgid "RetroAchievements is back"
-msgstr "Les succès rétropositifs sont de retour en arrière"
+msgstr "RetroAchievements est de retour"
 
 #: crates/romp-app/src/achievements/popups.rs
 msgid "Unlocks were sent."
-msgstr "Déverrouille a été envoyé."
+msgstr "Les succès déverrouillés ont été envoyés."
 
 #: crates/romp-app/src/achievements/popups.rs
 msgid "Hardcore is off for this game"
-msgstr "Hardcore est désactivé pour cette partie"
+msgstr "Le mode hardcore est désactivé pour ce jeu"
 
 #: crates/romp-app/src/achievements/popups.rs
 msgid "Because {reason}."
@@ -86,7 +86,7 @@ msgstr "Parce que {reason}."
 
 #: crates/romp-app/src/achievements/popups.rs
 msgid "RetroAchievements error"
-msgstr "Erreur de rétro-Achievements"
+msgstr "Erreur RetroAchievements"
 
 #: crates/romp-app/src/achievements/popups.rs
 msgid "All"
@@ -118,39 +118,39 @@ msgstr "En bas à gauche"
 
 #: crates/romp-app/src/achievements/popups.rs
 msgid "Unlocked while playing"
-msgstr "Déverrouillé lors de la lecture"
+msgstr "Déverrouillé en jouant"
 
 #: crates/romp-app/src/achievements/mod.rs
 msgid "No achievements for this game"
-msgstr "Pas de succès pour cette partie"
+msgstr "Aucun succès pour ce jeu"
 
 #: crates/romp-app/src/achievements/mod.rs
 msgid "{earned} of {total} earned"
-msgstr "{earned} sur {total} gagné"
+msgstr "{earned} sur {total} gagnés"
 
 #: crates/romp-app/src/achievements/mod.rs
 msgid "Could not reach RetroAchievements"
-msgstr "Impossible d'atteindre les Réalisations RetroAchievements"
+msgstr "Impossible de joindre RetroAchievements"
 
 #: crates/romp-app/src/achievements/mod.rs
 msgid "RetroAchievements sent an answer RomP did not understand"
-msgstr "RetroAchievements a envoyé une réponse que RomP ne comprenait pas"
+msgstr "RetroAchievements a envoyé une réponse que RomP n'a pas comprise"
 
 #: crates/romp-app/src/achievements/mod.rs
 msgid "RetroAchievements did not accept the sign-in"
-msgstr "Succès RetroAchievements n'a pas accepté la connexion"
+msgstr "RetroAchievements n'a pas accepté la connexion"
 
 #: crates/romp-app/src/app/game.rs
 msgid "Plays from"
-msgstr ""
+msgstr "Lancé depuis"
 
 #: crates/romp-app/src/app/game.rs
 msgid "RomM's library on this computer"
-msgstr ""
+msgstr "Bibliothèque RomM sur cet ordinateur"
 
 #: crates/romp-app/src/app/game.rs
 msgid "RomP can't play {} games yet."
-msgstr "RomP ne peut pas encore jouer à {} parties."
+msgstr "RomP ne peut pas encore lancer les jeux {}."
 
 #: crates/romp-app/src/app/game.rs
 msgid "Another download is in progress."
@@ -162,19 +162,19 @@ msgstr "Connectez-vous à votre serveur pour télécharger ce jeu."
 
 #: crates/romp-app/src/app/game.rs crates/romp-app/src/installs.rs
 msgid "Downloading…"
-msgstr "Téléchargement de…"
+msgstr "Téléchargement…"
 
 #: crates/romp-app/src/app/game.rs
 msgid "Unpacking…"
-msgstr "Décompression de…"
+msgstr "Décompression…"
 
 #: crates/romp-app/src/app/game.rs
 msgid "Download paused. Choose Download to continue."
-msgstr "Téléchargement en pause. Choisissez le téléchargement pour continuer."
+msgstr "Téléchargement en pause. Choisissez Télécharger pour continuer."
 
 #: crates/romp-app/src/app/game.rs
 msgid "A game is already running."
-msgstr "Une partie est déjà en cours d'exécution."
+msgstr "Un jeu est déjà en cours d'exécution."
 
 #: crates/romp-app/src/app/game.rs
 msgid "Still syncing your saves. Try again in a moment."
@@ -182,7 +182,7 @@ msgstr "Synchronisation de vos sauvegardes en cours. Réessayez dans un instant.
 
 #: crates/romp-app/src/app/game.rs
 msgid "Getting ready…"
-msgstr "Préparation de…"
+msgstr "Préparation…"
 
 #: crates/romp-app/src/app/game.rs
 msgid "Installing {name}…"
@@ -190,7 +190,7 @@ msgstr "Installation de {name}…"
 
 #: crates/romp-app/src/app/game.rs
 msgid "Installing {name}'s system files…"
-msgstr "Installation des fichiers système {name}…"
+msgstr "Installation des fichiers système de {name}…"
 
 #: crates/romp-app/src/app/game.rs crates/romp-app/src/app/save_sync.rs
 msgid "Syncing your save…"
@@ -202,11 +202,11 @@ msgstr "Impossible de configurer le disque dur Xbox : {e}"
 
 #: crates/romp-app/src/app/game.rs
 msgid "Could not write {name}'s settings: {e}"
-msgstr "Impossible d'écrire les paramètres de {name}: {e}"
+msgstr "Impossible d'écrire les paramètres de {name} : {e}"
 
 #: crates/romp-app/src/app/game.rs crates/romp-app/src/rpcs3.rs
 msgid "Could not start {name}: {e}"
-msgstr "Impossible de démarrer {name}: {e}"
+msgstr "Impossible de démarrer {name} : {e}"
 
 #: crates/romp-app/src/app/game.rs crates/romp-app/src/external.rs
 msgid "{name} has no download for this computer"
@@ -222,121 +222,121 @@ msgstr "Fermez d'abord le jeu en cours."
 
 #: crates/romp-app/src/app/game.rs
 msgid "You're offline, so this version doesn't become your main one."
-msgstr ""
+msgstr "Vous êtes hors ligne, cette version ne devient donc pas votre version principale."
 
 #: crates/romp-app/src/app/game.rs
 msgid "Couldn't make this your main version: {e}."
-msgstr ""
+msgstr "Impossible d'en faire votre version principale : {e}."
 
 #: crates/romp-app/src/app/game.rs
 msgid "Could not start the game: {e}"
-msgstr "Impossible de démarrer la partie : {e}"
+msgstr "Impossible de démarrer le jeu : {e}"
 
 #: crates/romp-app/src/app/game.rs
 msgid "{name}'s Vulkan graphics stopped working, so it now uses OpenGL. You can change it back under Graphics in the Consoles part of Settings."
-msgstr ""
+msgstr "Les graphismes Vulkan de {name} ont cessé de fonctionner, OpenGL est donc utilisé à la place. Vous pouvez revenir en arrière sous Graphismes, dans la partie Consoles des paramètres."
 
 #: crates/romp-app/src/installs.rs
 msgid "{n} more waiting"
 msgid_plural "{n} more waiting"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} autre en attente"
+msgstr[1] "{n} autres en attente"
 
 #: crates/romp-app/src/installs.rs
 msgid "{0} sent from RomM"
-msgstr ""
+msgstr "{0} envoyé depuis RomM"
 
 #: crates/romp-app/src/installs.rs
 msgid "Waits until you stop playing"
-msgstr ""
+msgstr "Attend que vous arrêtiez de jouer"
 
 #: crates/romp-app/src/installs.rs
 msgid "Downloading · {0}%"
-msgstr ""
+msgstr "Téléchargement · {0} %"
 
 #: crates/romp-app/src/installs.rs
 msgid "{0} is ready to play"
-msgstr ""
+msgstr "{0} est prêt à jouer"
 
 #: crates/romp-app/src/installs.rs
 msgid "{0} couldn't download"
-msgstr ""
+msgstr "{0} n'a pas pu être téléchargé"
 
 #: crates/romp-app/src/notifications.rs
 msgid "Library scan finished"
-msgstr ""
+msgstr "Analyse de la bibliothèque terminée"
 
 #: crates/romp-app/src/notifications.rs
 msgid "Library scan failed"
-msgstr ""
+msgstr "Échec de l'analyse de la bibliothèque"
 
 #: crates/romp-app/src/notifications.rs
 msgid "A task finished"
-msgstr ""
+msgstr "Une tâche est terminée"
 
 #: crates/romp-app/src/notifications.rs
 msgid "A task failed"
-msgstr ""
+msgstr "Une tâche a échoué"
 
 #: crates/romp-app/src/notifications.rs
 msgid "Your stream ended"
-msgstr ""
+msgstr "Votre session de streaming est terminée"
 
 #: crates/romp-app/src/notifications.rs
 msgid "Your role changed"
-msgstr ""
+msgstr "Votre rôle a changé"
 
 #: crates/romp-app/src/notifications.rs
 msgid "A notification channel was turned off"
-msgstr ""
+msgstr "Un canal de notification a été désactivé"
 
 #: crates/romp-app/src/notifications.rs
 msgid "A game was installed on a device"
-msgstr ""
+msgstr "Un jeu a été installé sur un appareil"
 
 #: crates/romp-app/src/notifications.rs
 msgid "A game couldn't be installed on a device"
-msgstr ""
+msgstr "Un jeu n'a pas pu être installé sur un appareil"
 
 #: crates/romp-app/src/notifications.rs
 msgid "Notification"
-msgstr ""
+msgstr "Notification"
 
 #: crates/romp-app/src/app/play_status.rs
 msgid "Incomplete"
-msgstr ""
+msgstr "Inachevé"
 
 #: crates/romp-app/src/app/play_status.rs
 msgid "Finished"
-msgstr ""
+msgstr "Terminé"
 
 #: crates/romp-app/src/app/play_status.rs
 msgid "Completed 100%"
-msgstr ""
+msgstr "Terminé à 100 %"
 
 #: crates/romp-app/src/app/play_status.rs
 msgid "Retired"
-msgstr ""
+msgstr "Abandonné"
 
 #: crates/romp-app/src/app/play_status.rs
 msgid "Never playing"
-msgstr ""
+msgstr "Je n'y jouerai jamais"
 
 #: crates/romp-app/src/app/play_status.rs crates/romp-app/src/app/collections.rs
 msgid "Now playing"
-msgstr ""
+msgstr "En cours"
 
 #: crates/romp-app/src/app/play_status.rs
 msgid "Backlogged"
-msgstr ""
+msgstr "Dans le backlog"
 
 #: crates/romp-app/src/app/play_status.rs
 msgid "Status…"
-msgstr ""
+msgstr "Statut…"
 
 #: crates/romp-app/src/app/play_status.rs
 msgid "Couldn't update the game's status: {e}."
-msgstr ""
+msgstr "Impossible de mettre à jour le statut du jeu : {e}."
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "unknown"
@@ -344,11 +344,11 @@ msgstr "inconnue"
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "This computer: {0}. Server: {1}. The one you don't choose is kept as a backup."
-msgstr "Cet ordinateur : {0}. Serveur : {1}. Celui que vous ne choisissez pas est conservé en tant que sauvegarde."
+msgstr "Cet ordinateur : {0}. Serveur : {1}. Celle que vous ne choisissez pas est conservée comme copie de secours."
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "Pair again to turn on save sync"
-msgstr "Associer à nouveau pour activer la synchronisation de sauvegarde"
+msgstr "Associer à nouveau pour activer la synchronisation des sauvegardes"
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "Pair again to use favorites and collections"
@@ -356,19 +356,19 @@ msgstr "Associer à nouveau pour utiliser les favoris et les collections"
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "Pair again to share when you last played"
-msgstr "Associer à nouveau pour partager lorsque vous avez joué pour la dernière fois"
+msgstr "Associer à nouveau pour partager la date de votre dernière partie"
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "Pair again to see how long you've played"
-msgstr "Relancer à nouveau pour voir combien de temps vous avez joué"
+msgstr "Associer à nouveau pour voir votre temps de jeu"
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "Pair again to keep RetroAchievements progress current in RomM"
-msgstr "Associer à nouveau pour maintenir la progression de RetroAchievements dans RomM"
+msgstr "Associer à nouveau pour garder à jour la progression RetroAchievements dans RomM"
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "Save sync is off. Choose \"{}\" in the library."
-msgstr "La synchronisation de sauvegarde est désactivée. Choisissez \"{}\" dans la bibliothèque."
+msgstr "La synchronisation des sauvegardes est désactivée. Choisissez \"{}\" dans la bibliothèque."
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "Saves will sync when the server is reachable."
@@ -376,11 +376,11 @@ msgstr "Les sauvegardes seront synchronisées lorsque le serveur sera joignable.
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "The save here and the one on RomM differ. You'll be asked which to keep next time you play."
-msgstr ""
+msgstr "La sauvegarde présente ici et celle sur RomM diffèrent. Vous choisirez laquelle garder la prochaine fois que vous jouerez."
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "In-game save and save states synced."
-msgstr ""
+msgstr "Sauvegarde du jeu et états de sauvegarde synchronisés."
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "Couldn't sync saves: {e}."
@@ -392,11 +392,11 @@ msgstr "Choisissez un bouton, puis appuyez sur la touche désirée."
 
 #: crates/romp-app/src/app/settings.rs
 msgid "Choose a shortcut, then press the key you want for it. Esc always opens the game menu."
-msgstr "Choisissez un raccourci, puis appuyez sur la touche désirée. Esc ouvre toujours le menu du jeu."
+msgstr "Choisissez un raccourci, puis appuyez sur la touche désirée. Esc ouvre toujours le menu de jeu."
 
 #: crates/romp-app/src/app/settings.rs
 msgid "Choose a button, then press the controller button you want for it."
-msgstr "Choisissez un bouton, puis appuyez sur le bouton du contrôleur que vous voulez."
+msgstr "Choisissez un bouton, puis appuyez sur le bouton de manette désiré."
 
 #: crates/romp-app/src/app/settings.rs
 msgid "System"
@@ -404,19 +404,19 @@ msgstr "Système"
 
 #: crates/romp-app/src/app/settings.rs crates/romp-app/src/app.rs
 msgid "Offline: showing downloaded games"
-msgstr "Hors ligne : afficher les jeux téléchargés"
+msgstr "Hors ligne : affichage des jeux téléchargés"
 
 #: crates/romp-app/src/app/settings.rs
 msgid "Keyboard"
-msgstr "Keyboard"
+msgstr "Clavier"
 
 #: crates/romp-app/src/app/settings.rs
 msgid "Built in"
-msgstr "Inclus dans"
+msgstr "Intégré"
 
 #: crates/romp-app/src/app/settings.rs crates/romp-app/src/ports.rs
 msgid "Controller"
-msgstr "Contrôleur"
+msgstr "Manette"
 
 #: crates/romp-app/src/app/settings.rs
 msgid "Game menu"
@@ -428,15 +428,15 @@ msgstr "Raccourcis"
 
 #: crates/romp-app/src/app/settings.rs
 msgid "Game menu (controller)"
-msgstr ""
+msgstr "Menu de jeu (manette)"
 
 #: crates/romp-app/src/app/settings.rs
 msgid "Guide, or Select + Start"
-msgstr ""
+msgstr "Guide, ou Select + Start"
 
 #: crates/romp-app/src/app/settings.rs
 msgid "Hold two or three controller buttons together, then let go. Esc cancels."
-msgstr ""
+msgstr "Maintenez deux ou trois boutons de la manette en même temps, puis relâchez. Esc annule."
 
 #: crates/romp-app/src/app/settings.rs
 msgid "Automatic ({})"
@@ -448,11 +448,11 @@ msgstr "Automatique"
 
 #: crates/romp-app/src/app/settings.rs
 msgid "All consoles"
-msgstr ""
+msgstr "Toutes les consoles"
 
 #: crates/romp-app/src/app/settings.rs
 msgid "Esc always opens the game menu. Choose a different key."
-msgstr "Esc ouvre toujours le menu de jeu. Choisissez une autre clé."
+msgstr "Esc ouvre toujours le menu de jeu. Choisissez une autre touche."
 
 #: crates/romp-app/src/app/settings.rs
 msgid "{0} now uses {1}."
@@ -460,39 +460,39 @@ msgstr "{0} utilise désormais {1}."
 
 #: crates/romp-app/src/app/settings.rs
 msgid "{0} is a shortcut key. Choose a different key."
-msgstr ""
+msgstr "{0} est une touche de raccourci. Choisissez une autre touche."
 
 #: crates/romp-app/src/app/settings.rs
 msgid "That takes two or three buttons held together. Try again."
-msgstr ""
+msgstr "Il faut maintenir deux ou trois boutons en même temps. Réessayez."
 
 #: crates/romp-app/src/app/settings.rs
 msgid "That folder holds RomP's own files, so it can't be RomM's library. Nothing was changed."
-msgstr ""
+msgstr "Ce dossier contient les fichiers de RomP, il ne peut donc pas être la bibliothèque RomM. Rien n'a été modifié."
 
 #: crates/romp-app/src/app/settings.rs
 msgid "This folder can't be opened right now. Until it can, RomP downloads games as if no folder was set."
-msgstr ""
+msgstr "Ce dossier ne peut pas être ouvert pour le moment. En attendant, RomP télécharge les jeux comme si aucun dossier n'était défini."
 
 #: crates/romp-app/src/app/settings.rs
 msgid "This folder doesn't look like RomM's library: it has no roms folder."
-msgstr ""
+msgstr "Ce dossier ne ressemble pas à la bibliothèque RomM : il ne contient pas de dossier roms."
 
 #: crates/romp-app/src/app/settings.rs
 msgid "No game was played in RomP’s last five launches."
-msgstr ""
+msgstr "Aucun jeu n'a été lancé lors des cinq derniers démarrages de RomP."
 
 #: crates/romp-app/src/app/settings.rs
 msgid "Copied. Paste it into your bug report."
-msgstr ""
+msgstr "Copié. Collez-le dans votre rapport de bug."
 
 #: crates/romp-app/src/app/settings.rs
 msgid "The log couldn’t be copied. Use Show log and attach romp.log instead."
-msgstr ""
+msgstr "Le journal n'a pas pu être copié. Utilisez plutôt Afficher le journal et joignez romp.log."
 
 #: crates/romp-app/src/slots.rs
 msgid "Where you left off"
-msgstr "Où vous vous êtes arrêté"
+msgstr "Là où vous vous êtes arrêté"
 
 #: crates/romp-app/src/slots.rs
 msgid "Slot {}"
@@ -500,19 +500,19 @@ msgstr "Emplacement {}"
 
 #: crates/romp-app/src/slots.rs
 msgid "Just now"
-msgstr "Juste maintenant"
+msgstr "À l'instant"
 
 #: crates/romp-app/src/slots.rs
 msgid "{n} minute ago"
 msgid_plural "{n} minutes ago"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Il y a {n} minute"
+msgstr[1] "Il y a {n} minutes"
 
 #: crates/romp-app/src/slots.rs
 msgid "{n} hour ago"
 msgid_plural "{n} hours ago"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Il y a {n} heure"
+msgstr[1] "Il y a {n} heures"
 
 #: crates/romp-app/src/slots.rs
 msgid "Yesterday"
@@ -521,8 +521,8 @@ msgstr "Hier"
 #: crates/romp-app/src/slots.rs
 msgid "{n} day ago"
 msgid_plural "{n} days ago"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Il y a {n} jour"
+msgstr[1] "Il y a {n} jours"
 
 #: crates/romp-app/src/slots.rs
 msgid "On {}"
@@ -534,31 +534,31 @@ msgstr "Vide"
 
 #: crates/romp-app/src/slots.rs
 msgid "Synced with RomM · {}"
-msgstr ""
+msgstr "Synchronisée avec RomM · {}"
 
 #: crates/romp-app/src/slots.rs
 msgid "Not synced yet"
-msgstr ""
+msgstr "Pas encore synchronisée"
 
 #: crates/romp-app/src/slots.rs
 msgid "Will sync when the server is reachable"
-msgstr ""
+msgstr "Sera synchronisée dès que le serveur sera joignable"
 
 #: crates/romp-app/src/slots.rs
 msgid "On RomM · comes down when you play"
-msgstr ""
+msgstr "Sur RomM · sera récupérée quand vous jouerez"
 
 #: crates/romp-app/src/slots.rs
 msgid "On RomM from {} · {}"
-msgstr ""
+msgstr "Sur RomM, créée avec {} · {}"
 
 #: crates/romp-app/src/slots.rs
 msgid "On this computer only · pair RomP to sync it"
-msgstr ""
+msgstr "Sur cet ordinateur uniquement · associez RomP pour la synchroniser"
 
 #: crates/romp-app/src/slots.rs
 msgid "In-game save"
-msgstr ""
+msgstr "Sauvegarde du jeu"
 
 #: crates/romp-app/src/app.rs
 msgid "The request was declined."
@@ -570,11 +570,11 @@ msgstr "Le code a expiré."
 
 #: crates/romp-app/src/app.rs
 msgid "This device was signed out by the server. Pair it again to continue."
-msgstr "Cet appareil a été déconnecté par le serveur. Connectez-le à nouveau pour continuer."
+msgstr "Cet appareil a été déconnecté par le serveur. Associez-le à nouveau pour continuer."
 
 #: crates/romp-app/src/app.rs
 msgid "Syncing…"
-msgstr "Synchronisation de…"
+msgstr "Synchronisation…"
 
 #: crates/romp-app/src/app.rs
 msgid "Sync failed: {e}"
@@ -598,7 +598,7 @@ msgstr "Cela ne ressemble pas à un serveur RomM ({e})."
 
 #: crates/romp-app/src/app.rs
 msgid "This computer doesn't trust the server's certificate. If the server signed it itself, add it to this computer's trusted certificates."
-msgstr ""
+msgstr "Cet ordinateur ne fait pas confiance au certificat du serveur. Si le serveur l'a signé lui-même, ajoutez-le aux certificats de confiance de cet ordinateur."
 
 #: crates/romp-app/src/app/achievements.rs
 msgid "Enter your RetroAchievements username and password."
@@ -606,7 +606,7 @@ msgstr "Entrez votre nom d'utilisateur et votre mot de passe pour RetroAchieveme
 
 #: crates/romp-app/src/app/achievements.rs
 msgid "Signing in…"
-msgstr "Connexion à…"
+msgstr "Connexion…"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Series"
@@ -622,11 +622,11 @@ msgstr "Genres"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "a collection with that name already exists"
-msgstr ""
+msgstr "une collection portant ce nom existe déjà"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "that name is too long"
-msgstr ""
+msgstr "ce nom est trop long"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "All games"
@@ -638,7 +638,7 @@ msgstr "Favoris"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Recently played"
-msgstr "Joué récemment"
+msgstr "Joués récemment"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "For you"
@@ -646,11 +646,11 @@ msgstr "Pour vous"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Backlog"
-msgstr ""
+msgstr "Backlog"
 
 #: crates/romp-app/src/app/collections.rs crates/romp-app/src/storage.rs
 msgid "Games"
-msgstr "Jeu"
+msgstr "Jeux"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "No games"
@@ -659,8 +659,8 @@ msgstr "Aucun jeu"
 #: crates/romp-app/src/app/collections.rs
 msgid "{0} game"
 msgid_plural "{0} games"
-msgstr[0] "Partie {0}"
-msgstr[1] ""
+msgstr[0] "{0} jeu"
+msgstr[1] "{0} jeux"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Platforms"
@@ -668,7 +668,7 @@ msgstr "Plateformes"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "No consoles match"
-msgstr ""
+msgstr "Aucune console ne correspond"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Collections"
@@ -680,7 +680,7 @@ msgstr "Associer à nouveau pour les montrer"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Couldn't update \"{0}\": {1}."
-msgstr "Impossible de mettre à jour{0}: {1}."
+msgstr "Impossible de mettre à jour \"{0}\" : {1}."
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Couldn't create the collection: {e}."
@@ -704,7 +704,7 @@ msgstr "Renommer"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Delete \"{}\"?"
-msgstr "Supprimer \"{}\"?"
+msgstr "Supprimer \"{}\" ?"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "The collection is removed from your RomM server. Its games stay in your library."
@@ -712,31 +712,31 @@ msgstr "La collection est retirée de votre serveur RomM. Ses jeux restent dans 
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Delete"
-msgstr "Supprimez"
+msgstr "Supprimer"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "The save state is removed from this computer and from your RomM server. A backup stays in the game's save folder."
-msgstr ""
+msgstr "L'état de sauvegarde est supprimé de cet ordinateur et de votre serveur RomM. Une copie de secours reste dans le dossier de sauvegardes du jeu."
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Couldn't rename \"{0}\": {1}."
-msgstr "Impossible de renommer «{0}» : {1}."
+msgstr "Impossible de renommer \"{0}\" : {1}."
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Couldn't delete \"{0}\": {1}."
-msgstr "Impossible de supprimer «{0}» : {1}."
+msgstr "Impossible de supprimer \"{0}\" : {1}."
 
 #: crates/romp-app/src/app/installs.rs
 msgid "This game isn't in RomP's library."
-msgstr ""
+msgstr "Ce jeu n'est pas dans la bibliothèque de RomP."
 
 #: crates/romp-app/src/app/installs.rs
 msgid "A game"
-msgstr ""
+msgstr "Un jeu"
 
 #: crates/romp-app/src/app/installs.rs
 msgid "Paused on this device"
-msgstr ""
+msgstr "En pause sur cet appareil"
 
 #: crates/romp-app/src/app/navigation.rs
 msgid "D-pad"
@@ -744,23 +744,23 @@ msgstr "D-pad"
 
 #: crates/romp-app/src/app/navigation.rs
 msgid "Move"
-msgstr "Déplacer"
+msgstr "Se déplacer"
 
 #: crates/romp-app/src/app/navigation.rs
 msgid "Open"
-msgstr "Ouvert"
+msgstr "Ouvrir"
 
 #: crates/romp-app/src/app/navigation.rs
 msgid "Change list"
-msgstr "Modifier la liste"
+msgstr "Changer de liste"
 
 #: crates/romp-app/src/app/navigation.rs
 msgid "Surprise me"
-msgstr ""
+msgstr "Surprenez-moi"
 
 #: crates/romp-app/src/app/navigation.rs
 msgid "Settings"
-msgstr "Réglages"
+msgstr "Paramètres"
 
 #: crates/romp-app/src/app/navigation.rs
 msgid "Play or download"
@@ -768,19 +768,19 @@ msgstr "Jouer ou télécharger"
 
 #: crates/romp-app/src/app/navigation.rs
 msgid "Favorite"
-msgstr "Favoris"
+msgstr "Favori"
 
 #: crates/romp-app/src/app/navigation.rs
 msgid "Change version"
-msgstr ""
+msgstr "Changer de version"
 
 #: crates/romp-app/src/app/navigation.rs
 msgid "Change file"
-msgstr ""
+msgstr "Changer de fichier"
 
 #: crates/romp-app/src/app/navigation.rs crates/romp-app/src/controllers.rs crates/romp-app/src/pad_labels.rs
 msgid "Back"
-msgstr "Précédent"
+msgstr "Retour"
 
 #: crates/romp-app/src/app/navigation.rs
 msgid "Change section"
@@ -788,43 +788,43 @@ msgstr "Changer de section"
 
 #: crates/romp-app/src/app/slots.rs
 msgid "Copying the save from {}…"
-msgstr ""
+msgstr "Copie de la sauvegarde créée avec {}…"
 
 #: crates/romp-app/src/app/slots.rs
 msgid "Using the save from {}. It becomes RomP's own the first time the game saves."
-msgstr ""
+msgstr "Utilisation de la sauvegarde créée avec {}. Elle deviendra celle de RomP dès la première sauvegarde du jeu."
 
 #: crates/romp-app/src/app/slots.rs
 msgid "The save from {} isn't one this emulator can read."
-msgstr ""
+msgstr "La sauvegarde créée avec {} n'est pas lisible par cet émulateur."
 
 #: crates/romp-app/src/app/slots.rs
 msgid "Couldn't use the save: {e}."
-msgstr ""
+msgstr "Impossible d'utiliser la sauvegarde : {e}."
 
 #: crates/romp-app/src/app/slots.rs
 msgid "Couldn't delete the save state: {}."
-msgstr ""
+msgstr "Impossible de supprimer l'état de sauvegarde : {}."
 
 #: crates/romp-app/src/app/whats_new.rs
 msgid "New"
-msgstr ""
+msgstr "Nouveau"
 
 #: crates/romp-app/src/app/whats_new.rs
 msgid "Changed"
-msgstr ""
+msgstr "Modifié"
 
 #: crates/romp-app/src/app/whats_new.rs
 msgid "Fixed"
-msgstr ""
+msgstr "Corrigé"
 
 #: crates/romp-app/src/app/whats_new.rs
 msgid "Removed"
-msgstr ""
+msgstr "Supprimé"
 
 #: crates/romp-app/src/app/whats_new.rs
 msgid "Security"
-msgstr ""
+msgstr "Sécurité"
 
 #: crates/romp-app/src/bios.rs
 msgid "This game needs BIOS files your server doesn't have: {}. Add them to this platform's firmware in RomM."
@@ -832,31 +832,31 @@ msgstr "Ce jeu a besoin de fichiers BIOS que votre serveur n'a pas : {}. Ajoutez
 
 #: crates/romp-app/src/console_settings.rs
 msgid "Emulator core"
-msgstr ""
+msgstr "Cœur d'émulation"
 
 #: crates/romp-app/src/console_settings.rs
 msgid "Swaps the emulator that runs this console's games. Achievements work best with Beetle."
-msgstr ""
+msgstr "Change l'émulateur qui fait tourner les jeux de cette console. Les succès fonctionnent mieux avec Beetle."
 
 #: crates/romp-app/src/console_settings.rs
 msgid "Graphics"
-msgstr ""
+msgstr "Graphismes"
 
 #: crates/romp-app/src/console_settings.rs
 msgid "Vulkan is usually faster and sharper. RomP switches to OpenGL by itself when Vulkan stops working."
-msgstr ""
+msgstr "Vulkan est généralement plus rapide et plus net. RomP passe de lui-même à OpenGL lorsque Vulkan cesse de fonctionner."
 
 #: crates/romp-app/src/console_settings.rs
 msgid "Higher is sharper and needs a faster computer."
-msgstr "Plus haut est plus net et a besoin d'un ordinateur plus rapide."
+msgstr "Une valeur plus élevée est plus nette et demande un ordinateur plus rapide."
 
 #: crates/romp-app/src/console_settings.rs
 msgid "Keeps textures sharp on floors and walls seen at an angle."
-msgstr "Garde des textures pointues sur les planchers et les murs vus sous un angle."
+msgstr "Garde les textures nettes sur les sols et les murs vus de biais."
 
 #: crates/romp-app/src/console_settings.rs
 msgid "Shows a wider picture in games that have a widescreen patch."
-msgstr "Montre une image plus large dans les jeux qui ont un patch à écran large."
+msgstr "Affiche une image plus large dans les jeux qui ont un patch écran large."
 
 #: crates/romp-app/src/console_settings.rs
 msgid "Resolution"
@@ -864,15 +864,15 @@ msgstr "Résolution"
 
 #: crates/romp-app/src/console_settings.rs
 msgid "Native"
-msgstr "Natif"
+msgstr "Native"
 
 #: crates/romp-app/src/console_settings.rs
 msgid "Anisotropic filtering"
-msgstr "Anisotropic filtering"
+msgstr "Filtrage anisotrope"
 
 #: crates/romp-app/src/console_settings.rs
 msgid "Widescreen"
-msgstr "Ecran large"
+msgstr "Écran large"
 
 #: crates/romp-app/src/console_settings.rs
 msgid "On"
@@ -880,7 +880,7 @@ msgstr "Activé"
 
 #: crates/romp-app/src/controllers.rs crates/romp-app/src/mapping.rs
 msgid "Up"
-msgstr "Monter"
+msgstr "Haut"
 
 #: crates/romp-app/src/controllers.rs crates/romp-app/src/mapping.rs
 msgid "Down"
@@ -896,23 +896,23 @@ msgstr "Droite"
 
 #: crates/romp-app/src/controllers.rs crates/romp-app/src/mapping.rs crates/romp-app/src/pad_labels.rs
 msgid "Select"
-msgstr "Sélectionner"
+msgstr "Select"
 
 #: crates/romp-app/src/controllers.rs crates/romp-app/src/mapping.rs crates/romp-app/src/pad_labels.rs
 msgid "Start"
-msgstr "Début"
+msgstr "Start"
 
 #: crates/romp-app/src/controllers.rs
 msgid "Disk side"
-msgstr ""
+msgstr "Face de la disquette"
 
 #: crates/romp-app/src/controllers.rs
 msgid "Eject disk"
-msgstr ""
+msgstr "Éjecter la disquette"
 
 #: crates/romp-app/src/controllers.rs
 msgid "Mode"
-msgstr ""
+msgstr "Mode"
 
 #: crates/romp-app/src/controllers.rs crates/romp-app/src/pad_labels.rs
 msgid "Cross"
@@ -920,7 +920,7 @@ msgstr "Croix"
 
 #: crates/romp-app/src/controllers.rs crates/romp-app/src/pad_labels.rs
 msgid "Circle"
-msgstr "Cercle"
+msgstr "Rond"
 
 #: crates/romp-app/src/controllers.rs crates/romp-app/src/pad_labels.rs
 msgid "Square"
@@ -932,27 +932,27 @@ msgstr "Triangle"
 
 #: crates/romp-app/src/controllers.rs
 msgid "White"
-msgstr ""
+msgstr "Blanc"
 
 #: crates/romp-app/src/controllers.rs
 msgid "Black"
-msgstr ""
+msgstr "Noir"
 
 #: crates/romp-app/src/controllers.rs crates/romp-app/src/pad_labels.rs
 msgid "Left trigger"
-msgstr "Déclencheur gauche"
+msgstr "Gâchette gauche"
 
 #: crates/romp-app/src/controllers.rs crates/romp-app/src/pad_labels.rs
 msgid "Right trigger"
-msgstr "Déclencheur droit"
+msgstr "Gâchette droite"
 
 #: crates/romp-app/src/controllers.rs
 msgid "Left stick"
-msgstr ""
+msgstr "Stick gauche"
 
 #: crates/romp-app/src/controllers.rs
 msgid "Right stick"
-msgstr ""
+msgstr "Stick droit"
 
 #: crates/romp-app/src/cores.rs
 msgid "Could not reach the download server"
@@ -960,7 +960,7 @@ msgstr "Impossible d'accéder au serveur de téléchargement"
 
 #: crates/romp-app/src/cores.rs
 msgid "Could not check the core download"
-msgstr "Impossible de vérifier le téléchargement du coeur"
+msgstr "Impossible de vérifier le téléchargement du cœur"
 
 #: crates/romp-app/src/cores.rs
 msgid "Could not reach the core download server"
@@ -976,59 +976,59 @@ msgstr "Le téléchargement du cœur ne correspond pas à sa somme de contrôle"
 
 #: crates/romp-app/src/credentials.rs
 msgid "Could not store the sign-in in the keychain: {e}"
-msgstr "Impossible de stocker la connexion dans la chaîne de clés : {e}"
+msgstr "Impossible d'enregistrer la connexion dans le trousseau : {e}"
 
 #: crates/romp-app/src/details.rs
 msgid "Jan"
-msgstr "Janvier"
+msgstr "janv."
 
 #: crates/romp-app/src/details.rs
 msgid "Feb"
-msgstr "Février"
+msgstr "févr."
 
 #: crates/romp-app/src/details.rs
 msgid "Mar"
-msgstr "Mai"
+msgstr "mars"
 
 #: crates/romp-app/src/details.rs
 msgid "Apr"
-msgstr "Avr"
+msgstr "avr."
 
 #: crates/romp-app/src/details.rs
 msgid "May"
-msgstr "Mai"
+msgstr "mai"
 
 #: crates/romp-app/src/details.rs
 msgid "Jun"
-msgstr "Juin"
+msgstr "juin"
 
 #: crates/romp-app/src/details.rs
 msgid "Jul"
-msgstr "Juin"
+msgstr "juil."
 
 #: crates/romp-app/src/details.rs
 msgid "Aug"
-msgstr "Août"
+msgstr "août"
 
 #: crates/romp-app/src/details.rs
 msgid "Sep"
-msgstr "Sep"
+msgstr "sept."
 
 #: crates/romp-app/src/details.rs
 msgid "Oct"
-msgstr "Oct"
+msgstr "oct."
 
 #: crates/romp-app/src/details.rs
 msgid "Nov"
-msgstr "Nov"
+msgstr "nov."
 
 #: crates/romp-app/src/details.rs
 msgid "Dec"
-msgstr "Déc"
+msgstr "déc."
 
 #: crates/romp-app/src/details.rs
 msgid "{d} {month} {y}"
-msgstr ""
+msgstr "{d} {month} {y}"
 
 #: crates/romp-app/src/details.rs
 msgid "1 player"
@@ -1044,7 +1044,7 @@ msgstr "Console"
 
 #: crates/romp-app/src/details.rs
 msgid "Portable Console"
-msgstr "Console Portable"
+msgstr "Console portable"
 
 #: crates/romp-app/src/details.rs
 msgid "Arcade"
@@ -1072,7 +1072,7 @@ msgstr "Entreprises"
 
 #: crates/romp-app/src/details.rs
 msgid "Released"
-msgstr "Publié"
+msgstr "Sortie"
 
 #: crates/romp-app/src/details.rs
 msgid "Genre"
@@ -1104,7 +1104,7 @@ msgstr "Évaluation"
 
 #: crates/romp-app/src/details.rs
 msgid "Version"
-msgstr ""
+msgstr "Version"
 
 #: crates/romp-app/src/details.rs
 msgid "Size"
@@ -1136,11 +1136,11 @@ msgstr "Le serveur a envoyé un chemin de fichier invalide"
 
 #: crates/romp-app/src/download.rs
 msgid "Not in RomM's library on this computer"
-msgstr ""
+msgstr "Absent de la bibliothèque RomM sur cet ordinateur"
 
 #: crates/romp-app/src/download.rs
 msgid "This copy is in {0}'s own format ({1}), which RomP can't play. A {2} copy of the game would play."
-msgstr ""
+msgstr "Cette copie est au format propre à {0} ({1}), que RomP ne peut pas lire. Une copie du jeu au format {2} fonctionnerait."
 
 #: crates/romp-app/src/external.rs
 msgid "Could not reach GitHub to download {name}"
@@ -1152,15 +1152,15 @@ msgstr "{name} n'est pas disponible pour le moment ({e})"
 
 #: crates/romp-app/src/external.rs
 msgid "The {name} download did not match its checksum"
-msgstr ""
+msgstr "Le téléchargement de {name} ne correspond pas à sa somme de contrôle"
 
 #: crates/romp-app/src/external.rs
 msgid "Could not unpack {name}: {e}"
-msgstr "Impossible de décompresser {name}: {e}"
+msgstr "Impossible de décompresser {name} : {e}"
 
 #: crates/romp-app/src/external.rs
 msgid "The {name} download did not contain the emulator"
-msgstr "Le téléchargement {name} ne contient pas l'émulateur"
+msgstr "Le téléchargement de {name} ne contenait pas l'émulateur"
 
 #: crates/romp-app/src/looks.rs
 msgid "Sharp pixels"
@@ -1172,7 +1172,7 @@ msgstr "Lisse"
 
 #: crates/romp-app/src/looks.rs
 msgid "Handheld screen"
-msgstr "Écran de poche"
+msgstr "Écran de console portable"
 
 #: crates/romp-app/src/looks.rs
 msgid "TV"
@@ -1188,19 +1188,19 @@ msgstr "Subtil"
 
 #: crates/romp-app/src/looks.rs
 msgid "Strong"
-msgstr "Forte"
+msgstr "Fort"
 
 #: crates/romp-app/src/looks.rs
 msgid "Light"
-msgstr "Lumière"
+msgstr "Léger"
 
 #: crates/romp-app/src/looks.rs
 msgid "Medium"
-msgstr "Moyenne"
+msgstr "Moyen"
 
 #: crates/romp-app/src/looks.rs
 msgid "Pocket"
-msgstr "Poche"
+msgstr "Pocket"
 
 #: crates/romp-app/src/looks.rs
 msgid "Original green"
@@ -1212,15 +1212,15 @@ msgstr "Rétroéclairé"
 
 #: crates/romp-app/src/looks.rs
 msgid "Original"
-msgstr "Originale"
+msgstr "Originales"
 
 #: crates/romp-app/src/looks.rs
 msgid "Vivid"
-msgstr "Vif"
+msgstr "Vives"
 
 #: crates/romp-app/src/looks.rs
 msgid "Blend"
-msgstr "Blend"
+msgstr "Fondu"
 
 #: crates/romp-app/src/looks.rs
 msgid "Style"
@@ -1228,7 +1228,7 @@ msgstr "Style"
 
 #: crates/romp-app/src/looks.rs
 msgid "Screen"
-msgstr "Ecran"
+msgstr "Écran"
 
 #: crates/romp-app/src/looks.rs
 msgid "Curvature"
@@ -1244,7 +1244,7 @@ msgstr "Masque"
 
 #: crates/romp-app/src/looks.rs
 msgid "Model"
-msgstr "Modélisation"
+msgstr "Modèle"
 
 #: crates/romp-app/src/looks.rs
 msgid "Colours"
@@ -1252,7 +1252,7 @@ msgstr "Couleurs"
 
 #: crates/romp-app/src/looks.rs
 msgid "Dithering"
-msgstr "Dithering"
+msgstr "Tramage"
 
 #: crates/romp-app/src/mapping.rs
 msgid "Pause"
@@ -1260,7 +1260,7 @@ msgstr "Mettre en pause"
 
 #: crates/romp-app/src/mapping.rs
 msgid "Save state"
-msgstr "Enregistrer l'état"
+msgstr "Sauvegarder l'état"
 
 #: crates/romp-app/src/mapping.rs
 msgid "Load state"
@@ -1292,11 +1292,11 @@ msgstr "D-pad vers le bas"
 
 #: crates/romp-app/src/pad_labels.rs
 msgid "D-pad left"
-msgstr "Croix directionnelle gauche"
+msgstr "D-pad vers la gauche"
 
 #: crates/romp-app/src/pad_labels.rs
 msgid "D-pad right"
-msgstr "Croix directionnelle à droite"
+msgstr "D-pad vers la droite"
 
 #: crates/romp-app/src/pad_labels.rs
 msgid "Unknown"
@@ -1304,19 +1304,19 @@ msgstr "Inconnu"
 
 #: crates/romp-app/src/pad_labels.rs
 msgid "Bottom face button"
-msgstr "Bouton du bas face"
+msgstr "Bouton d'action du bas"
 
 #: crates/romp-app/src/pad_labels.rs
 msgid "Right face button"
-msgstr "Bouton droit face"
+msgstr "Bouton d'action de droite"
 
 #: crates/romp-app/src/pad_labels.rs
 msgid "Left face button"
-msgstr "Bouton visage gauche"
+msgstr "Bouton d'action de gauche"
 
 #: crates/romp-app/src/pad_labels.rs
 msgid "Top face button"
-msgstr "Bouton du haut visage"
+msgstr "Bouton d'action du haut"
 
 #: crates/romp-app/src/pad_labels.rs
 msgid "Left bumper"
@@ -1324,11 +1324,11 @@ msgstr "Bumper gauche"
 
 #: crates/romp-app/src/pad_labels.rs
 msgid "Right bumper"
-msgstr "Bumper à droite"
+msgstr "Bumper droit"
 
 #: crates/romp-app/src/pad_labels.rs
 msgid "Guide"
-msgstr "Tutoriel"
+msgstr "Guide"
 
 #: crates/romp-app/src/pad_labels.rs
 msgid "Menu"
@@ -1336,7 +1336,7 @@ msgstr "Menu"
 
 #: crates/romp-app/src/pad_labels.rs
 msgid "View"
-msgstr "Voir"
+msgstr "Affichage"
 
 #: crates/romp-app/src/pad_labels.rs
 msgid "Xbox button"
@@ -1356,7 +1356,7 @@ msgstr "Bouton PS"
 
 #: crates/romp-app/src/pad_labels.rs
 msgid "Home"
-msgstr "Domicile"
+msgstr "Home"
 
 #: crates/romp-app/src/pad_labels.rs
 msgid "Left stick press"
@@ -1372,7 +1372,7 @@ msgstr "Souris capturée. Appuyez sur {key} pour la libérer."
 
 #: crates/romp-app/src/play.rs
 msgid "The game hasn't drawn anything yet"
-msgstr "Le jeu n'a pas encore rien dessiné"
+msgstr "Le jeu n'a encore rien affiché"
 
 #: crates/romp-app/src/play.rs
 msgid "Screenshot saved"
@@ -1384,7 +1384,7 @@ msgstr "Impossible d'enregistrer la capture d'écran : {e}"
 
 #: crates/romp-app/src/play.rs
 msgid "This emulator can't save states"
-msgstr ""
+msgstr "Cet émulateur ne prend pas en charge les états de sauvegarde"
 
 #: crates/romp-app/src/play.rs
 msgid "Loading states is off in hardcore mode"
@@ -1392,11 +1392,11 @@ msgstr "Le chargement des états est désactivé en mode hardcore"
 
 #: crates/romp-app/src/play.rs
 msgid "Save slot {slot}"
-msgstr "Enregistrer l'emplacement {slot}"
+msgstr "Emplacement de sauvegarde {slot}"
 
 #: crates/romp-app/src/play.rs
 msgid "{} of {}"
-msgstr ""
+msgstr "{} sur {}"
 
 #: crates/romp-app/src/play.rs
 msgid "Port {}"
@@ -1408,7 +1408,7 @@ msgstr "Pas encore commencé"
 
 #: crates/romp-app/src/play.rs
 msgid "Starting…"
-msgstr "Démarrage de…"
+msgstr "Démarrage…"
 
 #: crates/romp-app/src/play.rs
 msgid "{name} → Player {p}"
@@ -1420,23 +1420,23 @@ msgstr "{} connecté. Choisissez son joueur dans les paramètres."
 
 #: crates/romp-app/src/play.rs
 msgid "The game couldn't continue from where you left off, so that automatic save was set aside. Start the game again to play from the beginning or from a save slot."
-msgstr "Le jeu ne pouvait pas continuer là où vous l'avez laissé, donc la sauvegarde automatique a été mise de côté. Redémarrez la partie pour jouer depuis le début ou depuis un emplacement de sauvegarde."
+msgstr "Le jeu n'a pas pu reprendre là où vous vous étiez arrêté, cette sauvegarde automatique a donc été mise de côté. Relancez le jeu pour jouer depuis le début ou depuis un emplacement de sauvegarde."
 
 #: crates/romp-app/src/play.rs
 msgid "Your keyboard goes to the game. Press {key} for the menu."
-msgstr "Votre clavier va au jeu. Appuyez sur {key} pour le menu."
+msgstr "Votre clavier contrôle le jeu. Appuyez sur {key} pour ouvrir le menu."
 
 #: crates/romp-app/src/play.rs
 msgid "Saved to slot {slot}"
-msgstr "Enregistré dans l'emplacement {slot}"
+msgstr "Sauvegardé dans l'emplacement {slot}"
 
 #: crates/romp-app/src/play.rs
 msgid "Could not save slot {slot}"
-msgstr "Impossible d'enregistrer l'emplacement {slot}"
+msgstr "Impossible de sauvegarder dans l'emplacement {slot}"
 
 #: crates/romp-app/src/play.rs
 msgid "Loaded slot {slot}"
-msgstr "Emplacement chargé {slot}"
+msgstr "Emplacement {slot} chargé"
 
 #: crates/romp-app/src/play.rs
 msgid "Slot {slot} is empty or unreadable"
@@ -1460,7 +1460,7 @@ msgstr "moins d'une minute"
 
 #: crates/romp-app/src/play_stats.rs
 msgid "{m} min"
-msgstr ""
+msgstr "{m} min"
 
 #: crates/romp-app/src/play_stats.rs
 msgid "{h} h"
@@ -1473,16 +1473,16 @@ msgstr "{h} h {m} min"
 #: crates/romp-app/src/play_stats.rs
 msgid "{n} session"
 msgid_plural "{n} sessions"
-msgstr[0] "Session {n}"
-msgstr[1] "Sessions {n}"
+msgstr[0] "{n} session"
+msgstr[1] "{n} sessions"
 
 #: crates/romp-app/src/play_stats.rs
 msgid "Played {}"
-msgstr "A joué {}"
+msgstr "{} de jeu"
 
 #: crates/romp-app/src/play_stats.rs
 msgid "last played {when}"
-msgstr "dernière lecture de {when}"
+msgstr "dernière partie {when}"
 
 #: crates/romp-app/src/romm/client.rs
 msgid "Enter your RomM server address."
@@ -1494,7 +1494,7 @@ msgstr "Ce serveur utilise RomM {version}. RomP a besoin de RomM 5.0 ou plus ré
 
 #: crates/romp-app/src/romm/client.rs
 msgid "Unrecognised RomM version \"{version}\"."
-msgstr "Version RomM «{version} » non reconnue."
+msgstr "Version RomM \"{version}\" non reconnue."
 
 #: crates/romp-app/src/romm/client.rs
 msgid "Because you played {seed}"
@@ -1510,7 +1510,7 @@ msgstr "RPCS3 n'a pas pu installer le logiciel système PS3."
 
 #: crates/romp-app/src/rpcs3.rs
 msgid "RomP plays PS3 games stored as a game folder, an ISO, or a zip or 7z of one, and this one is a {kind} file."
-msgstr "RomP joue des jeux PS3 stockés dans un dossier de jeu, un ISO, un zip ou 7z d'un, et celui-ci est un fichier {kind}."
+msgstr "RomP lit les jeux PS3 stockés sous forme de dossier de jeu, d'ISO, ou de zip ou 7z de l'un d'eux, et celui-ci est un fichier {kind}."
 
 #: crates/romp-app/src/rpcs3.rs
 msgid "The download has no name"
@@ -1518,19 +1518,19 @@ msgstr "Le téléchargement n'a pas de nom"
 
 #: crates/romp-app/src/rpcs3.rs
 msgid "Could not unpack the game: {e}"
-msgstr "Impossible de décompresser le jeu: {e}"
+msgstr "Impossible de décompresser le jeu : {e}"
 
 #: crates/romp-app/src/rpcs3.rs
 msgid "The archive has no PS3 game folder or ISO in it"
-msgstr "L'archive n'a pas de dossier de jeu PS3 ou ISO dedans."
+msgstr "L'archive ne contient ni dossier de jeu PS3 ni ISO"
 
 #: crates/romp-app/src/saves.rs
 msgid "another emulator"
-msgstr ""
+msgstr "un autre émulateur"
 
 #: crates/romp-app/src/storage.rs
 msgid "Saves and states"
-msgstr "Sauvegarde et états"
+msgstr "Sauvegardes et états"
 
 #: crates/romp-app/src/storage.rs
 msgid "BIOS files"
@@ -1550,5 +1550,5 @@ msgstr "Impossible d'accéder à GitHub pour télécharger le disque dur Xbox"
 
 #: crates/romp-app/src/xemu.rs
 msgid "The Xbox hard disk download did not match its checksum"
-msgstr ""
+msgstr "Le téléchargement du disque dur Xbox ne correspond pas à sa somme de contrôle"
 
