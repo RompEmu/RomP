@@ -17,15 +17,15 @@ msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "Play your RomM library, each game in its own sandboxed emulator."
-msgstr "Spielen Sie Ihre RomM-Bibliothek, jedes Spiel in einem eigenen Sandbox-Emulator."
+msgstr "Spiele die Spiele aus deiner RomM-Bibliothek, jedes in seinem eigenen Emulator in einer Sandbox."
 
 #: crates/romp-app/ui/app.slint
 msgid "Notifications ({0} unread)"
-msgstr ""
+msgstr "Benachrichtigungen ({0} ungelesen)"
 
 #: crates/romp-app/ui/app.slint
 msgid "Notifications"
-msgstr ""
+msgstr "Benachrichtigungen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Welcome to {}"
@@ -37,27 +37,27 @@ msgstr "Spiele die Spiele in deiner RomM-Bibliothek auf diesem Computer."
 
 #: crates/romp-app/ui/app.slint
 msgid "Your whole library"
-msgstr "Ihre gesamte Bibliothek"
+msgstr "Deine gesamte Bibliothek"
 
 #: crates/romp-app/ui/app.slint
 msgid "Browse your RomM games, and download any to play, even offline."
-msgstr "Durchsuchen Sie Ihre RomM-Spiele und laden Sie alle herunter, um zu spielen, sogar offline."
+msgstr "Stöbere in deinen RomM-Spielen und lade jedes herunter, um es auch offline zu spielen."
 
 #: crates/romp-app/ui/app.slint
 msgid "Saves that follow you"
-msgstr "Speicher, die dir folgen"
+msgstr "Spielstände, die dir folgen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Saves and save states sync with RomM before and after you play."
-msgstr "Speichert und speichert die Synchronisation mit RomM vor und nach dem Spielen."
+msgstr "Spielstände und Speicherzustände werden vor und nach dem Spielen mit RomM synchronisiert."
 
 #: crates/romp-app/ui/app.slint
 msgid "Emulators taken care of"
-msgstr "Emulatoren kümmern sich um"
+msgstr "Um Emulatoren kümmert sich RomP"
 
 #: crates/romp-app/ui/app.slint
 msgid "RomP sets up the right emulator for each game and runs it in a sandbox."
-msgstr "RomP stellt für jedes Spiel den richtigen Emulator fest und läuft ihn in einer Sandbox."
+msgstr "RomP richtet für jedes Spiel den passenden Emulator ein und führt ihn in einer Sandbox aus."
 
 #: crates/romp-app/ui/app.slint
 msgid "Get started"
@@ -69,15 +69,15 @@ msgstr "Mit RomM verbinden"
 
 #: crates/romp-app/ui/app.slint
 msgid "Enter the address you open RomM at in your browser."
-msgstr "Geben Sie die Adresse ein, die Sie RomM in Ihrem Browser öffnen."
+msgstr "Gib die Adresse ein, unter der du RomM im Browser öffnest."
 
 #: crates/romp-app/ui/app.slint
 msgid "RomP works with RomM 5.0 or newer."
-msgstr "RomP arbeitet mit RomM 5.0 oder neuer."
+msgstr "RomP funktioniert mit RomM 5.0 oder neuer."
 
 #: crates/romp-app/ui/app.slint
 msgid "This computer has no keychain, so your sign-in will be kept in a file in RomP's data folder that only your user account can read."
-msgstr ""
+msgstr "Dieser Computer hat keinen Schlüsselbund, daher wird deine Anmeldung in einer Datei im Datenordner von RomP gespeichert, die nur dein Benutzerkonto lesen kann."
 
 #: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
@@ -94,7 +94,7 @@ msgstr "{} genehmigen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Scan the code, or open the link, on any device signed in to RomM. Then approve this computer."
-msgstr "Scannen Sie den Code oder öffnen Sie den Link auf jedem Gerät, das bei RomM angemeldet ist. Dann genehmigen Sie diesen Computer."
+msgstr "Scanne den Code oder öffne den Link auf einem Gerät, das bei RomM angemeldet ist. Genehmige dann diesen Computer."
 
 #: crates/romp-app/ui/app.slint
 msgid "Code"
@@ -125,23 +125,23 @@ msgstr "Heruntergeladen"
 #: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
 msgid "Play"
-msgstr "Abspielen"
+msgstr "Spielen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Other ways to play"
-msgstr ""
+msgstr "Andere Arten zu spielen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Systems run as they are. What a game changes is kept with its saves."
-msgstr ""
+msgstr "Systeme laufen unverändert. Was ein Spiel ändert, wird bei seinen Spielständen aufbewahrt."
 
 #: crates/romp-app/ui/app.slint
 msgid "Play and install a system"
-msgstr ""
+msgstr "Spielen und ein System installieren"
 
 #: crates/romp-app/ui/app.slint
 msgid "For installing from a CD, and for carrying on an install. DOSBox Pure can create and change system disks for this run. Don't change a system your games already use."
-msgstr ""
+msgstr "Zum Installieren von einer CD und zum Fortsetzen einer Installation. DOSBox Pure kann in diesem Durchlauf Systemdatenträger erstellen und ändern. Ändere kein System, das deine Spiele bereits verwenden."
 
 #: crates/romp-app/ui/app.slint
 msgid "{n} game"
@@ -159,17 +159,17 @@ msgstr "heruntergeladen"
 
 #: crates/romp-app/ui/app.slint
 msgid "favorite"
-msgstr "favorisieren"
+msgstr "favorisiert"
 
 #: crates/romp-app/ui/app.slint
 msgid "{n} version"
 msgid_plural "{n} versions"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} Version"
+msgstr[1] "{n} Versionen"
 
 #: crates/romp-app/ui/app.slint
 msgid "In RomM's library"
-msgstr ""
+msgstr "In der RomM-Bibliothek"
 
 #: crates/romp-app/ui/app.slint
 msgid "On server"
@@ -177,7 +177,7 @@ msgstr "Auf Server"
 
 #: crates/romp-app/ui/app.slint
 msgid "Dismiss"
-msgstr ""
+msgstr "Verwerfen"
 
 #: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
@@ -199,11 +199,11 @@ msgstr "Synchronisiere…"
 
 #: crates/romp-app/ui/app.slint
 msgid "Filter consoles"
-msgstr ""
+msgstr "Konsolen filtern"
 
 #: crates/romp-app/ui/app.slint
 msgid "Clear filter"
-msgstr ""
+msgstr "Filter löschen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Rename…"
@@ -211,7 +211,7 @@ msgstr "Umbenennen…"
 
 #: crates/romp-app/ui/app.slint
 msgid "Delete…"
-msgstr "Lösche…"
+msgstr "Löschen…"
 
 #: crates/romp-app/ui/app.slint
 msgid "Signed in"
@@ -229,7 +229,7 @@ msgstr "Einstellungen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Clear filters"
-msgstr ""
+msgstr "Filter löschen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Search games"
@@ -237,7 +237,7 @@ msgstr "Spiele suchen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Clear search"
-msgstr ""
+msgstr "Suche löschen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Name"
@@ -253,7 +253,7 @@ msgstr "Zuletzt gespielt"
 
 #: crates/romp-app/ui/app.slint
 msgid "Surprise me: open a random game from this list"
-msgstr ""
+msgstr "Überrasch mich: ein zufälliges Spiel aus dieser Liste öffnen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Refresh library"
@@ -261,11 +261,11 @@ msgstr "Bibliothek aktualisieren"
 
 #: crates/romp-app/ui/app.slint
 msgid "RomP {} is available. Run “brew upgrade romp” to update."
-msgstr ""
+msgstr "RomP {} ist verfügbar. Führe zum Aktualisieren “brew upgrade romp” aus."
 
 #: crates/romp-app/ui/app.slint
 msgid "RomP {} is available."
-msgstr ""
+msgstr "RomP {} ist verfügbar."
 
 #: crates/romp-app/ui/app.slint
 msgid "Download"
@@ -273,15 +273,15 @@ msgstr "Download"
 
 #: crates/romp-app/ui/app.slint
 msgid "What's new"
-msgstr ""
+msgstr "Neuigkeiten"
 
 #: crates/romp-app/ui/app.slint
 msgid "Skip this version"
-msgstr ""
+msgstr "Diese Version überspringen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Hide until RomP restarts"
-msgstr ""
+msgstr "Bis zum Neustart von RomP ausblenden"
 
 #: crates/romp-app/ui/app.slint
 msgid "Loading your library…"
@@ -289,7 +289,7 @@ msgstr "Lade deine Bibliothek…"
 
 #: crates/romp-app/ui/app.slint
 msgid "No games match."
-msgstr ""
+msgstr "Keine passenden Spiele."
 
 #: crates/romp-app/ui/app.slint
 msgid "No games found."
@@ -297,7 +297,7 @@ msgstr "Keine Spiele gefunden."
 
 #: crates/romp-app/ui/app.slint
 msgid "Dismiss all"
-msgstr ""
+msgstr "Alle verwerfen"
 
 #: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
@@ -307,7 +307,7 @@ msgstr "Schließen"
 
 #: crates/romp-app/ui/app.slint
 msgid "No notifications"
-msgstr ""
+msgstr "Keine Benachrichtigungen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Delete download"
@@ -315,11 +315,11 @@ msgstr "Download löschen"
 
 #: crates/romp-app/ui/app.slint
 msgid "♥ In favorites"
-msgstr ":hearts_suit: In Favoriten"
+msgstr "♥ In Favoriten"
 
 #: crates/romp-app/ui/app.slint
 msgid "♡ Add to favorites"
-msgstr "<unk> Zu Favoriten hinzufügen"
+msgstr "♡ Zu Favoriten hinzufügen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Collections…"
@@ -327,7 +327,7 @@ msgstr "Sammlungen…"
 
 #: crates/romp-app/ui/app.slint
 msgid "You don't have any collections yet."
-msgstr "Sie haben noch keine Sammlungen."
+msgstr "Du hast noch keine Sammlungen."
 
 #: crates/romp-app/ui/app.slint
 msgid "New collection…"
@@ -335,15 +335,15 @@ msgstr "Neue Sammlung…"
 
 #: crates/romp-app/ui/app.slint
 msgid "Your save changed on this computer and on the server."
-msgstr "Ihr Speicherplatz hat sich auf diesem Computer und auf dem Server geändert."
+msgstr "Dein Spielstand hat sich auf diesem Computer und auf dem Server geändert."
 
 #: crates/romp-app/ui/app.slint
 msgid "Use this computer's save"
-msgstr "Diesen Computer speichern"
+msgstr "Spielstand dieses Computers verwenden"
 
 #: crates/romp-app/ui/app.slint
 msgid "Use the server's save"
-msgstr "Serverspeicher verwenden"
+msgstr "Spielstand des Servers verwenden"
 
 #: crates/romp-app/ui/app.slint
 msgid "Overview"
@@ -359,7 +359,7 @@ msgstr "Screenshot {}"
 
 #: crates/romp-app/ui/app.slint
 msgid "Saves"
-msgstr ""
+msgstr "Spielstände"
 
 #: crates/romp-app/ui/app.slint
 msgid "Loading save states is off in hardcore mode."
@@ -367,15 +367,15 @@ msgstr "Das Laden von Speicherzuständen ist im Hardcore-Modus deaktiviert."
 
 #: crates/romp-app/ui/app.slint
 msgid "Use this save"
-msgstr ""
+msgstr "Diesen Spielstand verwenden"
 
 #: crates/romp-app/ui/app.slint
 msgid "Play from here"
-msgstr "Von hier abspielen"
+msgstr "Ab hier spielen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Delete"
-msgstr ""
+msgstr "Löschen"
 
 #: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
 msgid "Achievements"
@@ -383,11 +383,11 @@ msgstr "Errungenschaften"
 
 #: crates/romp-app/ui/app.slint
 msgid "Show all {} more"
-msgstr "Zeige alle {} mehr"
+msgstr "Alle {} weiteren anzeigen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Similar in your library"
-msgstr "Ähnlich in Ihrer Bibliothek"
+msgstr "Ähnliches in deiner Bibliothek"
 
 #: crates/romp-app/ui/app.slint
 msgid "General"
@@ -411,7 +411,7 @@ msgstr "Konsolen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Looks"
-msgstr "Sieht aus"
+msgstr "Aussehen"
 
 #: crates/romp-app/ui/app.slint
 msgid "How games behave on this computer."
@@ -419,19 +419,19 @@ msgstr "Wie sich Spiele auf diesem Computer verhalten."
 
 #: crates/romp-app/ui/app.slint
 msgid "Pause when the game window isn't focused"
-msgstr "Pause wenn das Spielfenster nicht fokussiert ist"
+msgstr "Pausieren, wenn das Spielfenster nicht im Fokus ist"
 
 #: crates/romp-app/ui/app.slint
 msgid "Switching to another window pauses the game. Coming back resumes it."
-msgstr "Das Wechseln auf ein anderes Fenster pausiert das Spiel. Das Zurückkommen setzt es wieder fort."
+msgstr "Beim Wechsel zu einem anderen Fenster wird das Spiel pausiert. Bei der Rückkehr läuft es weiter."
 
 #: crates/romp-app/ui/app.slint
 msgid "Resume where you left off"
-msgstr "Wo du aufgehört hast fortsetzen"
+msgstr "Dort fortsetzen, wo du aufgehört hast"
 
 #: crates/romp-app/ui/app.slint
 msgid "Starting a game continues from the automatic save made when you last quit it."
-msgstr "Das Starten eines Spiels setzt die automatische Speicherung, die beim letzten Beenden gemacht wurde, fort."
+msgstr "Beim Start eines Spiels geht es mit dem automatischen Speicherzustand weiter, der beim letzten Beenden angelegt wurde."
 
 #: crates/romp-app/ui/app.slint
 msgid "Start games in full screen"
@@ -443,11 +443,11 @@ msgstr "Drücke F11 in einem Spiel, um jederzeit zu wechseln."
 
 #: crates/romp-app/ui/app.slint
 msgid "Game volume"
-msgstr "Spiel Lautstärke"
+msgstr "Spiellautstärke"
 
 #: crates/romp-app/ui/app.slint
 msgid "Interface size"
-msgstr "Schnittstellengröße"
+msgstr "Größe der Oberfläche"
 
 #: crates/romp-app/ui/app.slint
 msgid "Makes text and controls in this window larger."
@@ -459,47 +459,47 @@ msgstr "Sprache"
 
 #: crates/romp-app/ui/app.slint
 msgid "Some text changes once you leave this screen."
-msgstr "Einige Texte ändern sich, sobald Sie diesen Bildschirm verlassen."
+msgstr "Manche Texte ändern sich erst, wenn du diesen Bildschirm verlässt."
 
 #: crates/romp-app/ui/app.slint
 msgid "Appearance"
-msgstr ""
+msgstr "Erscheinungsbild"
 
 #: crates/romp-app/ui/app.slint
 msgid "Light or dark, or the same as your system."
-msgstr ""
+msgstr "Hell oder dunkel oder wie dein System."
 
 #: crates/romp-app/ui/app.slint
 msgid "System"
-msgstr ""
+msgstr "System"
 
 #: crates/romp-app/ui/app.slint
 msgid "Light"
-msgstr ""
+msgstr "Hell"
 
 #: crates/romp-app/ui/app.slint
 msgid "Dark"
-msgstr ""
+msgstr "Dunkel"
 
 #: crates/romp-app/ui/app.slint
 msgid "Check for updates"
-msgstr ""
+msgstr "Nach Updates suchen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Once a day, RomP asks GitHub for its newest version, and tells you when there is one."
-msgstr ""
+msgstr "Einmal am Tag fragt RomP bei GitHub nach seiner neuesten Version und sagt dir Bescheid, wenn es eine gibt."
 
 #: crates/romp-app/ui/app.slint
 msgid "Help translate RomP on Crowdin"
-msgstr "Hilf RomP auf Crowdin zu übersetzen"
+msgstr "Hilf mit, RomP auf Crowdin zu übersetzen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Your RomM server and this device's access to it."
-msgstr "Ihr RomM-Server und der Zugriff dieses Geräts."
+msgstr "Dein RomM-Server und der Zugriff dieses Geräts darauf."
 
 #: crates/romp-app/ui/app.slint
 msgid "Signed in as"
-msgstr "Eingeloggt als"
+msgstr "Angemeldet als"
 
 #: crates/romp-app/ui/app.slint
 msgid "Unknown"
@@ -519,15 +519,15 @@ msgstr "Dieses Gerät erneut genehmigen, zum Beispiel nach einer Aktualisierung,
 
 #: crates/romp-app/ui/app.slint
 msgid "Pair again"
-msgstr "Erneut verbinden"
+msgstr "Erneut koppeln"
 
 #: crates/romp-app/ui/app.slint
 msgid "Accept games sent from RomM"
-msgstr ""
+msgstr "Von RomM gesendete Spiele annehmen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Choose this device under Install on device in RomM, and it downloads the game straight away."
-msgstr ""
+msgstr "Wähle dieses Gerät in RomM unter Auf Gerät installieren aus, und es lädt das Spiel sofort herunter."
 
 #: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
@@ -536,11 +536,11 @@ msgstr "Abmelden"
 
 #: crates/romp-app/ui/app.slint
 msgid "Signs this device out and clears the library list. Downloaded files stay on disk."
-msgstr "Signiert dieses Gerät und löscht die Bibliotheksliste. Heruntergeladene Dateien bleiben auf der Festplatte."
+msgstr "Meldet dieses Gerät ab und leert die Bibliotheksliste. Heruntergeladene Dateien bleiben auf der Festplatte."
 
 #: crates/romp-app/ui/app.slint
 msgid "RetroAchievements"
-msgstr "RetroErrungenschaften"
+msgstr "RetroAchievements"
 
 #: crates/romp-app/ui/app.slint
 msgid "Signed in as {}"
@@ -548,23 +548,23 @@ msgstr "Angemeldet als {}"
 
 #: crates/romp-app/ui/app.slint
 msgid "Games with achievements show them as you play. RomP keeps a sign-in token, not your password."
-msgstr "Spiele mit Erfolgen zeigen ihnen, während Sie spielen. RomP behält ein Anmeldetoken und nicht Ihr Passwort."
+msgstr "Spiele mit Errungenschaften zeigen sie beim Spielen an. RomP speichert ein Anmeldetoken, nicht dein Passwort."
 
 #: crates/romp-app/ui/app.slint
 msgid "Hardcore mode"
-msgstr "Hardcore Modus"
+msgstr "Hardcore-Modus"
 
 #: crates/romp-app/ui/app.slint
 msgid "Earns hardcore achievements. Loading save states and continuing where you left off are off while it's on. Takes effect the next time you start a game."
-msgstr "Verdiene harte Errungenschaften. Das Laden von Speicherzuständen und das Fortfahren dort, wo du aufgehört hast, sind aktiviert. Wird beim nächsten Start eines Spiels aktiviert."
+msgstr "Bringt Hardcore-Errungenschaften ein. Solange er an ist, sind das Laden von Speicherzuständen und das Fortsetzen dort, wo du aufgehört hast, deaktiviert. Gilt ab dem nächsten Spielstart."
 
 #: crates/romp-app/ui/app.slint
 msgid "Popups while playing"
-msgstr "Popups während der Wiedergabe"
+msgstr "Popups beim Spielen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Quiet shows unlocks and keeps progress to milestones. Everything else, or everything when off, is a brief note in the corner."
-msgstr "Ruhig zeigt Entsperrungen und macht Fortschritte auf Meilensteine. Alles andere oder alles, was aus ist, ist eine kurze Notiz in der Ecke."
+msgstr "Ruhig zeigt Freischaltungen und beschränkt Fortschritt auf Meilensteine. Alles andere, oder bei Aus alles, erscheint als kurzer Hinweis in der Ecke."
 
 #: crates/romp-app/ui/app.slint
 msgid "Popup corner"
@@ -572,7 +572,7 @@ msgstr "Popup-Ecke"
 
 #: crates/romp-app/ui/app.slint
 msgid "Where popups and notes appear over the game."
-msgstr "Wo Popups und Notizen über das Spiel erscheinen."
+msgstr "Wo Popups und Hinweise über dem Spiel erscheinen."
 
 #: crates/romp-app/ui/app.slint
 msgid "Sign in"
@@ -580,7 +580,7 @@ msgstr "Anmelden"
 
 #: crates/romp-app/ui/app.slint
 msgid "Earn achievements while you play. RomP keeps a sign-in token, not your password."
-msgstr "Verdiene Errungenschaften während du spielst. RomP hält ein Anmeldetoken und nicht dein Passwort."
+msgstr "Verdiene Errungenschaften, während du spielst. RomP speichert ein Anmeldetoken, nicht dein Passwort."
 
 #: crates/romp-app/ui/app.slint
 msgid "Username"
@@ -592,11 +592,11 @@ msgstr "Passwort"
 
 #: crates/romp-app/ui/app.slint
 msgid "Choose which player each controller plays as. Press a button on a controller to find it here."
-msgstr "Wähle den Spieler, der von jedem Controller gespielt wird. Drücke eine Taste auf einem Controller, um ihn hier zu finden."
+msgstr "Lege fest, als welcher Spieler jeder Controller spielt. Drücke eine Taste auf einem Controller, um ihn hier zu finden."
 
 #: crates/romp-app/ui/app.slint
 msgid "Button pressed"
-msgstr "Schaltfläche gedrückt"
+msgstr "Taste gedrückt"
 
 #: crates/romp-app/ui/app.slint
 msgid "Customize…"
@@ -616,23 +616,23 @@ msgstr "Controller-Optionen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Match button labels on Nintendo systems"
-msgstr "Tastenbezeichnungen auf Nintendo-Systemen anpassen"
+msgstr "Auf Nintendo-Systemen nach Tastenbeschriftung zuordnen"
 
 #: crates/romp-app/ui/app.slint
 msgid "On other controllers, the button labelled A presses A instead of the one in its place on a Nintendo pad."
-msgstr "Auf anderen Controllern drückt der Button A statt A an seiner Stelle auf einem Nintendo-Pad."
+msgstr "Auf anderen Controllern drückt die mit A beschriftete Taste dann A und nicht die Taste, die auf einem Nintendo-Pad an ihrer Stelle liegt."
 
 #: crates/romp-app/ui/app.slint
 msgid "Left stick also moves the D-pad"
-msgstr "Linker Stock bewegt auch das D-Pad"
+msgstr "Linker Stick bewegt auch das D-Pad"
 
 #: crates/romp-app/ui/app.slint
 msgid "Handy for games made for a D-pad."
-msgstr "Praktisch für Spiele für ein D-Pad."
+msgstr "Praktisch für Spiele, die für ein D-Pad gemacht sind."
 
 #: crates/romp-app/ui/app.slint
 msgid "Shortcuts"
-msgstr "Verknüpfungen"
+msgstr "Tastenkürzel"
 
 #: crates/romp-app/ui/app.slint
 msgid "Measuring…"
@@ -640,7 +640,7 @@ msgstr "Messung…"
 
 #: crates/romp-app/ui/app.slint
 msgid "Space used on this computer: {}."
-msgstr "Platz auf diesem Computer: {}."
+msgstr "Belegter Speicherplatz auf diesem Computer: {}."
 
 #: crates/romp-app/ui/app.slint
 msgid "Clear image cache"
@@ -652,27 +652,27 @@ msgstr "Ordner anzeigen"
 
 #: crates/romp-app/ui/app.slint
 msgid "RomM's library on this computer"
-msgstr ""
+msgstr "RomM-Bibliothek auf diesem Computer"
 
 #: crates/romp-app/ui/app.slint
 msgid "Only for when this computer can open RomM's library folder itself: RomM runs here, or its library is mounted here. Choose the folder that holds RomM's roms folder, and games found in it play from there instead of being downloaded. RomP only reads that folder, and its own downloads stay where they are. Emulators run in RomP's sandbox, which stops them writing there on macOS and, as far as the system allows, on Windows and Linux."
-msgstr ""
+msgstr "Nur für den Fall, dass dieser Computer den Bibliotheksordner von RomM selbst öffnen kann: RomM läuft hier, oder seine Bibliothek ist hier eingebunden. Wähle den Ordner, der den roms-Ordner von RomM enthält; dort gefundene Spiele werden dann von dort gespielt statt heruntergeladen. RomP liest diesen Ordner nur, und seine eigenen Downloads bleiben, wo sie sind. Emulatoren laufen in der Sandbox von RomP, die sie unter macOS und, soweit das System es zulässt, unter Windows und Linux daran hindert, dort zu schreiben."
 
 #: crates/romp-app/ui/app.slint
 msgid "Not set"
-msgstr ""
+msgstr "Nicht festgelegt"
 
 #: crates/romp-app/ui/app.slint
 msgid "Choose folder…"
-msgstr ""
+msgstr "Ordner wählen…"
 
 #: crates/romp-app/ui/app.slint
 msgid "Clear"
-msgstr ""
+msgstr "Entfernen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Settings for each console's emulator. Changes apply the next time you start a game."
-msgstr "Einstellungen für jede Konsole Emulator. Änderungen gelten beim nächsten Start eines Spiels."
+msgstr "Einstellungen für den Emulator jeder Konsole. Änderungen gelten ab dem nächsten Spielstart."
 
 #: crates/romp-app/ui/app.slint
 msgid "None of the emulators on this computer has settings yet."
@@ -680,7 +680,7 @@ msgstr "Keiner der Emulatoren auf diesem Computer hat noch Einstellungen."
 
 #: crates/romp-app/ui/app.slint
 msgid "How each console's games are drawn. In a game, Look in the game menu changes it live, so you can see the difference."
-msgstr "Wie die Spiele jeder Konsole gezeichnet werden. Im Spiel schauen Sie im Spielmenü an, um den Unterschied zu sehen."
+msgstr "Wie die Spiele jeder Konsole dargestellt werden. Im Spiel änderst du es über Aussehen im Spielmenü live und siehst so den Unterschied."
 
 #: crates/romp-app/ui/app.slint
 msgid "Consoles appear here once your library has games for them."
@@ -688,23 +688,23 @@ msgstr "Konsolen erscheinen hier, sobald deine Bibliothek Spiele für sie hat."
 
 #: crates/romp-app/ui/app.slint
 msgid "Search consoles"
-msgstr ""
+msgstr "Konsolen suchen"
 
 #: crates/romp-app/ui/app.slint
 msgid "No consoles match"
-msgstr ""
+msgstr "Keine passenden Konsolen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Controls for"
-msgstr ""
+msgstr "Steuerung für"
 
 #: crates/romp-app/ui/app.slint
 msgid "Button labels"
-msgstr "Schaltflächenbezeichnungen"
+msgstr "Tastenbeschriftungen"
 
 #: crates/romp-app/ui/app.slint
 msgid "For controllers that say they're another kind."
-msgstr "Für Controller, die sagen, dass sie eine andere Art sind."
+msgstr "Für Controller, die sich als eine andere Art ausgeben."
 
 #: crates/romp-app/ui/app.slint
 msgid "Press…"
@@ -720,15 +720,15 @@ msgstr "Fertig"
 
 #: crates/romp-app/ui/app.slint
 msgid "What’s new in RomP {}"
-msgstr ""
+msgstr "Neu in RomP {}"
 
 #: crates/romp-app/ui/app.slint
 msgid "Full changelog"
-msgstr ""
+msgstr "Vollständiges Änderungsprotokoll"
 
 #: crates/romp-app/ui/app.slint
 msgid "Show this after updates"
-msgstr ""
+msgstr "Nach Updates anzeigen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Licenses"
@@ -740,11 +740,11 @@ msgstr "Version {}"
 
 #: crates/romp-app/ui/app.slint
 msgid "What’s new"
-msgstr ""
+msgstr "Neuigkeiten"
 
 #: crates/romp-app/ui/app.slint
 msgid "Version {} is available"
-msgstr ""
+msgstr "Version {} ist verfügbar"
 
 #: crates/romp-app/ui/app.slint
 msgid "By"
@@ -752,11 +752,11 @@ msgstr "Von"
 
 #: crates/romp-app/ui/app.slint
 msgid "Games and saves come from your RomM server."
-msgstr "Spiele und Speicherstände kommen von Ihrem RomM-Server."
+msgstr "Spiele und Spielstände kommen von deinem RomM-Server."
 
 #: crates/romp-app/ui/app.slint
 msgid "Emulation by libretro cores, xemu and RPCS3."
-msgstr ""
+msgstr "Emulation durch libretro-Cores, xemu und RPCS3."
 
 #: crates/romp-app/ui/app.slint
 msgid "Free software under the GNU GPL, version 3 or later."
@@ -764,11 +764,11 @@ msgstr "Freie Software unter der GNU GPL, Version 3 oder höher."
 
 #: crates/romp-app/ui/app.slint
 msgid "Show log"
-msgstr ""
+msgstr "Protokoll anzeigen"
 
 #: crates/romp-app/ui/app.slint
 msgid "Copy the last game’s log"
-msgstr ""
+msgstr "Protokoll des letzten Spiels kopieren"
 
 #: crates/romp-app/ui/app.slint
 msgid "RomP and the emulators it downloads are each covered by their own license."
@@ -808,7 +808,7 @@ msgstr "Über {}"
 
 #: crates/romp-app/ui/app.slint
 msgid "{} on GitHub"
-msgstr "{} on GitHub"
+msgstr "{} auf GitHub"
 
 #: crates/romp-app/ui/game.slint
 msgid "Paused"
@@ -816,7 +816,7 @@ msgstr "Pausiert"
 
 #: crates/romp-app/ui/game.slint
 msgid "Running"
-msgstr "Laufend"
+msgstr "Läuft"
 
 #: crates/romp-app/ui/game.slint
 msgid "Resume"
@@ -828,23 +828,23 @@ msgstr "Pause"
 
 #: crates/romp-app/ui/game.slint
 msgid "Restart"
-msgstr "Neustart"
+msgstr "Neu starten"
 
 #: crates/romp-app/ui/game.slint
 msgid "Save states"
-msgstr "Status speichern"
+msgstr "Speicherzustände"
 
 #: crates/romp-app/ui/game.slint
 msgid "Save states  ·  Not with this emulator"
-msgstr ""
+msgstr "Speicherzustände  ·  Nicht mit diesem Emulator"
 
 #: crates/romp-app/ui/game.slint
 msgid "Look  ·  {}"
-msgstr "Aussehen · {}"
+msgstr "Aussehen  ·  {}"
 
 #: crates/romp-app/ui/game.slint
 msgid "Hardcore mode: loading states is off."
-msgstr "Hardcore-Modus: Ladezustand ist aus."
+msgstr "Hardcore-Modus: Laden von Speicherzuständen ist aus."
 
 #: crates/romp-app/ui/game.slint
 msgid "Volume"
@@ -864,11 +864,11 @@ msgstr "Screenshot machen"
 
 #: crates/romp-app/ui/game.slint
 msgid "Achievements  ·  {}"
-msgstr "Errungenschaften · {}"
+msgstr "Errungenschaften  ·  {}"
 
 #: crates/romp-app/ui/game.slint
 msgid "Achievements  ·  sign in under Settings"
-msgstr "Errungenschaften · Anmelden unter Einstellungen"
+msgstr "Errungenschaften  ·  in den Einstellungen anmelden"
 
 #: crates/romp-app/ui/game.slint
 msgid "Controllers…"
@@ -876,7 +876,7 @@ msgstr "Controller…"
 
 #: crates/romp-app/ui/game.slint
 msgid "Disc"
-msgstr ""
+msgstr "Disc"
 
 #: crates/romp-app/ui/game.slint
 msgid "Quit game"
@@ -884,11 +884,11 @@ msgstr "Spiel beenden"
 
 #: crates/romp-app/ui/game.slint
 msgid "{} next slot  ·  {} opens this menu"
-msgstr "{} Nächster Slot · {} öffnet dieses Menü"
+msgstr "{} nächster Slot  ·  {} öffnet dieses Menü"
 
 #: crates/romp-app/ui/game.slint
 msgid "Keyboard goes to the game  ·  {} opens this menu"
-msgstr "Tastatur geht ins Spiel · {} öffnet dieses Menü"
+msgstr "Tastatur geht ans Spiel  ·  {} öffnet dieses Menü"
 
 #: crates/romp-app/ui/game.slint
 msgid "current"
@@ -904,15 +904,15 @@ msgstr "Laden"
 
 #: crates/romp-app/ui/game.slint
 msgid "Look"
-msgstr "Anschauen"
+msgstr "Aussehen"
 
 #: crates/romp-app/ui/game.slint
 msgid "Hardcore mode: you can save, but not load."
-msgstr "Hardcore-Modus: Sie können speichern, aber nicht laden."
+msgstr "Hardcore-Modus: Du kannst speichern, aber nicht laden."
 
 #: crates/romp-app/ui/game.slint
 msgid "Choose Save or Load on a slot."
-msgstr "Wählen Sie speichern oder laden auf einem Slot."
+msgstr "Wähle bei einem Slot Speichern oder Laden."
 
 #: crates/romp-app/ui/game.slint
 msgid "Popups"
@@ -920,7 +920,7 @@ msgstr "Popups"
 
 #: crates/romp-app/ui/game.slint
 msgid "Corner"
-msgstr "Ecken"
+msgstr "Ecke"
 
 #: crates/romp-app/ui/slots.slint
 msgid "Empty"
