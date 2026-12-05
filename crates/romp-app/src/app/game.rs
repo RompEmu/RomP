@@ -806,6 +806,10 @@ impl Controller {
             ui.set_game_status(tr!("A game is already running.").into());
             return;
         }
+        if self.update_working.get() {
+            ui.set_game_status(tr!("RomP is updating. Play once it has restarted.").into());
+            return;
+        }
         if self.syncing_game.get() == Some(detail.id) {
             ui.set_game_status(tr!("Still syncing your saves. Try again in a moment.").into());
             return;
@@ -827,6 +831,7 @@ impl Controller {
         self.requested_slot.set(slot);
         self.install_starting.set(install);
         self.preparing.set(true);
+        self.show_update();
         ui.set_game_status(tr!("Getting ready…").into());
         let cores = self.shared.cores.clone();
         let http = self.shared.http.clone();
@@ -917,6 +922,7 @@ impl Controller {
 
     fn play_with_xemu(&self, detail: GameDetail, rom: PathBuf) {
         self.preparing.set(true);
+        self.show_update();
         self.game_status(detail.id, tr!("Getting ready…"));
         let http = self.shared.http.clone();
         let client = self.client.borrow().clone();
@@ -968,6 +974,7 @@ impl Controller {
         missing: Vec<String>,
     ) {
         self.preparing.set(false);
+        self.show_update();
         let (exe, template) = match ready {
             Ok(paths) => paths,
             Err(e) => return self.game_status(detail.id, e),
@@ -1038,6 +1045,7 @@ impl Controller {
 
     fn play_with_rpcs3(&self, detail: GameDetail, rom: PathBuf) {
         self.preparing.set(true);
+        self.show_update();
         self.game_status(detail.id, tr!("Getting ready…"));
         let http = self.shared.http.clone();
         let client = self.client.borrow().clone();
@@ -1100,6 +1108,7 @@ impl Controller {
         missing: Vec<String>,
     ) {
         self.preparing.set(false);
+        self.show_update();
         let exe = match ready {
             Ok(exe) => exe,
             Err(e) => return self.game_status(detail.id, e),
@@ -1352,11 +1361,13 @@ impl Controller {
             Ok(path) => path,
             Err(e) => {
                 self.preparing.set(false);
+                self.show_update();
                 return self.game_status(detail.id, e);
             }
         };
         if !missing.is_empty() {
             self.preparing.set(false);
+            self.show_update();
             return self.game_status(detail.id, bios::missing_message(&missing));
         }
         match sram {
@@ -1411,6 +1422,7 @@ impl Controller {
         core_path: PathBuf,
     ) {
         self.preparing.set(false);
+        self.show_update();
         let saves = self.game_saves_for(&detail, core);
         if let Err(e) = crate::saves::make_save_folder(&saves) {
             tracing::warn!("making {}'s save folder: {e}", detail.title);

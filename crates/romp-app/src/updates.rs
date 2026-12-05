@@ -1,6 +1,7 @@
 //! Whether a newer RomP is out, and which of its downloads suits this computer.
 use crate::external::Asset;
 use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
 
 pub const RELEASES: &str = "https://api.github.com/repos/RompEmu/RomP/releases/latest";
 pub const STATE_KEY: &str = "updates";
@@ -22,7 +23,7 @@ impl Platform {
             Self::MacOs
         } else if cfg!(windows) {
             Self::Windows
-        } else if std::env::var_os("APPIMAGE").is_some() {
+        } else if running_appimage().is_some() {
             Self::AppImage
         } else {
             let marker = std::env::current_exe()
@@ -53,6 +54,22 @@ impl Platform {
     }
 }
 
+/// The AppImage this program runs from. `APPIMAGE` alone isn't enough: programs started
+/// from inside another AppImage, such as a terminal in an editor, inherit it.
+pub fn running_appimage() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let image = std::env::var_os("APPIMAGE").map(PathBuf::from);
+    let dir = std::env::var_os("APPDIR").map(PathBuf::from);
+    appimage_of(&exe, image.as_deref(), dir.as_deref())
+}
+
+fn appimage_of(exe: &Path, image: Option<&Path>, dir: Option<&Path>) -> Option<PathBuf> {
+    let dir = dir?;
+    let name = dir.file_name()?.to_string_lossy();
+    let unpacked = name.starts_with(".mount_") || name.starts_with("appimage_extracted_");
+    (unpacked && exe.starts_with(dir)).then(|| image.map(Path::to_path_buf))?
+}
+
 /// The newest release, with the download for this computer when it has one.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Release {
@@ -72,6 +89,19 @@ pub struct State {
     pub checked_at: i64,
     pub latest: Option<Release>,
     pub skipped: Option<String>,
+}
+
+impl Release {
+    /// Whether RomP can update itself to this release: it has a file for this computer and
+    /// GitHub's checksum of it.
+    pub fn installable(&self) -> bool {
+        self.download.is_some()
+            && self.file.is_some()
+            && self
+                .digest
+                .as_deref()
+                .is_some_and(|d| d.starts_with("sha256:"))
+    }
 }
 
 impl State {
@@ -274,6 +304,59 @@ mod tests {
         assert_eq!(latest.download.as_deref(), Some("d"));
         assert_eq!(latest.file, None);
         assert_eq!(latest.digest, None);
+    }
+
+    #[test]
+    fn only_a_release_with_its_file_and_checksum_installs() {
+        let mut found = release("0.31.0");
+        assert!(!found.installable());
+        found.download = Some("https://example.com/RomP.zip".into());
+        found.file = Some("RomP.zip".into());
+        assert!(!found.installable());
+        found.digest = Some("sha256:ab".into());
+        assert!(found.installable());
+        found.digest = Some("md5:ab".into());
+        assert!(!found.installable());
+    }
+
+    #[test]
+    fn an_appimage_is_ours_only_when_this_program_runs_from_it() {
+        let image = Path::new("/home/a/RomP.AppImage");
+        let mounted = Path::new("/tmp/.mount_RomPab12");
+        assert_eq!(
+            appimage_of(
+                Path::new("/tmp/.mount_RomPab12/usr/bin/romp"),
+                Some(image),
+                Some(mounted)
+            ),
+            Some(image.to_path_buf())
+        );
+        assert_eq!(
+            appimage_of(
+                Path::new("/tmp/appimage_extracted_9f/usr/bin/romp"),
+                Some(image),
+                Some(Path::new("/tmp/appimage_extracted_9f"))
+            ),
+            Some(image.to_path_buf())
+        );
+        // Started from a terminal inside another AppImage, which passed its variables on.
+        assert_eq!(
+            appimage_of(
+                Path::new("/home/a/RomP/romp"),
+                Some(Path::new("/home/a/Editor.AppImage")),
+                Some(Path::new("/tmp/.mount_Editor1"))
+            ),
+            None
+        );
+        assert_eq!(
+            appimage_of(
+                Path::new("/opt/x/usr/bin/romp"),
+                Some(image),
+                Some(Path::new("/opt/x"))
+            ),
+            None
+        );
+        assert_eq!(appimage_of(Path::new("/usr/bin/romp"), None, None), None);
     }
 
     #[test]

@@ -160,6 +160,7 @@ impl Controller {
     pub(super) fn clear_conflict(&self) {
         if self.pending_launch.borrow_mut().take().is_some() {
             self.preparing.set(false);
+            self.show_update();
         }
         if let Some(ui) = self.ui() {
             ui.set_save_conflict(false);
@@ -183,6 +184,7 @@ impl Controller {
         let (Some(client), Some(device)) = (self.client.borrow().clone(), self.sync_device())
         else {
             self.preparing.set(false);
+            self.show_update();
             if let Some(ui) = self.ui() {
                 ui.set_save_conflict(false);
             }

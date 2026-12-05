@@ -177,6 +177,10 @@ msgid "A game is already running."
 msgstr ""
 
 #: crates/romp-app/src/app/game.rs
+msgid "RomP is updating. Play once it has restarted."
+msgstr ""
+
+#: crates/romp-app/src/app/game.rs
 msgid "Still syncing your saves. Try again in a moment."
 msgstr ""
 

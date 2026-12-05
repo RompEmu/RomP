@@ -60,8 +60,10 @@ impl Controller {
                 .into(),
         );
         ui.set_update_homebrew(updates::homebrew());
-        ui.set_update_in_place(self.update_install.is_some());
-        ui.set_update_playing(self.playing.borrow().is_some());
+        ui.set_update_in_place(
+            self.update_install.is_some() && available.is_some_and(updates::Release::installable),
+        );
+        ui.set_update_playing(self.playing.borrow().is_some() || self.preparing.get());
         ui.set_update_working(self.update_working.get());
         let failed = self.update_failed.borrow().clone();
         ui.set_update_failed(failed.is_some());
@@ -78,11 +80,12 @@ impl Controller {
             self.update_install.clone(),
             self.update_state()
                 .available(&updates::current_version())
+                .filter(|r| r.installable())
                 .cloned(),
         ) else {
             return;
         };
-        if self.update_working.get() || self.playing.borrow().is_some() {
+        if self.update_working.get() || self.playing.borrow().is_some() || self.preparing.get() {
             return;
         }
         self.update_working.set(true);

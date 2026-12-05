@@ -206,7 +206,8 @@ fn open_store() -> rusqlite::Result<Store> {
     Ok(store)
 }
 
-pub fn run() -> anyhow::Result<()> {
+/// Runs RomP until it quits, returning the updated RomP to start when it quit to update.
+pub fn run() -> anyhow::Result<Option<std::path::PathBuf>> {
     crate::vulkan::start_probe();
     let sign_ins = SignIns::new(WithFileFallback::new(
         Keychain,
@@ -360,12 +361,7 @@ pub fn run() -> anyhow::Result<()> {
     controller.save_session();
     ui.hide()?;
     CONTROLLER.with(|c| c.borrow_mut().take());
-    if let Some(program) = controller.restart_into.take() {
-        if let Err(e) = crate::self_update::start(&program) {
-            tracing::error!("starting the updated RomP at {}: {e}", program.display());
-        }
-    }
-    Ok(())
+    Ok(controller.restart_into.take())
 }
 
 impl Controller {

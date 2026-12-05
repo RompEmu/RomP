@@ -60,7 +60,7 @@ pub fn install_for(
 /// This RomP's install, when it can update itself and its folder can be changed.
 pub fn here() -> Option<Install> {
     let exe = std::env::current_exe().ok()?;
-    let appimage = std::env::var_os("APPIMAGE").map(PathBuf::from);
+    let appimage = crate::updates::running_appimage();
     install_for(
         Platform::current(),
         &exe,
