@@ -111,6 +111,159 @@ pub async fn download(
     }
 }
 
+const OUR_TEAM: &str = "TeamIdentifier=924P7DYRFC";
+const NOTARIZED: &str = "source=Notarized Developer ID";
+
+/// Unpacks and checks the downloaded update, then puts it in place of this install. Returns
+/// the program to start once this RomP has quit. Nothing changes when it fails.
+pub fn install(install: &Install, downloaded: &Path) -> Result<PathBuf, String> {
+    let staging = downloaded.parent().ok_or("no staging folder")?;
+    let new = staging.join("new");
+    let old = staging.join("old");
+    for dir in [&new, &old] {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let unpack_failed = |e| tr::tr!("Could not unpack the update ({e})", e);
+    match install {
+        Install::MacApp { app } => {
+            let status = std::process::Command::new("/usr/bin/ditto")
+                .args(["-x", "-k"])
+                .arg(downloaded)
+                .arg(&new)
+                .status()
+                .map_err(|e| unpack_failed(e.to_string()))?;
+            if !status.success() {
+                return Err(unpack_failed(status.to_string()));
+            }
+            let found = only_entry(&new, |p| p.extension().is_some_and(|e| e == "app"))
+                .ok_or_else(|| tr::tr!("The update did not contain RomP"))?;
+            verify_mac(&found)?;
+            swap(&[(found, app.clone())], &old)?;
+            Ok(app.clone())
+        }
+        Install::WindowsFolder { dir } => {
+            let name = downloaded.file_name().unwrap_or_default().to_string_lossy();
+            let archive = std::fs::File::open(downloaded).map_err(|e| e.to_string())?;
+            crate::external::extract(archive, &name, &new).map_err(unpack_failed)?;
+            let top = only_entry(&new, Path::is_dir)
+                .ok_or_else(|| tr::tr!("The update did not contain RomP"))?;
+            let program = dir.join("romp.exe");
+            if !top.join("romp.exe").is_file() {
+                return Err(tr::tr!("The update did not contain RomP"));
+            }
+            let moves = std::fs::read_dir(&top)
+                .map_err(|e| e.to_string())?
+                .map(|entry| {
+                    let entry = entry.map_err(|e| e.to_string())?;
+                    Ok((entry.path(), dir.join(entry.file_name())))
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            swap(&moves, &old)?;
+            Ok(program)
+        }
+        Install::AppImage { file } => {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(downloaded, std::fs::Permissions::from_mode(0o755))
+                    .map_err(|e| e.to_string())?;
+            }
+            swap(&[(downloaded.to_path_buf(), file.clone())], &old)?;
+            Ok(file.clone())
+        }
+    }
+}
+
+fn only_entry(dir: &Path, wanted: impl Fn(&Path) -> bool) -> Option<PathBuf> {
+    let mut found = std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(|e| Some(e.ok()?.path()))
+        .filter(|p| wanted(p));
+    let first = found.next()?;
+    found.next().is_none().then_some(first)
+}
+
+/// Moves each new file or folder to its place, the one already there going into `old`. When
+/// one move fails, the ones already made are undone, so the install is as it was.
+fn swap(moves: &[(PathBuf, PathBuf)], old: &Path) -> Result<(), String> {
+    let mut done: Vec<(&Path, &Path, Option<PathBuf>)> = Vec::new();
+    for (new, target) in moves {
+        let aside = std::fs::symlink_metadata(target)
+            .is_ok()
+            .then(|| old.join(target.file_name().unwrap_or_default()));
+        let step = (|| {
+            if let Some(aside) = &aside {
+                std::fs::rename(target, aside)?;
+            }
+            std::fs::rename(new, target).inspect_err(|_| {
+                if let Some(aside) = &aside {
+                    let _ = std::fs::rename(aside, target);
+                }
+            })
+        })();
+        if let Err(e) = step {
+            for (new, target, aside) in done.into_iter().rev() {
+                let _ = std::fs::rename(target, new);
+                if let Some(aside) = aside {
+                    let _ = std::fs::rename(aside, target);
+                }
+            }
+            return Err(tr::tr!("Could not put the update in place ({e})", e));
+        }
+        done.push((new, target, aside));
+    }
+    Ok(())
+}
+
+fn signed_by_us(codesign_details: &str, spctl_report: &str) -> bool {
+    codesign_details.lines().any(|l| l.trim() == OUR_TEAM)
+        && spctl_report.lines().any(|l| l.trim() == NOTARIZED)
+}
+
+/// Whether `app` is signed by RomP's developer and notarized by Apple, as releases are.
+#[cfg(target_os = "macos")]
+fn verify_mac(app: &Path) -> Result<(), String> {
+    let run = |program: &str, args: &[&str]| {
+        std::process::Command::new(program)
+            .args(args)
+            .arg(app)
+            .output()
+            .map(|out| (out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned()))
+            .unwrap_or_default()
+    };
+    let (intact, _) = run("/usr/bin/codesign", &["--verify", "--deep", "--strict"]);
+    let (_, details) = run("/usr/bin/codesign", &["-dv", "--verbose=2"]);
+    let (accepted, report) = run("/usr/sbin/spctl", &["--assess", "--type", "execute", "-vv"]);
+    if intact && accepted && signed_by_us(&details, &report) {
+        Ok(())
+    } else {
+        tracing::warn!("refused update: {details} {report}");
+        Err(tr::tr!("The update isn't signed by RomP's developer"))
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn verify_mac(_app: &Path) -> Result<(), String> {
+    Err(tr::tr!("The update isn't signed by RomP's developer"))
+}
+
+/// Removes what an earlier update left beside the install.
+pub fn clean_up(install: &Install) {
+    let _ = std::fs::remove_dir_all(install.place().join(STAGING));
+}
+
+/// Starts the updated RomP.
+pub fn start(program: &Path) -> std::io::Result<()> {
+    let mut command = if cfg!(target_os = "macos") {
+        let mut open = std::process::Command::new("/usr/bin/open");
+        open.arg("-n").arg(program);
+        open
+    } else {
+        std::process::Command::new(program)
+    };
+    command.spawn().map(drop)
+}
+
 /// Writes `url` to `path` and returns its SHA-256.
 async fn fetch(
     http: &reqwest::Client,
@@ -151,6 +304,7 @@ async fn fetch(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Write;
 
     fn mac(exe: &str, homebrew: bool) -> Option<Install> {
         install_for(Platform::MacOs, Path::new(exe), None, homebrew)
@@ -364,5 +518,111 @@ mod tests {
         std::fs::write(first.join("old"), b"x").unwrap();
         let again = staging(&install).unwrap();
         assert_eq!(left_in(&again), 0);
+    }
+
+    #[test]
+    fn signed_by_us_needs_our_team_and_notarization() {
+        let ours = "Identifier=com.rompemu.romp\nTeamIdentifier=924P7DYRFC\n";
+        let notarized = "RomP.app: accepted\nsource=Notarized Developer ID\n";
+        assert!(signed_by_us(ours, notarized));
+        assert!(!signed_by_us("TeamIdentifier=ABCDE12345\n", notarized));
+        assert!(!signed_by_us(ours, "RomP.app: accepted\nsource=Developer ID\n"));
+        assert!(!signed_by_us(
+            "Signature=adhoc\nTeamIdentifier=not set\n",
+            "RomP.app: rejected\n"
+        ));
+    }
+
+    fn windows_zip(path: &Path, files: &[(&str, &[u8])]) {
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+        for (name, bytes) in files {
+            zip.start_file(
+                format!("RomP-0.31.0-windows-x86_64/{name}"),
+                zip::write::SimpleFileOptions::default(),
+            )
+            .unwrap();
+            zip.write_all(bytes).unwrap();
+        }
+        zip.finish().unwrap();
+    }
+
+    #[test]
+    fn windows_swap_puts_the_new_files_in_place() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("romp.exe"), b"old").unwrap();
+        std::fs::create_dir(dir.path().join("shaders")).unwrap();
+        std::fs::write(dir.path().join("shaders/a"), b"").unwrap();
+        std::fs::write(dir.path().join("notes.txt"), b"mine").unwrap();
+        let install = Install::WindowsFolder {
+            dir: dir.path().to_path_buf(),
+        };
+        let staged = staging(&install).unwrap();
+        let downloaded = staged.join("RomP-0.31.0-windows-x86_64.zip");
+        windows_zip(
+            &downloaded,
+            &[
+                ("romp.exe", b"new"),
+                ("romp-runner.exe", b"runner"),
+                ("shaders/b", b""),
+            ],
+        );
+        let program = self::install(&install, &downloaded).unwrap();
+        assert_eq!(program, dir.path().join("romp.exe"));
+        assert_eq!(std::fs::read(dir.path().join("romp.exe")).unwrap(), b"new");
+        assert!(dir.path().join("romp-runner.exe").is_file());
+        assert!(dir.path().join("shaders/b").is_file());
+        assert!(!dir.path().join("shaders/a").exists());
+        assert_eq!(std::fs::read(dir.path().join("notes.txt")).unwrap(), b"mine");
+    }
+
+    #[test]
+    fn a_failed_swap_puts_the_old_files_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let new = dir.path().join("new");
+        let old = dir.path().join("old");
+        std::fs::create_dir_all(&new).unwrap();
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(dir.path().join("romp.exe"), b"old").unwrap();
+        std::fs::write(dir.path().join("README.md"), b"old readme").unwrap();
+        std::fs::write(new.join("romp.exe"), b"new").unwrap();
+        let moves = [
+            (new.join("romp.exe"), dir.path().join("romp.exe")),
+            (new.join("README.md"), dir.path().join("README.md")),
+        ];
+        assert!(swap(&moves, &old).is_err());
+        assert_eq!(std::fs::read(dir.path().join("romp.exe")).unwrap(), b"old");
+        assert_eq!(
+            std::fs::read(dir.path().join("README.md")).unwrap(),
+            b"old readme"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_appimage_swap_replaces_the_file() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("RomP.AppImage");
+        std::fs::write(&file, b"old").unwrap();
+        let install = Install::AppImage { file: file.clone() };
+        let staged = staging(&install).unwrap();
+        let downloaded = staged.join("RomP-0.31.0-x86_64.AppImage");
+        std::fs::write(&downloaded, b"new").unwrap();
+        assert_eq!(self::install(&install, &downloaded).unwrap(), file);
+        assert_eq!(std::fs::read(&file).unwrap(), b"new");
+        let mode = std::fs::metadata(&file).unwrap().permissions().mode();
+        assert_eq!(mode & 0o111, 0o111);
+    }
+
+    #[test]
+    fn clean_up_removes_leftovers_and_minds_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let install = Install::WindowsFolder {
+            dir: dir.path().to_path_buf(),
+        };
+        clean_up(&install);
+        std::fs::create_dir_all(dir.path().join(".romp-update/old/shaders")).unwrap();
+        clean_up(&install);
+        assert!(!dir.path().join(".romp-update").exists());
     }
 }
