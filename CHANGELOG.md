@@ -12,6 +12,7 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 ### Fixed
 
 - PS2 games keep the shaders they have compiled between launches, instead of compiling them again every time and stuttering in each new area. The sandbox refused the emulator's cache folder; it can now write there, and still not to the BIOS beside it. Nintendo 64 games get the same for Mupen64Plus-Next's own files. ([#72](https://github.com/RompEmu/RomP/issues/72))
+- On a Mac, emulators can find the cache folder macOS keeps for each user, where graphics drivers store the shaders they have compiled. The sandbox refused the two system services that say where that folder is, so a driver could ask many times a second and never get an answer. ([#75](https://github.com/RompEmu/RomP/issues/75))
 - PS2 games on a Mac that start where you left off are given a few seconds to start first, without picture or sound, before RomP puts them back there. ARMSX2 took the saved state while the PS2 was still starting, which left some games, such as Jak and Daxter, on a black screen until they were reset. ([#73](https://github.com/RompEmu/RomP/issues/73))
 
 ## [0.23.1] - 2026-12-01

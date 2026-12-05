@@ -278,7 +278,11 @@ const TIGHTENED_MACH_LOOKUP: &str = r##"(allow mach-lookup
     (global-name "com.apple.trustd.agent")
     (global-name "com.apple.SystemConfiguration.configd")
     ; fonts
-    (global-name "com.apple.fonts"))
+    (global-name "com.apple.fonts")
+    ; the user's cache and temporary folders: without these macOS won't say where they are, and
+    ; a graphics driver that can't find its cache compiles every shader again on each run
+    (global-name "com.apple.bsd.dirhelper")
+    (global-name "com.apple.system.opendirectoryd.membership"))
 (allow mach-task-name)"##;
 
 #[cfg(target_os = "macos")]
@@ -474,6 +478,16 @@ mod tests {
         let permissive = with_profile(true, false, false, "/r/g.smc");
         assert!(permissive.contains("ROMP_SANDBOX_PERMISSIVE_MACH"));
         assert!(!permissive.contains("com.apple.audio.coreaudiod"));
+    }
+
+    #[test]
+    fn the_services_behind_the_cache_folder_can_be_reached() {
+        for service in [
+            "com.apple.bsd.dirhelper",
+            "com.apple.system.opendirectoryd.membership",
+        ] {
+            assert!(profile().contains(&format!("(global-name \"{service}\")")));
+        }
     }
 
     #[test]
