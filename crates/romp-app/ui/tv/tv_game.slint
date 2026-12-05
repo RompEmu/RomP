@@ -146,7 +146,7 @@ export component TvGame inherits Rectangle {
                 }
             }
             if root.status != "": Text { text: root.status; color: Theme.warning; wrap: word-wrap; horizontal-alignment: Locale.start; }
-            if root.panel == 0 || root.panel == 3 || root.panel >= 5: VerticalLayout {
+            if root.panel != 4: VerticalLayout {
                 spacing: 10px;
                 padding-top: 10px;
                 Text {
@@ -181,30 +181,80 @@ export component TvGame inherits Rectangle {
                     }
                 }
             }
-            if root.panel == 1: HorizontalLayout {
-                spacing: 16px;
-                padding-top: 12px;
-                alignment: Locale.rtl ? LayoutAlignment.end : LayoutAlignment.start;
-                for slot[i] in root.slots: VerticalLayout {
-                    spacing: 6px;
-                    width: 200px;
-                    Rectangle {
-                        height: 150px;
-                        border-radius: Theme.radius;
-                        border-width: i == root.panel-focus ? 3px : 0;
-                        border-color: Theme.accent;
-                        SlotPicture { width: parent.width; height: parent.height; card: slot; }
-                        TouchArea { clicked => { root.panel-clicked(i); } }
+            if root.panel == 4: Rectangle {
+                border-radius: Theme.radius-large;
+                background: Theme.warning-surface;
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 12px;
+                    Text { text: @tr("Your save changed on this computer and on the server."); font-weight: 700; font-size: Theme.font-subtitle; wrap: word-wrap; horizontal-alignment: Locale.start; }
+                    Text { text: root.conflict-text; color: Theme.text-secondary; wrap: word-wrap; horizontal-alignment: Locale.start; }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        alignment: Locale.rtl ? LayoutAlignment.end : LayoutAlignment.start;
+                        TvButton { text: @tr("Use this computer's save"); focused: root.panel-focus == 0; clicked => { root.panel-clicked(0); } }
+                        TvButton { text: @tr("Use the server's save"); focused: root.panel-focus == 1; clicked => { root.panel-clicked(1); } }
                     }
-                    Text { text: slot.label; font-weight: 600; color: i == root.panel-focus ? Theme.text-strong : Theme.text; horizontal-alignment: Locale.start; }
-                    Text { text: slot.detail; color: Theme.text-muted; font-size: Theme.font-small; horizontal-alignment: Locale.start; }
                 }
             }
-            if root.panel == 2: VerticalLayout {
-                spacing: 8px;
-                padding-top: 12px;
-                Text { text: root.achievements-summary; color: Theme.text-secondary; horizontal-alignment: Locale.start; }
-                Flickable {
+        }
+    }
+
+    // Save states, achievements, the more menu and the lists behind it open over the page, which
+    // stays as it was beneath.
+    if root.panel != 0 && root.panel != 4: Rectangle {
+        background: Theme.scrim;
+        TouchArea { clicked => { root.panel-closed(); } }
+        Rectangle {
+            width: min(parent.width - 96px, root.panel == 1 ? max(520px, root.slots.length * 216px + 24px) : root.panel == 2 ? 640px : 520px);
+            height: menu.preferred-height;
+            border-radius: Theme.radius-large;
+            background: Theme.surface-raised;
+            drop-shadow-blur: 30px;
+            drop-shadow-color: Theme.shadow;
+            TouchArea { }
+            menu := VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                Text {
+                    text: root.panel == 1 ? @tr("Save states") : root.panel == 2 ? @tr("Achievements") : root.panel == 3 ? root.title : root.list-title;
+                    font-size: Theme.font-title;
+                    font-weight: 700;
+                    color: Theme.text-strong;
+                    overflow: elide;
+                    horizontal-alignment: Locale.start;
+                }
+                // Wider than the panel at the larger text sizes: the row then follows the focus.
+                if root.panel == 1: Flickable {
+                    property <length> step: 216px;
+                    property <length> strip: root.slots.length * self.step - 16px;
+                    property <length> overflow: max(0px, self.strip - self.width);
+                    // How far along the row the view has gone, to keep the slot in focus in it.
+                    property <length> along: max(0px, min(self.overflow, root.panel-focus * self.step - (self.width - 200px) / 2));
+                    interactive: false;
+                    height: 204px;
+                    content-width: max(self.width, self.strip);
+                    content-x: Locale.rtl ? self.along - self.overflow : -self.along;
+                    animate content-x { duration: 150ms; }
+                    for slot[i] in root.slots: VerticalLayout {
+                        x: Locale.rtl ? parent.content-width - 200px - i * parent.step : i * parent.step;
+                        y: 0;
+                        spacing: 6px;
+                        width: 200px;
+                        Rectangle {
+                            height: 150px;
+                            border-radius: Theme.radius;
+                            border-width: i == root.panel-focus ? 3px : 0;
+                            border-color: Theme.accent;
+                            SlotPicture { width: parent.width; height: parent.height; card: slot; }
+                            TouchArea { clicked => { root.panel-clicked(i); } }
+                        }
+                        Text { text: slot.label; font-weight: 600; color: i == root.panel-focus ? Theme.text-strong : Theme.text; horizontal-alignment: Locale.start; }
+                        Text { text: slot.detail; color: Theme.text-muted; font-size: Theme.font-small; horizontal-alignment: Locale.start; }
+                    }
+                }
+                if root.panel == 2: Text { text: root.achievements-summary; color: Theme.text-secondary; horizontal-alignment: Locale.start; }
+                if root.panel == 2: Flickable {
                     interactive: false;
                     height: 300px;
                     content-height: root.achievements.length * 64px;
@@ -217,49 +267,6 @@ export component TvGame inherits Rectangle {
                         background: i == root.panel-focus ? Theme.surface-selected : transparent;
                         AchievementItem { x: 8px; width: parent.width - 16px; entry: row; }
                     }
-                }
-            }
-            if root.panel == 4: Rectangle {
-                border-radius: Theme.radius-large;
-                background: Theme.warning-surface;
-                VerticalLayout {
-                    padding: 18px;
-                    spacing: 12px;
-                    Text { text: @tr("Your save changed on this computer and on the server."); font-weight: 700; font-size: Theme.font-subtitle; wrap: word-wrap; horizontal-alignment: Locale.start; }
-                    Text { text: root.conflict-text; color: Theme.text-secondary; wrap: word-wrap; horizontal-alignment: Locale.start; }
-                    HorizontalLayout {
-                        spacing: 12px;
-                        alignment: start;
-                        TvButton { text: @tr("Use this computer's save"); focused: root.panel-focus == 0; clicked => { root.panel-clicked(0); } }
-                        TvButton { text: @tr("Use the server's save"); focused: root.panel-focus == 1; clicked => { root.panel-clicked(1); } }
-                    }
-                }
-            }
-        }
-    }
-
-    // The more menu and the lists behind it open over the page, which stays as it was beneath.
-    if root.panel == 3 || root.panel >= 5: Rectangle {
-        background: Theme.scrim;
-        TouchArea { clicked => { root.panel-closed(); } }
-        Rectangle {
-            width: min(parent.width - 96px, 520px);
-            height: menu.preferred-height;
-            border-radius: Theme.radius-large;
-            background: Theme.surface-raised;
-            drop-shadow-blur: 30px;
-            drop-shadow-color: Theme.shadow;
-            TouchArea { }
-            menu := VerticalLayout {
-                padding: 20px;
-                spacing: 12px;
-                Text {
-                    text: root.panel == 3 ? root.title : root.list-title;
-                    font-size: Theme.font-title;
-                    font-weight: 700;
-                    color: Theme.text-strong;
-                    overflow: elide;
-                    horizontal-alignment: Locale.start;
                 }
                 if root.panel == 3: MoreMenu {
                     items: root.more-items;
