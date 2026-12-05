@@ -351,6 +351,17 @@ impl Controller {
         }
     }
 
+    /// Reads what the About pages list. The notes' headings are in the language in use, so this
+    /// is done again when that changes.
+    pub(super) fn read_tv_about(&self) {
+        let mut settings = self.tv_settings.borrow_mut();
+        settings.notes = super::whats_new::sections();
+        settings.licenses = crate::licenses::notices()
+            .into_iter()
+            .map(|n| (n.name.to_string(), n.license.to_string()))
+            .collect();
+    }
+
     /// Opens on the rows of the section last used, as the desktop page opens on its section.
     pub(super) fn open_tv_settings(&self) {
         {
@@ -362,12 +373,8 @@ impl Controller {
             settings.choosing = None;
             settings.editing = None;
             settings.page_device = None;
-            settings.notes = super::whats_new::sections();
-            settings.licenses = crate::licenses::notices()
-                .into_iter()
-                .map(|n| (n.name.to_string(), n.license.to_string()))
-                .collect();
         }
+        self.read_tv_about();
         if let Some(ui) = self.ui() {
             ui.set_tv_settings_choices_open(false);
             ui.set_tv_settings_editing("".into());
