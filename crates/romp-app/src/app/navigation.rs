@@ -131,6 +131,11 @@ impl Controller {
         }
     }
 
+    /// The stick pointer, held against the top or bottom edge, asks for the next row.
+    pub(super) fn big_picture_pointer_scrolled(&self, down: bool) {
+        self.nav_button(if down { DOWN } else { UP });
+    }
+
     fn nav_button(&self, button: u32) {
         let button = crate::mapping::as_seen(button, crate::i18n::rtl());
         let Some(ui) = self.ui() else { return };
@@ -719,6 +724,7 @@ fn big_picture_hints(view: BigPictureView, family: Family, surprise: bool) -> Ve
     let dice = surprise.then(|| (vec![key(default_physical(Y))], gettext_noop!("Surprise me")));
     let settings = (vec![key(Button::Start)], gettext_noop!("Settings"));
     let inbox = (vec![key(Button::Select)], gettext_noop!("Notifications"));
+    let pointer = (vec![key(Button::RightThumb)], gettext_noop!("Pointer"));
     match view {
         BigPictureView::Home => [
             Some((confirm, gettext_noop!("Open"))),
@@ -735,11 +741,13 @@ fn big_picture_hints(view: BigPictureView, family: Family, surprise: bool) -> Ve
             inbox,
             settings,
             (tabs, gettext_noop!("Switch tabs")),
+            pointer,
         ],
         BigPictureView::Grid | BigPictureView::SearchResults => [
             Some((confirm, gettext_noop!("Open"))),
             Some((back, gettext_noop!("Back"))),
             dice,
+            Some(inbox),
             Some(settings),
             Some((tabs, gettext_noop!("Switch tabs"))),
         ]
@@ -751,6 +759,7 @@ fn big_picture_hints(view: BigPictureView, family: Family, surprise: bool) -> Ve
             inbox,
             settings,
             (tabs, gettext_noop!("Switch tabs")),
+            pointer,
         ],
         BigPictureView::Game => big_picture_game_hints(0, family, false, false),
         BigPictureView::Power => vec![
@@ -987,6 +996,21 @@ mod tests {
             ["Choose", "Back", "Favorite"]
         );
         assert_eq!(actions(BigPictureView::Power), ["Choose", "Close"]);
+        // The pointer is named where the bar has room for a fifth hint.
+        for view in [BigPictureView::Tiles, BigPictureView::Bar] {
+            assert_eq!(actions(view).last(), Some(&"Pointer"));
+            assert_eq!(
+                big_picture_hints(view, Family::Xbox, false)
+                    .last()
+                    .unwrap()
+                    .0,
+                [Badge::Text("RS")]
+            );
+        }
+        assert_eq!(
+            actions(BigPictureView::Grid),
+            ["Open", "Back", "Notifications", "Settings", "Switch tabs"]
+        );
         assert_eq!(
             big_picture_hints(BigPictureView::Home, Family::Xbox, false)[0].0,
             [Badge::Text("A")]
@@ -1017,7 +1041,14 @@ mod tests {
         );
         assert_eq!(
             actions(BigPictureView::Grid, true),
-            ["Open", "Back", "Surprise me", "Settings", "Switch tabs"]
+            [
+                "Open",
+                "Back",
+                "Surprise me",
+                "Notifications",
+                "Settings",
+                "Switch tabs"
+            ]
         );
         assert!(!actions(BigPictureView::Bar, true).contains(&"Surprise me"));
         assert!(!actions(BigPictureView::Tiles, true).contains(&"Surprise me"));
@@ -1175,7 +1206,7 @@ mod tests {
         assert_eq!(actions(BigPictureView::SearchField), ["Type", "Back"]);
         assert_eq!(
             actions(BigPictureView::SearchResults),
-            ["Open", "Back", "Settings", "Switch tabs"]
+            ["Open", "Back", "Notifications", "Settings", "Switch tabs"]
         );
     }
 
