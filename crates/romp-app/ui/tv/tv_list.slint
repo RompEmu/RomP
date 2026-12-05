@@ -20,13 +20,20 @@ export component TvList inherits Flickable {
             padding-left: 14px;
             padding-right: 14px;
             spacing: 12px;
-            Text {
+            // Read from the right, the row runs the other way: its detail first, its tick last.
+            if !Locale.rtl: Text {
                 width: 20px;
                 text: entry.checked ? "✓" : "";
                 color: Theme.success;
                 font-size: Theme.font-subtitle;
                 font-weight: 700;
                 vertical-alignment: center;
+            }
+            if Locale.rtl && entry.detail != "": Text {
+                text: entry.detail;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+                horizontal-stretch: 0;
             }
             Text {
                 text: entry.label;
@@ -37,11 +44,19 @@ export component TvList inherits Flickable {
                 horizontal-alignment: Locale.start;
                 horizontal-stretch: 1;
             }
-            if entry.detail != "": Text {
+            if !Locale.rtl && entry.detail != "": Text {
                 text: entry.detail;
                 color: Theme.text-muted;
                 vertical-alignment: center;
                 horizontal-stretch: 0;
+            }
+            if Locale.rtl: Text {
+                width: 20px;
+                text: entry.checked ? "✓" : "";
+                color: Theme.success;
+                font-size: Theme.font-subtitle;
+                font-weight: 700;
+                vertical-alignment: center;
             }
         }
         accessible-role: list-item;
