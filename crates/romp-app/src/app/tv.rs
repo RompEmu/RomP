@@ -1149,6 +1149,11 @@ impl Controller {
             if event != Event::Moved {
                 tracing::debug!(?event, x, y, visible, "the stick pointer tells the window");
             }
+            // Every TV list follows its selection, so moving that on is what scrolls it.
+            if let Event::Scrolled { down } = event {
+                self.tv_pointer_scrolled(down);
+                continue;
+            }
             ui.window().dispatch_event(match event {
                 Event::Moved => WindowEvent::PointerMoved { position },
                 Event::Pressed(click) => WindowEvent::PointerPressed {
@@ -1160,6 +1165,7 @@ impl Controller {
                     button: button(click),
                 },
                 Event::Left => WindowEvent::PointerExited,
+                Event::Scrolled { .. } => continue,
             });
         }
         if visible {
