@@ -303,9 +303,6 @@ impl Controller {
                 L | R => {
                     let tab = (ui.get_big_picture_tab() + tab_step(button, crate::i18n::rtl()))
                         .rem_euclid(BIG_PICTURE_TABS);
-                    if ui.get_screen() == SCREEN_GAME {
-                        self.big_picture_back_from_game();
-                    }
                     self.big_picture_tab_clicked(tab);
                     return;
                 }

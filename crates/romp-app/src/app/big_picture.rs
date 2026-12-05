@@ -823,6 +823,11 @@ impl Controller {
 
     pub(super) fn big_picture_tab_clicked(&self, tab: i32) {
         let Some(ui) = self.ui() else { return };
+        // The tabs stay in reach above a game's page: choosing one there, by the shoulder
+        // buttons, the bar or the pointer, leaves the page for it.
+        if ui.get_screen() == SCREEN_GAME {
+            self.big_picture_back_from_game();
+        }
         ui.set_big_picture_search_typing(false);
         if clears_search(ui.get_big_picture_tab(), tab) {
             self.clear_big_picture_search();
