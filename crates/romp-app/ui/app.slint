@@ -3841,12 +3841,6 @@ export component AppWindow inherits Window {
     in property <int> big-picture-settings-choice-focus;
     in property <string> big-picture-settings-editing;
     in property <string> big-picture-settings-editing-text;
-    // The names of choices whose words are this file's, for the Big Picture Settings rows Rust builds.
-    public pure function big-picture-choice-name(key: string, i: int) -> string {
-        if key == "appearance" { return i == 0 ? @tr("System") : i == 1 ? @tr("Light") : @tr("Dark"); }
-        return i == 0 ? @tr("Off") : @tr("Player {}", i);
-    }
-    public pure function big-picture-settings-shortcuts-name() -> string { return @tr("Shortcuts"); }
     callback big-picture-settings-row-clicked(int);
     callback big-picture-settings-step-clicked(int, int);
     callback big-picture-settings-section-clicked(int);

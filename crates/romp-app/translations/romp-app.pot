@@ -590,8 +590,9 @@ msgid "Use two displays for Nintendo DS games in full screen"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
-#: crates/romp-app/ui/app.slint
-msgid "Each screen fills a display. When off, both screens share one."
+msgid ""
+"Each screen fills a display. When off, and always in Big Picture mode, both "
+"screens share one."
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
@@ -650,13 +651,16 @@ msgid "Light or dark, or the same as your system."
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "System"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Light"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "Dark"
 msgstr ""
@@ -851,9 +855,11 @@ msgstr ""
 
 #: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Off"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "Player {}"
 msgstr ""
@@ -885,6 +891,7 @@ msgstr ""
 msgid "Handy for games made for a D-pad."
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "Shortcuts"
@@ -1353,6 +1360,26 @@ msgstr ""
 
 #: crates/romp-app/ui/big_picture/big_picture_settings.slint
 msgid "Player"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture_settings.slint
+msgid "Big Picture mode always starts games in full screen."
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture_settings.slint
+msgid "Big Picture mode always shows both screens on one display."
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture_settings.slint
+msgid "Use Big Picture text size to adjust this mode."
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture_settings.slint
+msgid "Each screen fills a display. When off, both screens share one."
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture_settings.slint
+msgid "Desktop mode only"
 msgstr ""
 
 #: crates/romp-app/ui/big_picture/big_picture_settings.slint
