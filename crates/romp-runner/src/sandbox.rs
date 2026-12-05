@@ -530,9 +530,40 @@ mod tests {
     }
 }
 
+/// Where graphics drivers keep the shaders they have compiled: `~/.cache`, and the folder
+/// `XDG_CACHE_HOME` names when someone has moved it. A name that isn't a full path is ignored, as
+/// the drivers ignore it too.
+#[cfg(any(target_os = "linux", all(unix, test)))]
+pub fn cache_dirs(home: &Path, xdg_cache_home: Option<std::ffi::OsString>) -> Vec<PathBuf> {
+    let mut dirs = vec![home.join(".cache")];
+    if let Some(dir) = xdg_cache_home
+        .map(PathBuf::from)
+        .filter(|d| d.is_absolute())
+    {
+        if !dirs.contains(&dir) {
+            dirs.push(dir);
+        }
+    }
+    dirs
+}
+
 #[cfg(test)]
 mod folder_tests {
     use super::*;
+
+    // A path such as "/big/cache" is a full path only where the Linux sandbox could run.
+    #[cfg(unix)]
+    #[test]
+    fn the_cache_folder_someone_chose_is_writable_beside_the_usual_one() {
+        let dirs = |xdg: Option<&str>| cache_dirs(Path::new("/h"), xdg.map(Into::into));
+        assert_eq!(dirs(None), [PathBuf::from("/h/.cache")]);
+        assert_eq!(
+            dirs(Some("/big/cache")),
+            [PathBuf::from("/h/.cache"), PathBuf::from("/big/cache")]
+        );
+        assert_eq!(dirs(Some("")), [PathBuf::from("/h/.cache")]);
+        assert_eq!(dirs(Some("cache")), [PathBuf::from("/h/.cache")]);
+    }
 
     fn run_of(core_path: &'static str) -> SandboxParams<'static> {
         SandboxParams {

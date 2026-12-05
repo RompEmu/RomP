@@ -46,8 +46,11 @@ pub fn apply(params: &SandboxParams<'_>) -> anyhow::Result<()> {
         PathBuf::from("/dev/dri"),
         PathBuf::from("/dev/snd"),
         PathBuf::from("/dev/null"),
-        params.home_dir.join(".cache"),
     ];
+    rw.extend(crate::sandbox::cache_dirs(
+        params.home_dir,
+        std::env::var_os("XDG_CACHE_HOME"),
+    ));
     if let Some(rt) = std::env::var_os("XDG_RUNTIME_DIR") {
         rw.push(PathBuf::from(rt));
     }
