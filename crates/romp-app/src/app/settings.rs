@@ -137,6 +137,7 @@ impl Controller {
         self.settings_section_changed(ui.get_settings_section());
         // A change of language opens Settings again where it is; the focus stays on its row.
         if reopened {
+            self.read_tv_about();
             self.show_tv_settings();
         } else {
             self.open_tv_settings();
