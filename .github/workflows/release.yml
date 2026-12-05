@@ -55,6 +55,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+        # CI can't sign or notarize; make upload-signed adds the Mac zip.
         run: |
+          rm dist/*-macos-*
           make release-notes VERSION="${GITHUB_REF_NAME#v}" > notes.md
           gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "RomP ${GITHUB_REF_NAME#v}" --notes-file notes.md
