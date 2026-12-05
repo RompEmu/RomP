@@ -148,6 +148,10 @@ impl Controller {
         ui.set_settings_section(SECTION_PLAYERS);
         let _ = ui.show();
         self.open_settings();
+        // TV Settings may be open on a page of another section, which Players doesn't have.
+        if self.tv.get() {
+            self.open_tv_settings();
+        }
     }
 
     pub(super) fn prefs_changed(&self) {
