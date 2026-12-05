@@ -47,6 +47,8 @@ export component TvSettings inherits FocusScope {
     property <length> row-height: 64px;
     property <TvSettingRow> current: root.rows[root.focus-row];
     property <int> visible-rows: max(1, floor(list.height / root.row-height));
+    // The section names close up when the screen is too short for all seven at full height.
+    property <length> section-step: min(root.row-height + 4px, (sections.height - 16px) / 7);
 
     init => { self.focus(); }
     changed dialog-open => { if !self.dialog-open { self.focus(); } }
@@ -179,9 +181,9 @@ export component TvSettings inherits FocusScope {
                 background: Theme.surface-raised;
                 for i in 7: Rectangle {
                     x: 8px;
-                    y: 8px + i * (root.row-height + 4px);
+                    y: 8px + i * root.section-step;
                     width: parent.width - 16px;
-                    height: root.row-height;
+                    height: root.section-step - 4px;
                     border-radius: Theme.radius;
                     background: i != root.section ? transparent : root.in-rows ? Theme.surface-selected : Theme.accent;
                     Text {
