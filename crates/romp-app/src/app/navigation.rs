@@ -133,6 +133,11 @@ impl Controller {
 
     /// The stick pointer, held against the top or bottom edge, asks for the next row.
     pub(super) fn tv_pointer_scrolled(&self, down: bool) {
+        // The keyboard and the customizing window are aimed at with the pointer, not scrolled.
+        let aiming = self.osk_open() || self.ui().is_some_and(|ui| self.pad_place(&ui).is_some());
+        if aiming {
+            return;
+        }
         self.nav_button(if down { DOWN } else { UP });
     }
 
@@ -1095,10 +1100,26 @@ mod tests {
                 .map(|(_, action)| action)
                 .collect()
         };
-        let install = |done, failed| Some(InboxRow::Install { done, failed });
-        assert_eq!(words(install(false, false)), ["Open", "Cancel", "Close"]);
-        assert_eq!(words(install(true, false)), ["Play", "Dismiss", "Close"]);
-        assert_eq!(words(install(false, true)), ["Open", "Dismiss", "Close"]);
+        let install = |downloading, done, failed| {
+            Some(InboxRow::Install {
+                downloading,
+                done,
+                failed,
+            })
+        };
+        assert_eq!(
+            words(install(true, false, false)),
+            ["Open", "Cancel", "Close"]
+        );
+        assert_eq!(words(install(false, false, false)), ["Open", "Close"]);
+        assert_eq!(
+            words(install(false, true, false)),
+            ["Play", "Dismiss", "Close"]
+        );
+        assert_eq!(
+            words(install(false, false, true)),
+            ["Open", "Dismiss", "Close"]
+        );
         assert_eq!(words(Some(InboxRow::Note(1))), ["Dismiss", "Close"]);
         assert_eq!(words(None), ["Close"]);
     }

@@ -75,8 +75,10 @@ pub(super) struct TvState {
     pub pointer_clicks: [bool; 2],
     pub said: Option<(String, Timer)>,
     pub downloading: String,
-    /// The row of the notifications panel that has the focus.
+    /// The row of the notifications panel that has the focus, and what it was when last looked
+    /// at, to follow it when rows come and go.
     pub inbox_focus: usize,
+    pub inbox_row: Option<tv::InboxRow>,
 }
 
 impl Controller {
@@ -1198,9 +1200,11 @@ impl Controller {
     }
 
     fn tv_inbox_rows(&self, ui: &crate::AppWindow) -> Vec<tv::InboxRow> {
-        let install = ui
-            .get_install_card_shown()
-            .then(|| (ui.get_install_card_done(), ui.get_install_card_failed()));
+        let install = ui.get_install_card_shown().then(|| tv::InboxRow::Install {
+            downloading: ui.get_install_card_progress() >= 0.0,
+            done: ui.get_install_card_done(),
+            failed: ui.get_install_card_failed(),
+        });
         let notes: Vec<i64> = ui
             .get_notifications()
             .iter()
@@ -1212,18 +1216,20 @@ impl Controller {
     /// The row of the notifications panel in focus, kept on a row while rows come and go.
     pub(super) fn tv_inbox_row(&self, ui: &crate::AppWindow) -> Option<tv::InboxRow> {
         let rows = self.tv_inbox_rows(ui);
-        let focus = self
-            .tv_state
-            .borrow()
-            .inbox_focus
-            .min(rows.len().saturating_sub(1));
-        self.tv_state.borrow_mut().inbox_focus = focus;
+        let mut state = self.tv_state.borrow_mut();
+        let focus = tv::inbox_focus(state.inbox_row, state.inbox_focus, &rows);
+        state.inbox_focus = focus;
+        state.inbox_row = rows.get(focus).copied();
         ui.set_tv_inbox_focus(focus as i32);
-        rows.get(focus).copied()
+        state.inbox_row
     }
 
     pub(super) fn tv_inbox_opened(&self) {
-        self.tv_state.borrow_mut().inbox_focus = 0;
+        {
+            let mut state = self.tv_state.borrow_mut();
+            state.inbox_focus = 0;
+            state.inbox_row = None;
+        }
         if let Some(ui) = self.ui() {
             ui.set_tv_inbox_focus(0);
         }
@@ -1231,12 +1237,15 @@ impl Controller {
 
     pub(super) fn tv_inbox_button(&self, button: u32) {
         let Some(ui) = self.ui() else { return };
+        // The rows may have changed since the focus was last shown: it is settled on them first.
+        self.tv_inbox_row(&ui);
         let rows = self.tv_inbox_rows(&ui);
         let focus = self.tv_state.borrow().inbox_focus;
         match tv::inbox_button(button, focus, &rows) {
             tv::InboxPress::Focus(row) => {
-                self.tv_state.borrow_mut().inbox_focus = row;
-                ui.set_tv_inbox_focus(row as i32);
+                let mut state = self.tv_state.borrow_mut();
+                state.inbox_focus = row;
+                state.inbox_row = rows.get(row).copied();
             }
             tv::InboxPress::OpenGame => {
                 ui.set_notifications_open(false);
@@ -1257,7 +1266,12 @@ impl Controller {
 
     /// A click on a row puts the focus there and does what the confirm button does.
     pub(super) fn tv_inbox_clicked(&self, row: usize) {
-        self.tv_state.borrow_mut().inbox_focus = row;
+        if let Some(ui) = self.ui() {
+            let rows = self.tv_inbox_rows(&ui);
+            let mut state = self.tv_state.borrow_mut();
+            state.inbox_focus = row;
+            state.inbox_row = rows.get(row).copied();
+        }
         self.tv_inbox_button(crate::input::A);
     }
 
