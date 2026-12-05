@@ -131,6 +131,11 @@ impl Controller {
         }
     }
 
+    /// The stick pointer, held against the top or bottom edge, asks for the next row.
+    pub(super) fn tv_pointer_scrolled(&self, down: bool) {
+        self.nav_button(if down { DOWN } else { UP });
+    }
+
     fn nav_button(&self, button: u32) {
         let button = crate::mapping::as_seen(button, crate::i18n::rtl());
         let Some(ui) = self.ui() else { return };
@@ -709,6 +714,7 @@ fn tv_hints(view: TvView, family: Family, surprise: bool) -> Vec<Hint> {
     let dice = surprise.then(|| (vec![key(default_physical(Y))], gettext_noop!("Surprise me")));
     let settings = (vec![key(Button::Start)], gettext_noop!("Settings"));
     let inbox = (vec![key(Button::Select)], gettext_noop!("Notifications"));
+    let pointer = (vec![key(Button::RightThumb)], gettext_noop!("Pointer"));
     match view {
         TvView::Home => [
             Some((confirm, gettext_noop!("Open"))),
@@ -725,11 +731,13 @@ fn tv_hints(view: TvView, family: Family, surprise: bool) -> Vec<Hint> {
             inbox,
             settings,
             (tabs, gettext_noop!("Switch tabs")),
+            pointer,
         ],
         TvView::Grid | TvView::SearchResults => [
             Some((confirm, gettext_noop!("Open"))),
             Some((back, gettext_noop!("Back"))),
             dice,
+            Some(inbox),
             Some(settings),
             Some((tabs, gettext_noop!("Switch tabs"))),
         ]
@@ -741,6 +749,7 @@ fn tv_hints(view: TvView, family: Family, surprise: bool) -> Vec<Hint> {
             inbox,
             settings,
             (tabs, gettext_noop!("Switch tabs")),
+            pointer,
         ],
         TvView::Game => tv_game_hints(0, family, false, false),
         TvView::Power => vec![
@@ -963,6 +972,18 @@ mod tests {
         );
         assert_eq!(actions(TvView::Game), ["Choose", "Back", "Favorite"]);
         assert_eq!(actions(TvView::Power), ["Choose", "Close"]);
+        // The pointer is named where the bar has room for a fifth hint.
+        for view in [TvView::Tiles, TvView::Bar] {
+            assert_eq!(actions(view).last(), Some(&"Pointer"));
+            assert_eq!(
+                tv_hints(view, Family::Xbox, false).last().unwrap().0,
+                [Badge::Text("RS")]
+            );
+        }
+        assert_eq!(
+            actions(TvView::Grid),
+            ["Open", "Back", "Notifications", "Settings", "Switch tabs"]
+        );
         assert_eq!(
             tv_hints(TvView::Home, Family::Xbox, false)[0].0,
             [Badge::Text("A")]
@@ -993,7 +1014,14 @@ mod tests {
         );
         assert_eq!(
             actions(TvView::Grid, true),
-            ["Open", "Back", "Surprise me", "Settings", "Switch tabs"]
+            [
+                "Open",
+                "Back",
+                "Surprise me",
+                "Notifications",
+                "Settings",
+                "Switch tabs"
+            ]
         );
         assert!(!actions(TvView::Bar, true).contains(&"Surprise me"));
         assert!(!actions(TvView::Tiles, true).contains(&"Surprise me"));
@@ -1148,7 +1176,7 @@ mod tests {
         assert_eq!(actions(TvView::SearchField), ["Type", "Back"]);
         assert_eq!(
             actions(TvView::SearchResults),
-            ["Open", "Back", "Settings", "Switch tabs"]
+            ["Open", "Back", "Notifications", "Settings", "Switch tabs"]
         );
     }
 

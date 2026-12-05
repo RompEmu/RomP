@@ -811,6 +811,10 @@ msgid "Notifications"
 msgstr ""
 
 #: crates/romp-app/src/app/navigation.rs
+msgid "Pointer"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
 msgid "Switch tabs"
 msgstr ""
 
