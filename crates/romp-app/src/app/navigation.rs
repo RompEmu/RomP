@@ -303,9 +303,6 @@ impl Controller {
                 L | R => {
                     let tab = (ui.get_tv_tab() + tab_step(button, crate::i18n::rtl()))
                         .rem_euclid(TV_TABS);
-                    if ui.get_screen() == SCREEN_GAME {
-                        self.tv_back_from_game();
-                    }
                     self.tv_tab_clicked(tab);
                     return;
                 }
