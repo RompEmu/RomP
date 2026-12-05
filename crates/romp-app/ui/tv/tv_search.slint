@@ -16,9 +16,18 @@ component TvField inherits Rectangle {
         Pad.field(input.has-focus, root.opens-keyboard, false);
         Pad.field-text(input.text);
     }
+    property <length> icon-room: 56px;
+    Image {
+        x: Locale.rtl ? parent.width - self.width : 0;
+        y: (parent.height - self.height) / 2;
+        width: 36px;
+        height: 36px;
+        source: @image-url("../icons/search.svg");
+        colorize: input.has-focus ? Theme.accent : Theme.text-muted;
+    }
     if input.text == "": Text {
-        x: 0;
-        width: parent.width;
+        x: Locale.rtl ? 0 : root.icon-room;
+        width: parent.width - root.icon-room;
         text: root.placeholder;
         font-size: Theme.font-display;
         color: Theme.text-muted;
@@ -27,8 +36,8 @@ component TvField inherits Rectangle {
         overflow: elide;
     }
     input := TextInput {
-        x: 0;
-        width: parent.width;
+        x: Locale.rtl ? 0 : root.icon-room;
+        width: parent.width - root.icon-room;
         height: parent.height - 4px;
         font-size: Theme.font-display;
         font-weight: 600;
