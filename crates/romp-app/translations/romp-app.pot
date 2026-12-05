@@ -498,6 +498,7 @@ msgstr ""
 
 #: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
 #: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
+#: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
 msgid "Achievements"
 msgstr ""
 
@@ -1192,6 +1193,7 @@ msgstr ""
 msgid "Restart"
 msgstr ""
 
+#: crates/romp-app/ui/game.slint
 #: crates/romp-app/ui/game.slint
 #: crates/romp-app/ui/game.slint
 msgid "Save states"
