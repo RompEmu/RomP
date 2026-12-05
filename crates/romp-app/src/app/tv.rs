@@ -811,6 +811,11 @@ impl Controller {
 
     pub(super) fn tv_tab_clicked(&self, tab: i32) {
         let Some(ui) = self.ui() else { return };
+        // The tabs stay in reach above a game's page: choosing one there, by the shoulder
+        // buttons, the bar or the pointer, leaves the page for it.
+        if ui.get_screen() == SCREEN_GAME {
+            self.tv_back_from_game();
+        }
         ui.set_tv_search_typing(false);
         if clears_search(ui.get_tv_tab(), tab) {
             self.clear_tv_search();
