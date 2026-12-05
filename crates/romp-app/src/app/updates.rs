@@ -1,4 +1,5 @@
 use super::{on_ui, Controller};
+use crate::self_update;
 use crate::updates::{self, Platform, State, STATE_KEY};
 
 fn now() -> i64 {
@@ -59,8 +60,77 @@ impl Controller {
                 .into(),
         );
         ui.set_update_homebrew(updates::homebrew());
+        ui.set_update_in_place(self.update_install.is_some());
+        ui.set_update_playing(self.playing.borrow().is_some());
+        ui.set_update_working(self.update_working.get());
+        let failed = self.update_failed.borrow().clone();
+        ui.set_update_failed(failed.is_some());
+        ui.set_update_status(failed.unwrap_or_default().into());
         let offered = state.offer(&current).is_some() && on;
-        ui.set_update_shown(offered && !self.update_dismissed.get());
+        let busy = self.update_working.get() || self.update_failed.borrow().is_some();
+        ui.set_update_shown(busy || (offered && !self.update_dismissed.get()));
+    }
+
+    /// Downloads the newer RomP, puts it in place and restarts into it, after the person
+    /// chose Update.
+    pub(super) fn install_update(&self) {
+        let (Some(install), Some(release)) = (
+            self.update_install.clone(),
+            self.update_state()
+                .available(&updates::current_version())
+                .cloned(),
+        ) else {
+            return;
+        };
+        if self.update_working.get() || self.playing.borrow().is_some() {
+            return;
+        }
+        self.update_working.set(true);
+        self.update_failed.replace(None);
+        if let Some(ui) = self.ui() {
+            ui.set_update_progress(0.0);
+        }
+        self.show_update();
+        let http = self.shared.http.clone();
+        self.shared.rt.spawn(async move {
+            let shown = std::sync::atomic::AtomicU32::new(0);
+            let progress = move |done: f32| {
+                let percent = (done * 100.0).floor() as u32;
+                if shown.swap(percent, std::sync::atomic::Ordering::Relaxed) != percent {
+                    on_ui(move |c| {
+                        if let Some(ui) = c.ui() {
+                            ui.set_update_progress(percent as f32 / 100.0);
+                        }
+                    });
+                }
+            };
+            let result = async {
+                let staging = self_update::staging(&install)?;
+                let file = self_update::download(&http, &release, &staging, progress).await?;
+                tokio::task::spawn_blocking(move || self_update::install(&install, &file))
+                    .await
+                    .map_err(|e| e.to_string())?
+            }
+            .await;
+            on_ui(move |c| c.update_installed(result));
+        });
+    }
+
+    fn update_installed(&self, result: Result<std::path::PathBuf, String>) {
+        self.update_working.set(false);
+        match result {
+            Ok(program) => {
+                tracing::info!("updated RomP in place; starting {}", program.display());
+                self.restart_into.replace(Some(program));
+                let _ = slint::quit_event_loop();
+            }
+            Err(e) => {
+                tracing::warn!("updating RomP: {e}");
+                self.update_failed
+                    .replace(Some(tr::tr!("Couldn't update RomP: {e}", e)));
+                self.show_update();
+            }
+        }
     }
 
     pub(super) fn download_update(&self) {
@@ -92,6 +162,7 @@ impl Controller {
 
     pub(super) fn dismiss_update(&self) {
         self.update_dismissed.set(true);
+        self.update_failed.replace(None);
         self.show_update();
     }
 }

@@ -40,7 +40,9 @@ pub fn install_for(
             let bundled = app.extension().is_some_and(|e| e == "app")
                 && exe.parent()?.ends_with("Contents/MacOS");
             // macOS runs an app opened where it was downloaded from a read-only copy elsewhere.
-            let translocated = app.components().any(|c| c.as_os_str() == "AppTranslocation");
+            let translocated = app
+                .components()
+                .any(|c| c.as_os_str() == "AppTranslocation");
             (bundled && !translocated).then(|| Install::MacApp {
                 app: app.to_path_buf(),
             })
@@ -91,7 +93,11 @@ pub async fn download(
     let (Some(url), Some(file)) = (&release.download, &release.file) else {
         return Err(tr::tr!("This version has no download for this computer"));
     };
-    let Some(expected) = release.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")) else {
+    let Some(expected) = release
+        .digest
+        .as_deref()
+        .and_then(|d| d.strip_prefix("sha256:"))
+    else {
         return Err(tr::tr!("GitHub has no checksum for this download"));
     };
     let path = staging.join(file);
@@ -228,7 +234,12 @@ fn verify_mac(app: &Path) -> Result<(), String> {
             .args(args)
             .arg(app)
             .output()
-            .map(|out| (out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned()))
+            .map(|out| {
+                (
+                    out.status.success(),
+                    String::from_utf8_lossy(&out.stderr).into_owned(),
+                )
+            })
             .unwrap_or_default()
     };
     let (intact, _) = run("/usr/bin/codesign", &["--verify", "--deep", "--strict"]);
@@ -322,7 +333,10 @@ mod tests {
 
     #[test]
     fn homebrew_and_translocated_apps_do_not() {
-        assert_eq!(mac("/Applications/RomP.app/Contents/MacOS/romp", true), None);
+        assert_eq!(
+            mac("/Applications/RomP.app/Contents/MacOS/romp", true),
+            None
+        );
         assert_eq!(
             mac(
                 "/private/var/folders/x/AppTranslocation/ABC/d/RomP.app/Contents/MacOS/romp",
@@ -526,7 +540,10 @@ mod tests {
         let notarized = "RomP.app: accepted\nsource=Notarized Developer ID\n";
         assert!(signed_by_us(ours, notarized));
         assert!(!signed_by_us("TeamIdentifier=ABCDE12345\n", notarized));
-        assert!(!signed_by_us(ours, "RomP.app: accepted\nsource=Developer ID\n"));
+        assert!(!signed_by_us(
+            ours,
+            "RomP.app: accepted\nsource=Developer ID\n"
+        ));
         assert!(!signed_by_us(
             "Signature=adhoc\nTeamIdentifier=not set\n",
             "RomP.app: rejected\n"
@@ -572,7 +589,10 @@ mod tests {
         assert!(dir.path().join("romp-runner.exe").is_file());
         assert!(dir.path().join("shaders/b").is_file());
         assert!(!dir.path().join("shaders/a").exists());
-        assert_eq!(std::fs::read(dir.path().join("notes.txt")).unwrap(), b"mine");
+        assert_eq!(
+            std::fs::read(dir.path().join("notes.txt")).unwrap(),
+            b"mine"
+        );
     }
 
     #[test]

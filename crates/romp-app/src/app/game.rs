@@ -1027,6 +1027,7 @@ impl Controller {
                 self.game_status(detail.id, String::new());
                 self.record_play(detail.id);
                 *self.playing.borrow_mut() = Some(detail);
+                self.show_update();
             }
             Err(e) => self.game_status(
                 detail.id,
@@ -1155,6 +1156,7 @@ impl Controller {
                 self.game_status(detail.id, String::new());
                 self.record_play(detail.id);
                 *self.playing.borrow_mut() = Some(detail);
+                self.show_update();
             }
             Err(e) => self.game_status(
                 detail.id,
@@ -1576,6 +1578,7 @@ impl Controller {
                 self.game_status(detail.id, String::new());
                 self.record_play(detail.id);
                 *self.playing.borrow_mut() = Some(detail);
+                self.show_update();
                 self.opengl_trying.set(trying);
             }
             Err(e) => {
@@ -1685,6 +1688,7 @@ impl Controller {
         self.pump_installs();
         self.save_players();
         let playing = self.playing.borrow_mut().take();
+        self.show_update();
         if let Some(detail) = playing
             .as_ref()
             .filter(|d| self.current_game().map(|g| g.id) == Some(d.id))

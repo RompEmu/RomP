@@ -263,11 +263,31 @@ msgid "Refresh library"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+msgid "Downloading RomP {}… {}%"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Installing RomP {}…"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "RomP {} is available. Run “brew upgrade romp” to update."
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+msgid "RomP {} is available. Close the game to update."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "RomP {} is available. Update now?"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "RomP {} is available."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Update"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint

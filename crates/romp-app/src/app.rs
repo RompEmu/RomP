@@ -177,6 +177,10 @@ struct Controller {
     restore_view: RefCell<Option<LastView>>,
     pending_top: Cell<Option<(i64, Instant)>>,
     update_dismissed: Cell<bool>,
+    update_install: Option<crate::self_update::Install>,
+    update_working: Cell<bool>,
+    update_failed: RefCell<Option<String>>,
+    restart_into: RefCell<Option<std::path::PathBuf>>,
 }
 
 thread_local! {
@@ -311,6 +315,10 @@ pub fn run() -> anyhow::Result<()> {
         restore_view: RefCell::new(last_view),
         pending_top: Cell::new(None),
         update_dismissed: Cell::new(false),
+        update_install: crate::self_update::here(),
+        update_working: Cell::new(false),
+        update_failed: RefCell::new(None),
+        restart_into: RefCell::new(None),
     });
     ui.set_rows(ModelRc::from(controller.library.borrow().rows.clone()));
     CONTROLLER.with(|c| *c.borrow_mut() = Some(controller.clone()));
@@ -352,6 +360,11 @@ pub fn run() -> anyhow::Result<()> {
     controller.save_session();
     ui.hide()?;
     CONTROLLER.with(|c| c.borrow_mut().take());
+    if let Some(program) = controller.restart_into.take() {
+        if let Err(e) = crate::self_update::start(&program) {
+            tracing::error!("starting the updated RomP at {}: {e}", program.display());
+        }
+    }
     Ok(())
 }
 
@@ -373,6 +386,7 @@ impl Controller {
         ui.on_retry_pairing(|| with_controller(|c| c.connect()));
         ui.on_sign_out(|| with_controller(|c| c.sign_out()));
         ui.on_update_download(|| with_controller(|c| c.download_update()));
+        ui.on_update_install(|| with_controller(|c| c.install_update()));
         ui.on_update_notes(|| with_controller(|c| c.open_update_notes()));
         ui.on_update_skip(|| with_controller(|c| c.skip_update()));
         ui.on_update_dismiss(|| with_controller(|c| c.dismiss_update()));
@@ -505,6 +519,11 @@ impl Controller {
 
     fn start(&self) {
         self.send_pending_unlocks();
+        if let Some(install) = self.update_install.clone() {
+            self.shared
+                .rt
+                .spawn_blocking(move || crate::self_update::clean_up(&install));
+        }
         self.check_for_updates();
         self.start_notifications();
         let server = self.shared.store.lock().unwrap().get("server");

@@ -1004,7 +1004,14 @@ component Library inherits Rectangle {
     in property <bool> update-shown;
     in property <string> update-version;
     in property <bool> update-homebrew;
+    in property <bool> update-in-place;
+    in property <bool> update-working;
+    in property <float> update-progress;
+    in property <bool> update-failed;
+    in property <string> update-status;
+    in property <bool> update-playing;
     callback update-download();
+    callback update-install();
     callback update-notes();
     callback update-skip();
     callback update-dismiss();
@@ -1426,18 +1433,34 @@ component Library inherits Rectangle {
                                 horizontal-alignment: Locale.start;
                                 vertical-alignment: center;
                                 horizontal-stretch: 1;
-                                text: root.update-homebrew
-                                    ? @tr("RomP {} is available. Run “brew upgrade romp” to update.", root.update-version)
+                                text: root.update-failed ? root.update-status
+                                    : root.update-working
+                                        ? (root.update-progress < 1
+                                            ? @tr("Downloading RomP {}… {}%", root.update-version, floor(root.update-progress * 100))
+                                            : @tr("Installing RomP {}…", root.update-version))
+                                    : root.update-homebrew
+                                        ? @tr("RomP {} is available. Run “brew upgrade romp” to update.", root.update-version)
+                                    : root.update-in-place
+                                        ? (root.update-playing
+                                            ? @tr("RomP {} is available. Close the game to update.", root.update-version)
+                                            : @tr("RomP {} is available. Update now?", root.update-version))
                                     : @tr("RomP {} is available.", root.update-version);
                                 font-size: Theme.font-small;
                                 font-weight: 600;
                                 color: Theme.accent-text;
                                 overflow: elide;
                             }
-                            if !root.update-homebrew: Button { text: @tr("Download"); primary: true; clicked => { root.update-download(); } }
-                            Button { text: @tr("What's new"); clicked => { root.update-notes(); } }
-                            Button { text: @tr("Skip this version"); clicked => { root.update-skip(); } }
-                            IconButton { icon: @image-url("icons/close.svg"); tooltip: @tr("Hide until RomP restarts"); clicked => { root.update-dismiss(); } }
+                            if root.update-working: ProgressIndicator { width: 160px; height: 6px; progress: root.update-progress; }
+                            if root.update-in-place && !root.update-working && !root.update-failed && !root.update-homebrew: Button {
+                                text: @tr("Update");
+                                primary: true;
+                                enabled: !root.update-playing;
+                                clicked => { root.update-install(); }
+                            }
+                            if !root.update-homebrew && !root.update-working && (root.update-failed || !root.update-in-place): Button { text: @tr("Download"); primary: true; clicked => { root.update-download(); } }
+                            if !root.update-working && !root.update-failed: Button { text: @tr("What's new"); clicked => { root.update-notes(); } }
+                            if !root.update-working && !root.update-failed: Button { text: @tr("Skip this version"); clicked => { root.update-skip(); } }
+                            if !root.update-working: IconButton { icon: @image-url("icons/close.svg"); tooltip: @tr("Hide until RomP restarts"); clicked => { root.update-dismiss(); } }
                         }
                     }
                     grid := Rectangle {
@@ -3505,7 +3528,14 @@ export component AppWindow inherits Window {
     in property <bool> update-shown;
     in property <string> update-version;
     in property <bool> update-homebrew;
+    in property <bool> update-in-place;
+    in property <bool> update-working;
+    in property <float> update-progress;
+    in property <bool> update-failed;
+    in property <string> update-status;
+    in property <bool> update-playing;
     callback update-download();
+    callback update-install();
     callback update-notes();
     callback update-skip();
     callback update-dismiss();
@@ -3671,7 +3701,14 @@ export component AppWindow inherits Window {
         update-shown: root.update-shown;
         update-version: root.update-version;
         update-homebrew: root.update-homebrew;
+        update-in-place: root.update-in-place;
+        update-working: root.update-working;
+        update-progress: root.update-progress;
+        update-failed: root.update-failed;
+        update-status: root.update-status;
+        update-playing: root.update-playing;
         update-download => { root.update-download(); }
+        update-install => { root.update-install(); }
         update-notes => { root.update-notes(); }
         update-skip => { root.update-skip(); }
         update-dismiss => { root.update-dismiss(); }
