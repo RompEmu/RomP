@@ -196,6 +196,7 @@ export component TvSettings inherits FocusScope {
                     }
                     accessible-role: tab;
                     accessible-label: root.section-name(i);
+                    accessible-item-selected: i == root.section;
                     TouchArea { clicked => { root.section-clicked(i); } }
                 }
             }
@@ -298,9 +299,29 @@ export component TvSettings inherits FocusScope {
                                 overflow: elide;
                             }
                         }
-                        accessible-role: list-item;
-                        accessible-label: root.label(row);
-                        accessible-value: root.value(row);
+                        // A role can't follow the row's kind, so each kind has an element of its own
+                        // for screen readers: a switch, a heading's text, or a row of the list.
+                        if row.kind == "switch": Rectangle {
+                            accessible-role: switch;
+                            accessible-label: root.label(row);
+                            accessible-description: root.detail(row);
+                            accessible-checkable: true;
+                            accessible-checked: row.on;
+                            accessible-enabled: row.enabled;
+                            accessible-item-selected: parent.focused;
+                        }
+                        if row.kind == "heading": Rectangle {
+                            accessible-role: text;
+                            accessible-label: root.label(row);
+                        }
+                        if row.kind != "switch" && row.kind != "heading": Rectangle {
+                            accessible-role: list-item;
+                            accessible-label: root.label(row);
+                            accessible-value: root.value(row);
+                            accessible-description: root.detail(row);
+                            accessible-enabled: row.enabled;
+                            accessible-item-selected: parent.focused;
+                        }
                         if row.kind != "heading" && row.kind != "slider": TouchArea { clicked => { root.row-clicked(i); } }
                     }
                 }
@@ -315,7 +336,9 @@ export component TvSettings inherits FocusScope {
                     min-height: 56px;
                     text: root.in-rows ? root.detail(root.current) : "";
                     font-size: Theme.font-body-large;
-                    color: root.current.key == "library-folder" && root.current.detail != "" ? Theme.warning : Theme.text-secondary;
+                    color: root.current.key == "library-folder" && root.current.detail != "" ? Theme.warning
+                        : root.current.key == "ra-sign-in" && root.current.detail != "" && root.current.enabled ? Theme.danger
+                        : Theme.text-secondary;
                     horizontal-alignment: Locale.start;
                     wrap: word-wrap;
                 }
