@@ -11,7 +11,7 @@ export global TvWords {
         return i == 0 ? @tr("Off") : @tr("Player {}", i);
     }
     public pure function page-name(key: string) -> string {
-        return @tr("Shortcuts");
+        return key == "whats-new" ? @tr("What’s new") : key == "licenses" ? @tr("Licenses") : @tr("Shortcuts");
     }
 }
 
@@ -57,7 +57,7 @@ export component TvSettings inherits FocusScope {
 
     pure function section-name(i: int) -> string {
         return i == 0 ? @tr("General") : i == 1 ? @tr("Account") : i == 2 ? @tr("Players")
-            : i == 3 ? @tr("Storage") : i == 4 ? @tr("Consoles") : @tr("Looks");
+            : i == 3 ? @tr("Storage") : i == 4 ? @tr("Consoles") : i == 5 ? @tr("Looks") : @tr("About");
     }
 
     pure function subtitle(i: int) -> string {
@@ -66,7 +66,8 @@ export component TvSettings inherits FocusScope {
             : i == 2 ? @tr("Choose which player each controller plays as. Press a button on a controller to find it here.")
             : i == 3 ? (root.storage-busy ? @tr("Measuring…") : @tr("Space used on this computer: {}.", root.storage-total))
             : i == 4 ? @tr("Settings for each console's emulator. Changes apply the next time you start a game.")
-            : @tr("How each console's games are drawn. In a game, Look in the game menu changes it live, so you can see the difference.");
+            : i == 5 ? @tr("How each console's games are drawn. In a game, Look in the game menu changes it live, so you can see the difference.")
+            : @tr("Play your RomM library, each game in its own sandboxed emulator.");
     }
 
     pure function label(row: TvSettingRow) -> string {
@@ -103,6 +104,10 @@ export component TvSettings inherits FocusScope {
         if row.key == "clear-images" { return @tr("Clear image cache"); }
         if row.key == "library-heading" || row.key == "library-folder" { return @tr("RomM's library on this computer"); }
         if row.key == "library-clear" { return @tr("Clear"); }
+        if row.key == "whats-new" { return @tr("What’s new"); }
+        if row.key == "update" { return @tr("Version {} is available", row.value); }
+        if row.key == "licenses" { return @tr("Licenses"); }
+        if row.key == "website" { return @tr("Website"); }
         return "";
     }
 
@@ -132,6 +137,10 @@ export component TvSettings inherits FocusScope {
         if row.key == "ra-sign-in" || row.key == "ra-username" || row.key == "ra-password" { return @tr("Earn achievements while you play. RomP keeps a sign-in token, not your password."); }
         if row.key == "nintendo-labels" { return @tr("On other controllers, the button labelled A presses A instead of the one in its place on a Nintendo pad."); }
         if row.key == "stick-dpad" { return @tr("Handy for games made for a D-pad."); }
+        if row.key == "update" && row.kind == "info" { return @tr("Run “brew upgrade romp” to update."); }
+        if row.key == "update" { return @tr("Opens the download in this computer's browser."); }
+        if row.key == "website" { return @tr("Opens in this computer's browser."); }
+        if row.key == "licenses" { return @tr("RomP and the emulators it downloads are each covered by their own license."); }
         if row.key == "library-folder" { return @tr("Only for when this computer can open RomM's library folder itself: RomM runs here, or its library is mounted here. Choose the folder that holds RomM's roms folder, and games found in it play from there instead of being downloaded. RomP only reads that folder, and its own downloads stay where they are. Emulators run in RomP's sandbox, which stops them writing there on macOS and, as far as the system allows, on Windows and Linux."); }
         return "";
     }
@@ -139,6 +148,8 @@ export component TvSettings inherits FocusScope {
     pure function value(row: TvSettingRow) -> string {
         if !row.enabled && (row.key == "fullscreen" || row.key == "split-fullscreen" || row.key == "ui-scale") { return @tr("Desktop mode only"); }
         if row.kind == "switch" { return row.on ? @tr("On") : @tr("Off"); }
+        if row.key == "about-version" { return @tr("Version {}", row.value); }
+        if row.key == "update" { return ""; }
         if row.key == "signed-in-as" && row.value == "" { return @tr("Unknown"); }
         if row.key == "server" && root.offline { return row.value + "  ·  " + @tr("Offline"); }
         if row.kind == "text" && row.value == "" { return @tr("Not set"); }
@@ -166,7 +177,7 @@ export component TvSettings inherits FocusScope {
                 height: parent.height;
                 border-radius: Theme.radius-large;
                 background: Theme.surface-raised;
-                for i in 6: Rectangle {
+                for i in 7: Rectangle {
                     x: 8px;
                     y: 8px + i * (root.row-height + 4px);
                     width: parent.width - 16px;
@@ -293,7 +304,7 @@ export component TvSettings inherits FocusScope {
                         if row.kind != "heading" && row.kind != "slider": TouchArea { clicked => { root.row-clicked(i); } }
                     }
                 }
-                if root.rows.length == 0 && root.section >= 4: Text {
+                if root.rows.length == 0 && (root.section == 4 || root.section == 5): Text {
                     text: root.section == 4 ? @tr("None of the emulators on this computer has settings yet.") : @tr("Consoles appear here once your library has games for them.");
                     font-size: Theme.font-subtitle;
                     color: Theme.text-muted;

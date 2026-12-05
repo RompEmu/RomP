@@ -18,6 +18,14 @@ fn heading(title: &str) -> String {
     }
 }
 
+/// This version's notes, each section as (its title, its notes), in the language in use.
+pub(super) fn sections() -> Vec<(String, Vec<String>)> {
+    notes(CHANGELOG, VERSION)
+        .into_iter()
+        .map(|section| (heading(&section.title), section.items))
+        .collect()
+}
+
 impl Controller {
     /// Opens this version's notes, from the About window or by themselves after an update.
     pub(super) fn show_whats_new(&self) {

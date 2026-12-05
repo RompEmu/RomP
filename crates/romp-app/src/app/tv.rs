@@ -137,6 +137,11 @@ impl Controller {
         if ui.get_tv_tab() == TAB_SEARCH {
             self.clear_tv_search();
         }
+        // The desktop's Settings has no About section: it has a window for that.
+        if ui.get_settings_section() >= crate::pad_keys::SETTINGS_SECTIONS {
+            ui.set_settings_section(0);
+            self.settings_section_changed(0);
+        }
         let view = self.tv_state.borrow_mut().desktop_view.take();
         if let Some((selected, search)) = view {
             ui.set_search(search.as_str().into());
