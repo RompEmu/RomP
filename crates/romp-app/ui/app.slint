@@ -3564,12 +3564,6 @@ export component AppWindow inherits Window {
     in property <int> tv-settings-choice-focus;
     in property <string> tv-settings-editing;
     in property <string> tv-settings-editing-text;
-    // The names of choices whose words are this file's, for the TV Settings rows Rust builds.
-    public pure function tv-choice-name(key: string, i: int) -> string {
-        if key == "appearance" { return i == 0 ? @tr("System") : i == 1 ? @tr("Light") : @tr("Dark"); }
-        return i == 0 ? @tr("Off") : @tr("Player {}", i);
-    }
-    public pure function tv-settings-shortcuts-name() -> string { return @tr("Shortcuts"); }
     callback tv-settings-row-clicked(int);
     callback tv-settings-step-clicked(int, int);
     callback tv-settings-section-clicked(int);
