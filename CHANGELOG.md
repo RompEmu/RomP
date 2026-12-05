@@ -8,6 +8,10 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 - Games on RomM's Videopac+ G7400 platform play, on O2EM, the emulator that already plays the Odyssey 2 and Videopac G7000. RomP starts them with the best BIOS in that platform's firmware on RomM: g7400.bin, then jopac.bin, c52.bin and o2rom.bin. ([#74](https://github.com/RompEmu/RomP/issues/74))
 - Brazilian Portuguese joins the languages RomP is being translated into on [Crowdin](https://crowdin.com/project/romp), and can be chosen under Language in the General part of Settings. Strings not translated yet show in English.
+- TV mode, for a computer under the TV: the library goes full screen with shelves you move through with a controller (Continue playing, Now playing, your backlog, Recently added, each console and your collections), a page for each game with Resume, Start over, save states, achievements and its versions, files and status, and a power menu to sleep, restart or shut down the computer. Turn on Settings › General › Open in TV mode, use the TV button in the sidebar, or start RomP with `--tv`. F11 or Esc leaves it.
+- In TV mode, Settings, dialogs and signing in work with a controller too, with an on-screen keyboard for typing. Settings has a screen of its own there, with large rows, its sections in a column and one page per console or controller. A Search tab finds games, and signing in looks for your RomM server on the network, so there's no address to type. From a game's page you can choose its version or file, set its status, delete a save state and start a DOS game as a run that installs a system. Surprise me opens a random game from the shelf or list you're on. Each collection shows a square of its games' covers. The right stick moves a pointer for anything the D-pad doesn't reach: the right trigger or a press on the stick clicks, and the left trigger right-clicks.
+- Nintendo DS games in full screen show both screens in one window, one above the other, over a soft picture of the game's art. With two displays, **Use two displays for Nintendo DS games in full screen** in Settings gives each screen a display of its own instead. TV mode always shows both in one.
+- Games keep the screen from dimming or locking on Windows and Linux too, not just on macOS.
 
 ### Fixed
 
@@ -15,6 +19,7 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 - On a Mac, emulators can find the cache folder macOS keeps for each user, where graphics drivers store the shaders they have compiled. The sandbox refused the two system services that say where that folder is, so a driver could ask many times a second and never get an answer. ([#75](https://github.com/RompEmu/RomP/issues/75))
 - On Linux, a graphics driver can write its shader cache when `XDG_CACHE_HOME` puts the cache folder somewhere other than `~/.cache`. The sandbox allowed only `~/.cache`.
 - PS2 games on a Mac that start where you left off are given a few seconds to start first, without picture or sound, before RomP puts them back there. ARMSX2 took the saved state while the PS2 was still starting, which left some games, such as Jak and Daxter, on a black screen until they were reset. ([#73](https://github.com/RompEmu/RomP/issues/73))
+- The shoulder buttons reach every Settings tab, not just the first four.
 
 ## [0.23.1] - 2026-12-01
 
@@ -30,10 +35,6 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 - When this computer can open RomM's own library folder, because RomM runs on it or its library is mounted on it, RomP can play games straight from that folder instead of downloading a second copy. Choose the folder under **RomM's library on this computer** in the Storage part of Settings. A game found there shows Play at once, and its page says where it plays from; anything not found there downloads as before, and so does everything while the folder can't be opened. RomP only reads that folder; how firmly emulators are kept from writing to it depends on the system's sandbox, which is strictest on macOS. PlayStation 3 and Xbox games, and multi-disc games without a playlist of their own, are still downloaded. ([#49](https://github.com/RompEmu/RomP/issues/49))
 - A system can be installed in DOSBox Pure from RomP. On a DOS game's page, the arrow beside Play offers **Play and install a system**: start a bootable install CD that way and choose Install OS in DOSBox Pure's menu. The system is then there for every DOS game on this computer; it isn't sent to RomM. ([#52](https://github.com/RompEmu/RomP/issues/52))
 - Each emulator that draws through Vulkan has a **Graphics** setting in the Consoles part of Settings, to draw through OpenGL instead on a computer where Vulkan gives trouble. Vulkan stays the default, and ARMSX2 only draws through Vulkan.
-- TV mode, for a computer under the TV: the library goes full screen with shelves you move through with a controller (Continue playing, Now playing, your backlog, Recently added, each console and your collections), a page for each game with Resume, Start over, save states, achievements and its versions, files and status, and a power menu to sleep, restart or shut down the computer. Turn on Settings › General › Open in TV mode, use the TV button in the sidebar, or start RomP with `--tv`. F11 or Esc leaves it.
-- In TV mode, Settings, dialogs and signing in work with a controller too, with an on-screen keyboard for typing. Settings has a screen of its own there, with large rows, its sections in a column and one page per console or controller. A Search tab finds games, and signing in looks for your RomM server on the network, so there's no address to type. From a game's page you can choose its version or file, set its status, delete a save state and start a DOS game as a run that installs a system. Surprise me opens a random game from the shelf or list you're on. Each collection shows a square of its games' covers. The right stick moves a pointer for anything the D-pad doesn't reach: the right trigger or a press on the stick clicks, and the left trigger right-clicks.
-- Nintendo DS games in full screen show both screens in one window, one above the other, over a soft picture of the game's art. With two displays, **Use two displays for Nintendo DS games in full screen** in Settings gives each screen a display of its own instead. TV mode always shows both in one.
-- Games keep the screen from dimming or locking on Windows and Linux too, not just on macOS.
 
 ### Fixed
 
@@ -45,7 +46,6 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 - A download that drops partway carries on by itself from where it stopped, instead of ending with "Could not reach the server" until you choose to download again. RomP tries again a few times, waiting a little longer each time, and for as long as a busy server asks it to.
 - A download picked up from where it stopped starts over when the game's file has changed on RomM since, instead of joining the first part of the old file to the rest of the new one.
 - Signing in to a server whose certificate this computer doesn't trust says so, instead of "Could not reach the server".
-- The shoulder buttons reach every Settings tab, not just the first four.
 
 ## [0.22.0] - 2026-11-15
 
