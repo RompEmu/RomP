@@ -137,6 +137,11 @@ impl Controller {
         if ui.get_big_picture_tab() == TAB_SEARCH {
             self.clear_big_picture_search();
         }
+        // The desktop's Settings has no About section: it has a window for that.
+        if ui.get_settings_section() >= crate::pad_keys::SETTINGS_SECTIONS {
+            ui.set_settings_section(0);
+            self.settings_section_changed(0);
+        }
         let view = self.big_picture_state.borrow_mut().desktop_view.take();
         if let Some((selected, search)) = view {
             ui.set_search(search.as_str().into());
