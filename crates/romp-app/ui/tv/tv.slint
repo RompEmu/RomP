@@ -78,8 +78,11 @@ export component TvHints inherits Rectangle {
 // A row of the notifications panel, marked while it has the focus.
 component InboxRow inherits Rectangle {
     in property <bool> focused;
+    /// Rows above the ones in view take no room, which is how the panel follows its focus.
+    in property <bool> shown: true;
     callback clicked();
-    height: column.preferred-height;
+    height: self.shown ? column.preferred-height : 0;
+    visible: self.shown;
     border-radius: Theme.radius;
     background: root.focused ? Theme.surface-selected : transparent;
     border-width: root.focused ? 2px : 0;
@@ -114,6 +117,8 @@ export component TvShell inherits FocusScope {
     in property <float> install-progress: -1;
     in property <bool> install-failed;
     callback notification-clicked(int);
+    // The first row the panel shows: a few above the focus, so what leads up to it stays in view.
+    property <int> first-row: max(0, root.notification-focus - 3);
     callback bar-clicked(int);
     callback close-notifications();
     callback key(string) -> bool;
@@ -170,38 +175,44 @@ export component TvShell inherits FocusScope {
             x: Locale.rtl ? 0 : parent.width - self.width;
             width: min(480px, parent.width);
             background: Theme.surface-raised;
+            clip: true;
             TouchArea { }
             VerticalLayout {
                 padding: 24px;
                 spacing: 14px;
                 Text { text: @tr("Notifications"); font-size: Theme.font-title; font-weight: 700; color: Theme.text-strong; horizontal-alignment: Locale.start; }
                 if root.notifications.length == 0 && !root.install-shown: Text { text: @tr("Nothing new."); color: Theme.text-muted; horizontal-alignment: Locale.start; }
-                if root.install-shown: InboxRow {
-                    focused: root.notification-focus == 0;
-                    accessible-label: root.install-title;
-                    clicked => { root.notification-clicked(0); }
-                    Text { text: root.install-title; font-weight: 600; color: Theme.text; wrap: word-wrap; horizontal-alignment: Locale.start; }
-                    if root.install-detail != "": Text { text: root.install-detail; color: root.install-failed ? Theme.danger : Theme.text-secondary; wrap: word-wrap; horizontal-alignment: Locale.start; }
-                    if root.install-progress >= 0: Rectangle {
-                        height: 4px;
-                        border-radius: 2px;
-                        background: Theme.surface-muted;
-                        Rectangle {
-                            x: Locale.rtl ? parent.width - self.width : 0;
-                            width: parent.width * root.install-progress;
-                            height: parent.height;
+                // Rows hidden above the view take no room, so there is no spacing between rows here.
+                VerticalLayout {
+                    spacing: 0;
+                    if root.install-shown && root.first-row == 0: InboxRow {
+                        focused: root.notification-focus == 0;
+                        accessible-label: root.install-title;
+                        clicked => { root.notification-clicked(0); }
+                        Text { text: root.install-title; font-weight: 600; color: Theme.text; wrap: word-wrap; horizontal-alignment: Locale.start; }
+                        if root.install-detail != "": Text { text: root.install-detail; color: root.install-failed ? Theme.danger : Theme.text-secondary; wrap: word-wrap; horizontal-alignment: Locale.start; }
+                        if root.install-progress >= 0: Rectangle {
+                            height: 4px;
                             border-radius: 2px;
-                            background: Theme.accent;
+                            background: Theme.surface-muted;
+                            Rectangle {
+                                x: Locale.rtl ? parent.width - self.width : 0;
+                                width: parent.width * root.install-progress;
+                                height: parent.height;
+                                border-radius: 2px;
+                                background: Theme.accent;
+                            }
                         }
                     }
-                }
-                for n[i] in root.notifications: InboxRow {
-                    focused: root.notification-focus == i + (root.install-shown ? 1 : 0);
-                    accessible-label: n.title;
-                    clicked => { root.notification-clicked(i + (root.install-shown ? 1 : 0)); }
-                    Text { text: n.title; font-weight: 600; color: Theme.text; wrap: word-wrap; horizontal-alignment: Locale.start; }
-                    if n.body != "": Text { text: n.body; color: Theme.text-secondary; wrap: word-wrap; horizontal-alignment: Locale.start; }
-                    Text { text: n.when; color: Theme.text-muted; font-size: Theme.font-small; horizontal-alignment: Locale.start; }
+                    for n[i] in root.notifications: InboxRow {
+                        shown: i + (root.install-shown ? 1 : 0) >= root.first-row;
+                        focused: root.notification-focus == i + (root.install-shown ? 1 : 0);
+                        accessible-label: n.title;
+                        clicked => { root.notification-clicked(i + (root.install-shown ? 1 : 0)); }
+                        Text { text: n.title; font-weight: 600; color: Theme.text; wrap: word-wrap; horizontal-alignment: Locale.start; }
+                        if n.body != "": Text { text: n.body; color: Theme.text-secondary; wrap: word-wrap; horizontal-alignment: Locale.start; }
+                        Text { text: n.when; color: Theme.text-muted; font-size: Theme.font-small; horizontal-alignment: Locale.start; }
+                    }
                 }
                 Rectangle { vertical-stretch: 1; }
             }

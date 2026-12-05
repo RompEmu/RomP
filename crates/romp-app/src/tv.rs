@@ -201,8 +201,13 @@ pub fn panel_focus(focus: i32, count: usize) -> Option<i32> {
 /// A row of TV mode's notifications panel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InboxRow {
-    /// The game sent from RomM, by how far it has come.
-    Install { done: bool, failed: bool },
+    /// The game sent from RomM, by how far it has come: neither downloading, done nor failed is
+    /// waiting its turn.
+    Install {
+        downloading: bool,
+        done: bool,
+        failed: bool,
+    },
     /// One of RomM's own notifications, by its id.
     Note(i64),
 }
@@ -220,12 +225,20 @@ pub enum InboxPress {
 }
 
 /// The panel's rows: the install first, as it is what there is something to do about.
-pub fn inbox_rows(install: Option<(bool, bool)>, notes: &[i64]) -> Vec<InboxRow> {
+pub fn inbox_rows(install: Option<InboxRow>, notes: &[i64]) -> Vec<InboxRow> {
     install
-        .map(|(done, failed)| InboxRow::Install { done, failed })
         .into_iter()
         .chain(notes.iter().copied().map(InboxRow::Note))
         .collect()
+}
+
+/// Where the focus is once the rows have changed: still on the notification it was on, wherever
+/// that now is, so a press meant for it doesn't land on a row that arrived above it.
+pub fn inbox_focus(was: Option<InboxRow>, focus: usize, rows: &[InboxRow]) -> usize {
+    was.filter(|row| matches!(row, InboxRow::Note(_)))
+        .and_then(|row| rows.iter().position(|r| *r == row))
+        .unwrap_or(focus)
+        .min(rows.len().saturating_sub(1))
 }
 
 /// What the confirm button and X do on a row.
@@ -237,9 +250,11 @@ pub fn inbox_actions(row: Option<InboxRow>) -> (Option<InboxPress>, Option<Inbox
         Some(InboxRow::Install { failed: true, .. }) => {
             (Some(InboxPress::OpenGame), Some(InboxPress::DismissInstall))
         }
-        Some(InboxRow::Install { .. }) => {
-            (Some(InboxPress::OpenGame), Some(InboxPress::CancelInstall))
-        }
+        Some(InboxRow::Install {
+            downloading: true, ..
+        }) => (Some(InboxPress::OpenGame), Some(InboxPress::CancelInstall)),
+        // One that waits has no download of its own to stop: another may be going on.
+        Some(InboxRow::Install { .. }) => (Some(InboxPress::OpenGame), None),
         Some(InboxRow::Note(id)) => (None, Some(InboxPress::DismissNote(id))),
         None => (None, None),
     }
@@ -301,18 +316,20 @@ pub fn main_action(s: PageState) -> MainAction {
 mod tests {
     use super::*;
 
+    fn install(downloading: bool, done: bool, failed: bool) -> InboxRow {
+        InboxRow::Install {
+            downloading,
+            done,
+            failed,
+        }
+    }
+
     #[test]
     fn the_install_leads_the_notifications_panel() {
+        let downloading = install(true, false, false);
         assert_eq!(
-            inbox_rows(Some((false, false)), &[7, 9]),
-            [
-                InboxRow::Install {
-                    done: false,
-                    failed: false
-                },
-                InboxRow::Note(7),
-                InboxRow::Note(9)
-            ]
+            inbox_rows(Some(downloading), &[7, 9]),
+            [downloading, InboxRow::Note(7), InboxRow::Note(9)]
         );
         assert_eq!(inbox_rows(None, &[7]), [InboxRow::Note(7)]);
     }
@@ -320,21 +337,16 @@ mod tests {
     #[test]
     fn the_panel_acts_on_the_row_in_focus() {
         use crate::input::{A, B, DOWN, SELECT, UP, X};
-        let install = |done, failed| InboxRow::Install { done, failed };
         let press = |button, focus, rows: &[InboxRow]| inbox_button(button, focus, rows);
-        let downloading = [install(false, false), InboxRow::Note(7)];
+        let downloading = [install(true, false, false), InboxRow::Note(7)];
         assert_eq!(press(A, 0, &downloading), InboxPress::OpenGame);
         assert_eq!(press(X, 0, &downloading), InboxPress::CancelInstall);
-        assert_eq!(press(A, 0, &[install(true, false)]), InboxPress::Play);
-        assert_eq!(
-            press(X, 0, &[install(true, false)]),
-            InboxPress::DismissInstall
-        );
-        assert_eq!(press(A, 0, &[install(false, true)]), InboxPress::OpenGame);
-        assert_eq!(
-            press(X, 0, &[install(false, true)]),
-            InboxPress::DismissInstall
-        );
+        let ready = [install(false, true, false)];
+        assert_eq!(press(A, 0, &ready), InboxPress::Play);
+        assert_eq!(press(X, 0, &ready), InboxPress::DismissInstall);
+        let failed = [install(false, false, true)];
+        assert_eq!(press(A, 0, &failed), InboxPress::OpenGame);
+        assert_eq!(press(X, 0, &failed), InboxPress::DismissInstall);
         assert_eq!(press(A, 1, &downloading), InboxPress::Nothing);
         assert_eq!(press(X, 1, &downloading), InboxPress::DismissNote(7));
         assert_eq!(press(DOWN, 0, &downloading), InboxPress::Focus(1));
@@ -346,6 +358,30 @@ mod tests {
             assert_eq!(press(button, 0, &[]), InboxPress::Close);
         }
         assert_eq!(press(A, 0, &[]), InboxPress::Nothing);
+    }
+
+    #[test]
+    fn an_install_that_waits_has_no_download_to_cancel() {
+        use crate::input::{A, X};
+        let waiting = [install(false, false, false)];
+        assert_eq!(inbox_button(A, 0, &waiting), InboxPress::OpenGame);
+        assert_eq!(inbox_button(X, 0, &waiting), InboxPress::Nothing);
+    }
+
+    #[test]
+    fn the_focus_stays_on_its_notification_as_rows_come_and_go() {
+        let note = Some(InboxRow::Note(7));
+        let arrived = [install(true, false, false), InboxRow::Note(7)];
+        assert_eq!(inbox_focus(note, 0, &arrived), 1);
+        assert_eq!(inbox_focus(note, 1, &[InboxRow::Note(7)]), 0);
+        // Its own row gone, the focus keeps its place, as far as there are rows.
+        assert_eq!(
+            inbox_focus(note, 1, &[InboxRow::Note(8), InboxRow::Note(9)]),
+            1
+        );
+        assert_eq!(inbox_focus(note, 1, &[InboxRow::Note(8)]), 0);
+        assert_eq!(inbox_focus(Some(arrived[0]), 0, &[InboxRow::Note(7)]), 0);
+        assert_eq!(inbox_focus(None, 3, &[]), 0);
     }
 
     #[test]

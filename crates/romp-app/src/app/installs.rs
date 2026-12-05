@@ -236,6 +236,16 @@ impl Controller {
         }
     }
 
+    /// The game on the page is being played: if it is the one TV mode's panel still says is
+    /// ready, the panel has nothing left to offer. The desktop's card goes by itself.
+    pub(super) fn install_played(&self) {
+        let ready = self.tv.get() && self.ui().is_some_and(|ui| ui.get_install_card_done());
+        let rom = self.install_card_rom.get();
+        if ready && rom.is_some() && rom == self.current_game_id() {
+            self.hide_install_card();
+        }
+    }
+
     pub(super) fn install_card_open(&self) {
         if let Some(rom_id) = self.install_card_rom.get() {
             self.open_game(rom_id);

@@ -868,6 +868,7 @@ impl Controller {
     /// Plays the current game, from a save slot when one is given.
     pub(super) fn play_game_from(&self, slot: Option<u8>) {
         self.fresh_start.set(false);
+        self.install_played();
         // Starting from a save is never an install run, whatever was asked for and didn't start.
         if slot.is_some() {
             self.install_run.set(false);
