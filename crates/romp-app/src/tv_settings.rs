@@ -547,7 +547,8 @@ impl Focus {
     /// Puts the focus on a row that can hold it: on `keep` when it is still there, so a list
     /// that rebuilds under the focus doesn't move it, else the nearest one at or after `row`.
     pub fn settle(&mut self, rows: &[Row], keep: Option<&Id>) {
-        if let Some(at) = keep.and_then(|id| rows.iter().position(|r| &r.id == id)) {
+        let kept = keep.and_then(|id| rows.iter().position(|r| &r.id == id));
+        if let Some(at) = kept.or_else(|| keep.and_then(|id| heir(id, rows))) {
             self.row = at;
         }
         self.row = self.row.min(rows.len().saturating_sub(1));
@@ -669,6 +670,25 @@ impl Focus {
             Outcome::Leave
         }
     }
+}
+
+/// Where the focus goes when its row is no longer there. Signing in to RetroAchievements, or out
+/// of it, swaps the rows under their heading for others: the focus goes to the first of those,
+/// not to whatever now has the old row's place.
+fn heir(lost: &Id, rows: &[Row]) -> Option<usize> {
+    let retroachievements = matches!(
+        lost,
+        Id::RaSignedInAs
+            | Id::RaSignOut
+            | Id::RaHardcore
+            | Id::RaPopups
+            | Id::RaCorner
+            | Id::RaUsername
+            | Id::RaPassword
+            | Id::RaSignIn
+    );
+    let heading = rows.iter().position(|r| r.id == Id::RaHeading)?;
+    (retroachievements && heading + 1 < rows.len()).then_some(heading + 1)
 }
 
 /// What Left or Right does to a row that has a use for them.
@@ -888,6 +908,33 @@ mod tests {
         assert_eq!(focus.section, GENERAL);
         assert_eq!(focus.button(L, &[]), Outcome::Turned);
         assert_eq!(focus.section, ABOUT);
+    }
+
+    #[test]
+    fn signing_in_or_out_of_retroachievements_leaves_the_focus_under_its_heading() {
+        let mut s = state();
+        let signed_out = rows(&s, ACCOUNT, None);
+        let mut focus = in_rows(ACCOUNT);
+        focus.row = signed_out
+            .iter()
+            .position(|r| r.id == Id::RaSignIn)
+            .unwrap();
+        s.ra_signed_in = true;
+        let signed_in = rows(&s, ACCOUNT, None);
+        focus.settle(&signed_in, Some(&Id::RaSignIn));
+        assert_eq!(signed_in[focus.row].id, Id::RaSignedInAs);
+        focus.row = signed_in
+            .iter()
+            .position(|r| r.id == Id::RaSignOut)
+            .unwrap();
+        focus.settle(&signed_out, Some(&Id::RaSignOut));
+        assert_eq!(signed_out[focus.row].id, Id::RaUsername);
+        // A row that is still there keeps the focus, and other lost rows keep their place.
+        focus.settle(&signed_out, Some(&Id::SignOut));
+        assert_eq!(signed_out[focus.row].id, Id::SignOut);
+        focus.row = 2;
+        focus.settle(&signed_out, Some(&Id::Device("gone".into())));
+        assert_eq!(focus.row, 2);
     }
 
     #[test]
@@ -1170,7 +1217,7 @@ mod tests {
         focus.row = 99;
         s.ra_signed_in = true;
         let rows = rows(&s, ACCOUNT, None);
-        focus.settle(&rows, Some(&Id::RaSignIn));
+        focus.settle(&rows, Some(&Id::LibraryClear));
         assert_eq!(rows[focus.row].id, Id::RaCorner, "clamped to the last row");
         focus.row = 5;
         focus.settle(&rows, None);
