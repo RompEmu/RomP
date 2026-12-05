@@ -30,6 +30,10 @@ pub(super) struct TvSettings {
     page_device: Option<String>,
     watch: Option<Timer>,
     model: Rc<VecModel<TvSettingRow>>,
+    /// What the About pages list. Neither changes while Settings is open, so they are read
+    /// once as it opens and not on every look.
+    notes: Vec<(String, Vec<String>)>,
+    licenses: Vec<(String, String)>,
 }
 
 fn strings(model: ModelRc<slint::SharedString>) -> Vec<String> {
@@ -130,6 +134,11 @@ fn state(ui: &crate::AppWindow) -> State {
                     .collect(),
             })
             .collect(),
+        version: crate::whats_new::VERSION.into(),
+        update_version: ui.get_update_version().to_string(),
+        update_homebrew: ui.get_update_homebrew(),
+        notes: Vec::new(),
+        licenses: Vec::new(),
     }
 }
 
@@ -187,6 +196,7 @@ fn shown_row(ui: &crate::AppWindow, state: &State, row: &Row) -> TvSettingRow {
             .map_or(0, |d| d.player),
         _ => 0,
     };
+    let brand = ui.global::<crate::Brand>();
     let value = match &row.id {
         Id::Appearance | Id::DevicePlayer(_) => ui
             .global::<crate::TvWords>()
@@ -196,12 +206,17 @@ fn shown_row(ui: &crate::AppWindow, state: &State, row: &Row) -> TvSettingRow {
             .global::<crate::TvWords>()
             .invoke_choice_name("device-player".into(), current as i32)
             .to_string(),
+        Id::Website => brand.get_website_label().to_string(),
         _ => row.value.clone(),
+    };
+    let label = match &row.id {
+        Id::AboutVersion => brand.get_name().to_string(),
+        _ => row.label.clone(),
     };
     TvSettingRow {
         key: row.id.key().into(),
         kind: kind_name(&row.kind).into(),
-        label: row.label.as_str().into(),
+        label: label.into(),
         value: value.into(),
         detail: row.detail.as_str().into(),
         on: row.kind == Kind::Switch(true),
@@ -220,6 +235,16 @@ impl Controller {
                 .is_some_and(|ui| ui.get_screen() == SCREEN_SETTINGS)
     }
 
+    /// What the rows show now, with the About pages' lists as they were read on opening.
+    fn tv_settings_state(&self, ui: &crate::AppWindow) -> State {
+        let settings = self.tv_settings.borrow();
+        State {
+            notes: settings.notes.clone(),
+            licenses: settings.licenses.clone(),
+            ..state(ui)
+        }
+    }
+
     /// Builds the rows again from what Settings holds now, keeping the focus on its row.
     pub(super) fn show_tv_settings(&self) {
         let Some(ui) = self.ui() else { return };
@@ -227,7 +252,7 @@ impl Controller {
             self.tv_settings.borrow_mut().watch = None;
             return;
         }
-        let now = state(&ui);
+        let now = self.tv_settings_state(&ui);
         let mut settings = self.tv_settings.borrow_mut();
         let settings = &mut *settings;
         settings.focus.section = index(ui.get_settings_section()) % model::SECTIONS;
@@ -273,6 +298,10 @@ impl Controller {
             (model::PLAYERS, Some(model::SHORTCUTS_PAGE)) => {
                 words.invoke_page_name("shortcuts".into()).to_string()
             }
+            (model::ABOUT, Some(model::WHATS_NEW_PAGE)) => {
+                words.invoke_page_name("whats-new".into()).to_string()
+            }
+            (model::ABOUT, Some(_)) => words.invoke_page_name("licenses".into()).to_string(),
             (model::PLAYERS, Some(i)) => now
                 .devices
                 .get(i)
@@ -315,7 +344,8 @@ impl Controller {
         if abandoned {
             self.tv_settings_editing_closed();
         }
-        let changed = self.tv_settings.borrow().shown.as_ref() != Some(&state(&ui));
+        let now = self.tv_settings_state(&ui);
+        let changed = self.tv_settings.borrow().shown.as_ref() != Some(&now);
         if changed {
             self.show_tv_settings();
         }
@@ -332,6 +362,11 @@ impl Controller {
             settings.choosing = None;
             settings.editing = None;
             settings.page_device = None;
+            settings.notes = super::whats_new::sections();
+            settings.licenses = crate::licenses::notices()
+                .into_iter()
+                .map(|n| (n.name.to_string(), n.license.to_string()))
+                .collect();
         }
         if let Some(ui) = self.ui() {
             ui.set_tv_settings_choices_open(false);
@@ -533,6 +568,8 @@ impl Controller {
             Id::ShortcutsCustomize => ui.invoke_customize(super::settings::SHORTCUTS.into()),
             Id::ClearImages => ui.invoke_clear_images(),
             Id::LibraryClear => ui.invoke_clear_library_folder(),
+            Id::Update => self.download_update(),
+            Id::Website => ui.invoke_open_url(ui.global::<crate::Brand>().get_website()),
             _ => {}
         }
     }

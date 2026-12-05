@@ -4,13 +4,18 @@
 
 use crate::input::{A, B, DOWN, L, LEFT, R, RIGHT, UP};
 
-pub const SECTIONS: usize = 6;
+pub const SECTIONS: usize = 7;
 pub const GENERAL: usize = 0;
 pub const ACCOUNT: usize = 1;
 pub const PLAYERS: usize = 2;
 pub const STORAGE: usize = 3;
 pub const CONSOLES: usize = 4;
 pub const LOOKS: usize = 5;
+/// Only TV mode has this one: the desktop has a window for it.
+pub const ABOUT: usize = 6;
+/// The pages behind About's rows.
+pub const WHATS_NEW_PAGE: usize = 0;
+pub const LICENSES_PAGE: usize = 1;
 /// The page behind the Shortcuts row, beside one page per controller.
 pub const SHORTCUTS_PAGE: usize = usize::MAX;
 const VOLUME_STEP: i32 = 5;
@@ -61,6 +66,15 @@ pub enum Id {
     ConsoleOption(usize, usize),
     LookConsole(usize),
     LookSetting(usize, usize),
+    AboutVersion,
+    WhatsNew,
+    Update,
+    Licenses,
+    Website,
+    NoteHeading(usize),
+    /// A note, by its section and its place there.
+    Note(usize, usize),
+    License(usize),
 }
 
 impl Id {
@@ -109,6 +123,14 @@ impl Id {
             Self::ConsoleOption(..) => "console-option",
             Self::LookConsole(_) => "look-console",
             Self::LookSetting(..) => "look-setting",
+            Self::AboutVersion => "about-version",
+            Self::WhatsNew => "whats-new",
+            Self::Update => "update",
+            Self::Licenses => "licenses",
+            Self::Website => "website",
+            Self::NoteHeading(_) => "note-heading",
+            Self::Note(..) => "note",
+            Self::License(_) => "license",
         }
     }
 }
@@ -251,6 +273,14 @@ pub struct State {
     pub library_note: String,
     pub consoles: Vec<Group>,
     pub looks: Vec<Group>,
+    pub version: String,
+    /// The newer version there is to get, if one is known.
+    pub update_version: String,
+    pub update_homebrew: bool,
+    /// This version's notes: each section as (its title, its notes).
+    pub notes: Vec<(String, Vec<String>)>,
+    /// Each part RomP is built from as (its name, its licence).
+    pub licenses: Vec<(String, String)>,
 }
 
 pub const APPEARANCES: usize = 3;
@@ -417,6 +447,50 @@ pub fn rows(state: &State, section: usize, page: Option<usize>) -> Vec<Row> {
         (CONSOLES, Some(g)) => settings(&state.consoles, g, |i| Id::ConsoleOption(g, i)),
         (LOOKS, None) => groups(&state.looks, Id::LookConsole),
         (LOOKS, Some(g)) => settings(&state.looks, g, |i| Id::LookSetting(g, i)),
+        (ABOUT, None) => {
+            let mut rows = vec![
+                Row::new(Id::AboutVersion, Kind::Info).value(&state.version),
+                Row::new(Id::WhatsNew, Kind::Submenu(WHATS_NEW_PAGE))
+                    .enabled(!state.notes.is_empty()),
+            ];
+            if !state.update_version.is_empty() {
+                // Homebrew brings the new version itself: the row only says how.
+                let kind = if state.update_homebrew {
+                    Kind::Info
+                } else {
+                    Kind::Action { danger: false }
+                };
+                rows.push(Row::new(Id::Update, kind).value(&state.update_version));
+            }
+            rows.push(Row::new(Id::Licenses, Kind::Submenu(LICENSES_PAGE)));
+            rows.push(action(Id::Website));
+            rows
+        }
+        (ABOUT, Some(WHATS_NEW_PAGE)) => state
+            .notes
+            .iter()
+            .enumerate()
+            .flat_map(|(s, (title, notes))| {
+                std::iter::once(Row::new(Id::NoteHeading(s), Kind::Heading).label(title)).chain(
+                    notes.iter().enumerate().map(move |(i, note)| {
+                        // A note is longer than a row: the row in focus is read in full below.
+                        Row::new(Id::Note(s, i), Kind::Info)
+                            .label(note)
+                            .detail(note)
+                    }),
+                )
+            })
+            .collect(),
+        (ABOUT, Some(LICENSES_PAGE)) => state
+            .licenses
+            .iter()
+            .enumerate()
+            .map(|(i, (name, license))| {
+                Row::new(Id::License(i), Kind::Info)
+                    .label(name)
+                    .value(license)
+            })
+            .collect(),
         _ => Vec::new(),
     }
 }
@@ -724,6 +798,98 @@ mod tests {
         );
     }
 
+    fn about() -> State {
+        State {
+            version: "1.2.3".into(),
+            notes: vec![
+                ("New".into(), vec!["A thing.".into(), "Another.".into()]),
+                ("Fixed".into(), vec!["A fix.".into()]),
+            ],
+            licenses: vec![("slint".into(), "GPL-3.0".into())],
+            ..state()
+        }
+    }
+
+    #[test]
+    fn about_says_the_version_and_offers_the_notes_and_licenses() {
+        use Id::*;
+        let rows = rows(&about(), ABOUT, None);
+        assert_eq!(ids(&rows), [AboutVersion, WhatsNew, Licenses, Website]);
+        assert_eq!(
+            (rows[0].kind.clone(), rows[0].value.as_str()),
+            (Kind::Info, "1.2.3")
+        );
+        assert_eq!(rows[1].kind, Kind::Submenu(WHATS_NEW_PAGE));
+        assert_eq!(rows[2].kind, Kind::Submenu(LICENSES_PAGE));
+        assert_eq!(rows[3].kind, Kind::Action { danger: false });
+    }
+
+    #[test]
+    fn a_version_with_no_notes_has_none_to_open() {
+        let mut s = about();
+        s.notes.clear();
+        let rows = rows(&s, ABOUT, None);
+        assert!(!rows[1].enabled);
+        assert!(rows[2].enabled);
+    }
+
+    #[test]
+    fn a_newer_version_is_downloaded_from_its_row_unless_homebrew_brings_it() {
+        let mut s = about();
+        s.update_version = "1.3.0".into();
+        let row = |s: &State| rows(s, ABOUT, None)[2].clone();
+        assert_eq!(row(&s).id, Id::Update);
+        assert_eq!(row(&s).value, "1.3.0");
+        assert_eq!(row(&s).kind, Kind::Action { danger: false });
+        s.update_homebrew = true;
+        assert_eq!(row(&s).kind, Kind::Info);
+    }
+
+    #[test]
+    fn the_notes_are_a_page_of_headings_and_notes_read_in_full_below() {
+        let rows = rows(&about(), ABOUT, Some(WHATS_NEW_PAGE));
+        assert_eq!(
+            ids(&rows),
+            [
+                Id::NoteHeading(0),
+                Id::Note(0, 0),
+                Id::Note(0, 1),
+                Id::NoteHeading(1),
+                Id::Note(1, 0)
+            ]
+        );
+        assert_eq!(
+            (rows[0].kind.clone(), rows[0].label.as_str()),
+            (Kind::Heading, "New")
+        );
+        assert_eq!(rows[1].kind, Kind::Info);
+        assert_eq!(
+            (rows[1].label.as_str(), rows[1].detail.as_str()),
+            ("A thing.", "A thing.")
+        );
+    }
+
+    #[test]
+    fn the_licenses_are_a_page_of_names_and_their_licences() {
+        let rows = rows(&about(), ABOUT, Some(LICENSES_PAGE));
+        assert_eq!(ids(&rows), [Id::License(0)]);
+        assert_eq!(
+            (rows[0].label.as_str(), rows[0].value.as_str()),
+            ("slint", "GPL-3.0")
+        );
+    }
+
+    #[test]
+    fn about_is_the_last_section_and_the_shoulders_wrap_around_it() {
+        let mut focus = in_rows(LOOKS);
+        assert_eq!(focus.button(R, &[]), Outcome::Turned);
+        assert_eq!(focus.section, ABOUT);
+        assert_eq!(focus.button(R, &[]), Outcome::Turned);
+        assert_eq!(focus.section, GENERAL);
+        assert_eq!(focus.button(L, &[]), Outcome::Turned);
+        assert_eq!(focus.section, ABOUT);
+    }
+
     #[test]
     fn redrawing_choices_are_picked_from_the_list_only() {
         let rows = rows(&state(), GENERAL, None);
@@ -933,7 +1099,7 @@ mod tests {
         assert!(focus.in_rows);
         focus.in_rows = false;
         assert_eq!(focus.button(B, &rows), Outcome::Leave);
-        focus.section = LOOKS;
+        focus.section = ABOUT;
         assert_eq!(focus.button(DOWN, &rows), Outcome::Nothing);
         assert_eq!(focus.button(A, &[]), Outcome::Nothing, "no rows to enter");
     }
@@ -943,7 +1109,7 @@ mod tests {
         let mut focus = in_rows(GENERAL);
         focus.row = 3;
         assert_eq!(focus.button(L, &[]), Outcome::Turned);
-        assert_eq!((focus.section, focus.row, focus.in_rows), (LOOKS, 0, true));
+        assert_eq!((focus.section, focus.row, focus.in_rows), (ABOUT, 0, true));
         focus.page = Some(0);
         assert_eq!(focus.button(R, &[]), Outcome::Turned);
         assert_eq!((focus.section, focus.page), (GENERAL, None));

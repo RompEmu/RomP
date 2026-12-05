@@ -11,7 +11,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint crates/romp-app/ui/tv/tv_settings.slint
 msgid "Play your RomM library, each game in its own sandboxed emulator."
 msgstr ""
 
@@ -252,7 +252,7 @@ msgid "TV mode"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
-#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint crates/romp-app/ui/tv/tv_settings.slint
 msgid "About"
 msgstr ""
 
@@ -902,17 +902,23 @@ msgid "Show this after updates"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Licenses"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "Version {}"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "What’s new"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "Version {} is available"
 msgstr ""
@@ -941,6 +947,7 @@ msgstr ""
 msgid "Copy the last game’s log"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid ""
 "RomP and the emulators it downloads are each covered by their own license."
@@ -1144,6 +1151,10 @@ msgid "Player"
 msgstr ""
 
 #: crates/romp-app/ui/tv/tv_settings.slint
+msgid "Website"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
 msgid "TV mode always starts games in full screen."
 msgstr ""
 
@@ -1157,6 +1168,18 @@ msgstr ""
 
 #: crates/romp-app/ui/tv/tv_settings.slint
 msgid "Each screen fills a display. When off, both screens share one."
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "Run “brew upgrade romp” to update."
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "Opens the download in this computer's browser."
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "Opens in this computer's browser."
 msgstr ""
 
 #: crates/romp-app/ui/tv/tv_settings.slint
