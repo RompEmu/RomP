@@ -3832,6 +3832,8 @@ export component AppWindow inherits Window {
     in property <bool> big-picture-in-bar;
     in property <int> big-picture-bar-item;
     in property <[BigPictureTile]> big-picture-tiles;
+    in property <int> big-picture-inbox-focus;
+    callback big-picture-inbox-clicked(int);
     in property <[BigPictureSettingRow]> big-picture-settings-rows;
     in property <bool> big-picture-settings-in-rows;
     in property <int> big-picture-settings-row;
@@ -4471,7 +4473,7 @@ export component AppWindow inherits Window {
         tab: root.big-picture-tab;
         bar-focused: root.big-picture-in-bar && root.screen == 2 && !root.big-picture-power-open && !root.notifications-open;
         bar-item: root.big-picture-bar-item;
-        unread: root.notifications-unread;
+        unread: root.notifications-unread + (root.install-card-shown ? 1 : 0);
         clock: root.big-picture-clock;
         offline: root.offline;
         activity: root.big-picture-activity;
@@ -4479,6 +4481,13 @@ export component AppWindow inherits Window {
         screen: root.screen;
         notifications-open: root.notifications-open;
         notifications: root.notifications;
+        notification-focus: root.big-picture-inbox-focus;
+        install-shown: root.install-card-shown;
+        install-title: root.install-card-title;
+        install-detail: root.install-card-detail;
+        install-progress: root.install-card-progress;
+        install-failed: root.install-card-failed;
+        notification-clicked(i) => { root.big-picture-inbox-clicked(i); }
         dialog-open: root.dialog-open;
         bar-clicked(item) => { root.big-picture-bar-clicked(item); }
         close-notifications => { root.notifications-open = false; }

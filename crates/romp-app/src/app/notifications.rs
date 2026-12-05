@@ -56,6 +56,7 @@ impl Controller {
     /// Opening the inbox reads what's in it.
     pub(super) fn open_notifications(&self) {
         let Some(ui) = self.ui() else { return };
+        self.big_picture_inbox_opened();
         ui.set_notifications_open(true);
         let unread = unread_ids(&self.notifications.borrow());
         if unread.is_empty() {

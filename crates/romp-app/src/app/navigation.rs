@@ -92,7 +92,11 @@ impl Controller {
             }
             (Some(family), None) if shell => {
                 let view = self.big_picture_view(&ui);
-                big_picture_hints(view, family, self.big_picture_can_surprise(view))
+                if view == BigPictureView::Notifications {
+                    big_picture_inbox_hints(self.big_picture_inbox_row(&ui), family)
+                } else {
+                    big_picture_hints(view, family, self.big_picture_can_surprise(view))
+                }
             }
             (None, None) if shell => keyboard_hints(),
             (Some(family), None) => hints(ui.get_screen(), family, shoulder_menu(&ui)),
@@ -303,11 +307,7 @@ impl Controller {
             }
         }
         match view {
-            BigPictureView::Notifications => {
-                if matches!(button, A | B | SELECT) {
-                    ui.set_notifications_open(false);
-                }
-            }
+            BigPictureView::Notifications => self.big_picture_inbox_button(button),
             BigPictureView::Power => {
                 let focus = ui.get_big_picture_power_focus();
                 match button {
@@ -757,12 +757,34 @@ fn big_picture_hints(view: BigPictureView, family: Family, surprise: bool) -> Ve
             (confirm, gettext_noop!("Choose")),
             (back, gettext_noop!("Close")),
         ],
-        BigPictureView::Notifications => vec![(back, gettext_noop!("Close"))],
+        BigPictureView::Notifications => big_picture_inbox_hints(None, family),
         BigPictureView::SearchField => vec![
             (confirm, gettext_noop!("Type")),
             (back, gettext_noop!("Back")),
         ],
     }
+}
+
+/// What the controller does in the notifications panel, by the row in focus.
+fn big_picture_inbox_hints(row: Option<crate::big_picture::InboxRow>, family: Family) -> Vec<Hint> {
+    use crate::big_picture::InboxPress;
+    let key = |button: Button| badge(family, button);
+    let word = |press| match press {
+        InboxPress::Play => gettext_noop!("Play"),
+        InboxPress::OpenGame => gettext_noop!("Open"),
+        InboxPress::CancelInstall => gettext_noop!("Cancel"),
+        _ => gettext_noop!("Dismiss"),
+    };
+    let (confirm, x) = crate::big_picture::inbox_actions(row);
+    let mut hints = Vec::new();
+    if let Some(press) = confirm {
+        hints.push((vec![key(family.confirm())], word(press)));
+    }
+    if let Some(press) = x {
+        hints.push((vec![key(default_physical(X))], word(press)));
+    }
+    hints.push((vec![key(family.back())], gettext_noop!("Close")));
+    hints
 }
 
 /// What the controller does on the Big Picture game page, by the panel that is open.
@@ -1061,6 +1083,23 @@ mod tests {
             big_picture_hints(BigPictureView::Notifications, Family::Xbox, false)[0].1,
             "Close"
         );
+    }
+
+    #[test]
+    fn the_notifications_panel_names_what_its_row_can_do() {
+        use crate::big_picture::InboxRow;
+        let words = |row| -> Vec<&str> {
+            big_picture_inbox_hints(row, Family::Xbox)
+                .into_iter()
+                .map(|(_, action)| action)
+                .collect()
+        };
+        let install = |done, failed| Some(InboxRow::Install { done, failed });
+        assert_eq!(words(install(false, false)), ["Open", "Cancel", "Close"]);
+        assert_eq!(words(install(true, false)), ["Play", "Dismiss", "Close"]);
+        assert_eq!(words(install(false, true)), ["Open", "Dismiss", "Close"]);
+        assert_eq!(words(Some(InboxRow::Note(1))), ["Dismiss", "Close"]);
+        assert_eq!(words(None), ["Close"]);
     }
 
     #[test]

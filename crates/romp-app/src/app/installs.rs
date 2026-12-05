@@ -220,7 +220,9 @@ impl Controller {
         ui.set_install_card_failed(shown.failed);
         ui.set_install_card_shown(true);
         self.install_card_rom.set(Some(rom_id));
-        let timer = shown.done.then(|| {
+        // Big Picture mode keeps a game that is ready in its notifications panel, where a controller can
+        // reach it: there the card goes when it is dismissed, played or followed by another.
+        let timer = (shown.done && !self.big_picture.get()).then(|| {
             let timer = Timer::default();
             timer.start(TimerMode::SingleShot, READY_FOR, || {
                 with_controller(|c| c.hide_install_card());

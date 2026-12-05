@@ -75,6 +75,8 @@ pub(super) struct BigPictureState {
     pub pointer_clicks: [bool; 2],
     pub said: Option<(String, Timer)>,
     pub downloading: String,
+    /// The row of the notifications panel that has the focus.
+    pub inbox_focus: usize,
 }
 
 impl Controller {
@@ -136,6 +138,11 @@ impl Controller {
         self.osk_close();
         if ui.get_big_picture_tab() == TAB_SEARCH {
             self.clear_big_picture_search();
+        }
+        // In Big Picture mode a game that is ready stays in the notifications panel until it is dealt
+        // with there. The desktop's card has no such place and goes after a while, so it goes now.
+        if ui.get_install_card_done() {
+            self.hide_install_card();
         }
         // The desktop's Settings has no About section: it has a window for that.
         if ui.get_settings_section() >= crate::pad_keys::SETTINGS_SECTIONS {
@@ -1206,6 +1213,73 @@ impl Controller {
         });
         self.big_picture_state.borrow_mut().said = Some((text, timer));
         self.show_big_picture_activity();
+    }
+
+    fn big_picture_inbox_rows(&self, ui: &crate::AppWindow) -> Vec<big_picture::InboxRow> {
+        let install = ui
+            .get_install_card_shown()
+            .then(|| (ui.get_install_card_done(), ui.get_install_card_failed()));
+        let notes: Vec<i64> = ui
+            .get_notifications()
+            .iter()
+            .map(|n| i64::from(n.id))
+            .collect();
+        big_picture::inbox_rows(install, &notes)
+    }
+
+    /// The row of the notifications panel in focus, kept on a row while rows come and go.
+    pub(super) fn big_picture_inbox_row(
+        &self,
+        ui: &crate::AppWindow,
+    ) -> Option<big_picture::InboxRow> {
+        let rows = self.big_picture_inbox_rows(ui);
+        let focus = self
+            .big_picture_state
+            .borrow()
+            .inbox_focus
+            .min(rows.len().saturating_sub(1));
+        self.big_picture_state.borrow_mut().inbox_focus = focus;
+        ui.set_big_picture_inbox_focus(focus as i32);
+        rows.get(focus).copied()
+    }
+
+    pub(super) fn big_picture_inbox_opened(&self) {
+        self.big_picture_state.borrow_mut().inbox_focus = 0;
+        if let Some(ui) = self.ui() {
+            ui.set_big_picture_inbox_focus(0);
+        }
+    }
+
+    pub(super) fn big_picture_inbox_button(&self, button: u32) {
+        let Some(ui) = self.ui() else { return };
+        let rows = self.big_picture_inbox_rows(&ui);
+        let focus = self.big_picture_state.borrow().inbox_focus;
+        match big_picture::inbox_button(button, focus, &rows) {
+            big_picture::InboxPress::Focus(row) => {
+                self.big_picture_state.borrow_mut().inbox_focus = row;
+                ui.set_big_picture_inbox_focus(row as i32);
+            }
+            big_picture::InboxPress::OpenGame => {
+                ui.set_notifications_open(false);
+                self.install_card_open();
+            }
+            big_picture::InboxPress::Play => {
+                ui.set_notifications_open(false);
+                self.install_card_play();
+            }
+            big_picture::InboxPress::CancelInstall => self.cancel_download(),
+            big_picture::InboxPress::DismissInstall => self.hide_install_card(),
+            big_picture::InboxPress::DismissNote(id) => self.dismiss_notification(id),
+            big_picture::InboxPress::Close => ui.set_notifications_open(false),
+            big_picture::InboxPress::Nothing => {}
+        }
+        self.big_picture_inbox_row(&ui);
+    }
+
+    /// A click on a row puts the focus there and does what the confirm button does.
+    pub(super) fn big_picture_inbox_clicked(&self, row: usize) {
+        self.big_picture_state.borrow_mut().inbox_focus = row;
+        self.big_picture_inbox_button(crate::input::A);
     }
 
     /// Names the download under way in the Big Picture bar, or nothing once it has ended.
