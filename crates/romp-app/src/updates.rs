@@ -59,6 +59,11 @@ pub struct Release {
     pub version: String,
     pub page: String,
     pub download: Option<String>,
+    #[serde(default)]
+    pub file: Option<String>,
+    /// `sha256:<hex>`, as GitHub recorded it for `file`.
+    #[serde(default)]
+    pub digest: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,15 +125,13 @@ fn release_from(found: GitHubRelease, platform: Platform) -> Option<Release> {
     let (major, minor, patch) = version(&found.tag_name)?;
     let version = format!("{major}.{minor}.{patch}");
     let file = platform.asset_name(&version);
-    let download = found
-        .assets
-        .into_iter()
-        .find(|a| a.name == file)
-        .map(|a| a.browser_download_url);
+    let asset = found.assets.into_iter().find(|a| a.name == file);
     Some(Release {
         version,
         page: found.html_url,
-        download,
+        download: asset.as_ref().map(|a| a.browser_download_url.clone()),
+        file: asset.as_ref().map(|a| a.name.clone()),
+        digest: asset.and_then(|a| a.digest),
     })
 }
 
@@ -209,6 +212,8 @@ mod tests {
             version: version.into(),
             page: format!("https://github.com/RompEmu/RomP/releases/tag/v{version}"),
             download: None,
+            file: None,
+            digest: None,
         }
     }
 
@@ -245,6 +250,30 @@ mod tests {
         assert!(pick(Platform::Linux).ends_with("/RomP-0.13.1-linux-x86_64.tar.gz"));
         assert!(pick(Platform::Deb).ends_with("/RomP-0.13.1-x86_64.deb"));
         assert!(pick(Platform::Rpm).ends_with("/RomP-0.13.1-x86_64.rpm"));
+    }
+
+    #[test]
+    fn a_release_names_its_file_and_githubs_checksum() {
+        let mut found = github("v0.13.1", &ALL_FILES);
+        for asset in &mut found.assets {
+            asset.digest = Some(format!("sha256:{}", asset.name.len()));
+        }
+        let release = release_from(found, Platform::Windows).unwrap();
+        assert_eq!(
+            release.file.as_deref(),
+            Some("RomP-0.13.1-windows-x86_64.zip")
+        );
+        assert_eq!(release.digest.as_deref(), Some("sha256:30"));
+    }
+
+    #[test]
+    fn a_release_saved_before_files_were_kept_still_loads() {
+        let saved = r#"{"checked_at":1,"latest":{"version":"0.14.0","page":"p","download":"d"}}"#;
+        let state = State::from_json(Some(saved));
+        let latest = state.latest.unwrap();
+        assert_eq!(latest.download.as_deref(), Some("d"));
+        assert_eq!(latest.file, None);
+        assert_eq!(latest.digest, None);
     }
 
     #[test]
