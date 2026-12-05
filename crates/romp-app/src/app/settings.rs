@@ -151,6 +151,10 @@ impl Controller {
         ui.set_settings_section(SECTION_PLAYERS);
         let _ = ui.show();
         self.open_settings();
+        // Big Picture Settings may be open on a page of another section, which Players doesn't have.
+        if self.big_picture.get() {
+            self.open_big_picture_settings();
+        }
     }
 
     pub(super) fn prefs_changed(&self) {
