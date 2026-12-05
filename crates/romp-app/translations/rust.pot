@@ -831,6 +831,14 @@ msgid "Play"
 msgstr ""
 
 #: crates/romp-app/src/app/navigation.rs
+msgid "Cancel"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Dismiss"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
 msgid "Change"
 msgstr ""
 

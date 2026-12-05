@@ -3555,6 +3555,8 @@ export component AppWindow inherits Window {
     in property <bool> tv-in-bar;
     in property <int> tv-bar-item;
     in property <[TvTile]> tv-tiles;
+    in property <int> tv-inbox-focus;
+    callback tv-inbox-clicked(int);
     in property <[TvSettingRow]> tv-settings-rows;
     in property <bool> tv-settings-in-rows;
     in property <int> tv-settings-row;
@@ -4129,7 +4131,7 @@ export component AppWindow inherits Window {
         tab: root.tv-tab;
         bar-focused: root.tv-in-bar && root.screen == 2 && !root.tv-power-open && !root.notifications-open;
         bar-item: root.tv-bar-item;
-        unread: root.notifications-unread;
+        unread: root.notifications-unread + (root.install-card-shown ? 1 : 0);
         clock: root.tv-clock;
         offline: root.offline;
         activity: root.tv-activity;
@@ -4137,6 +4139,13 @@ export component AppWindow inherits Window {
         screen: root.screen;
         notifications-open: root.notifications-open;
         notifications: root.notifications;
+        notification-focus: root.tv-inbox-focus;
+        install-shown: root.install-card-shown;
+        install-title: root.install-card-title;
+        install-detail: root.install-card-detail;
+        install-progress: root.install-card-progress;
+        install-failed: root.install-card-failed;
+        notification-clicked(i) => { root.tv-inbox-clicked(i); }
         dialog-open: root.dialog-open;
         bar-clicked(item) => { root.tv-bar-clicked(item); }
         close-notifications => { root.notifications-open = false; }

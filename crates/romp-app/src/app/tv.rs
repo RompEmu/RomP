@@ -75,6 +75,8 @@ pub(super) struct TvState {
     pub pointer_clicks: [bool; 2],
     pub said: Option<(String, Timer)>,
     pub downloading: String,
+    /// The row of the notifications panel that has the focus.
+    pub inbox_focus: usize,
 }
 
 impl Controller {
@@ -136,6 +138,11 @@ impl Controller {
         self.osk_close();
         if ui.get_tv_tab() == TAB_SEARCH {
             self.clear_tv_search();
+        }
+        // In TV mode a game that is ready stays in the notifications panel until it is dealt
+        // with there. The desktop's card has no such place and goes after a while, so it goes now.
+        if ui.get_install_card_done() {
+            self.hide_install_card();
         }
         // The desktop's Settings has no About section: it has a window for that.
         if ui.get_settings_section() >= crate::pad_keys::SETTINGS_SECTIONS {
@@ -1182,6 +1189,70 @@ impl Controller {
         });
         self.tv_state.borrow_mut().said = Some((text, timer));
         self.show_tv_activity();
+    }
+
+    fn tv_inbox_rows(&self, ui: &crate::AppWindow) -> Vec<tv::InboxRow> {
+        let install = ui
+            .get_install_card_shown()
+            .then(|| (ui.get_install_card_done(), ui.get_install_card_failed()));
+        let notes: Vec<i64> = ui
+            .get_notifications()
+            .iter()
+            .map(|n| i64::from(n.id))
+            .collect();
+        tv::inbox_rows(install, &notes)
+    }
+
+    /// The row of the notifications panel in focus, kept on a row while rows come and go.
+    pub(super) fn tv_inbox_row(&self, ui: &crate::AppWindow) -> Option<tv::InboxRow> {
+        let rows = self.tv_inbox_rows(ui);
+        let focus = self
+            .tv_state
+            .borrow()
+            .inbox_focus
+            .min(rows.len().saturating_sub(1));
+        self.tv_state.borrow_mut().inbox_focus = focus;
+        ui.set_tv_inbox_focus(focus as i32);
+        rows.get(focus).copied()
+    }
+
+    pub(super) fn tv_inbox_opened(&self) {
+        self.tv_state.borrow_mut().inbox_focus = 0;
+        if let Some(ui) = self.ui() {
+            ui.set_tv_inbox_focus(0);
+        }
+    }
+
+    pub(super) fn tv_inbox_button(&self, button: u32) {
+        let Some(ui) = self.ui() else { return };
+        let rows = self.tv_inbox_rows(&ui);
+        let focus = self.tv_state.borrow().inbox_focus;
+        match tv::inbox_button(button, focus, &rows) {
+            tv::InboxPress::Focus(row) => {
+                self.tv_state.borrow_mut().inbox_focus = row;
+                ui.set_tv_inbox_focus(row as i32);
+            }
+            tv::InboxPress::OpenGame => {
+                ui.set_notifications_open(false);
+                self.install_card_open();
+            }
+            tv::InboxPress::Play => {
+                ui.set_notifications_open(false);
+                self.install_card_play();
+            }
+            tv::InboxPress::CancelInstall => self.cancel_download(),
+            tv::InboxPress::DismissInstall => self.hide_install_card(),
+            tv::InboxPress::DismissNote(id) => self.dismiss_notification(id),
+            tv::InboxPress::Close => ui.set_notifications_open(false),
+            tv::InboxPress::Nothing => {}
+        }
+        self.tv_inbox_row(&ui);
+    }
+
+    /// A click on a row puts the focus there and does what the confirm button does.
+    pub(super) fn tv_inbox_clicked(&self, row: usize) {
+        self.tv_state.borrow_mut().inbox_focus = row;
+        self.tv_inbox_button(crate::input::A);
     }
 
     /// Names the download under way in the TV bar, or nothing once it has ended.

@@ -198,6 +198,66 @@ pub fn panel_focus(focus: i32, count: usize) -> Option<i32> {
     Some(focus.clamp(0, last))
 }
 
+/// A row of TV mode's notifications panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InboxRow {
+    /// The game sent from RomM, by how far it has come.
+    Install { done: bool, failed: bool },
+    /// One of RomM's own notifications, by its id.
+    Note(i64),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InboxPress {
+    Focus(usize),
+    OpenGame,
+    Play,
+    CancelInstall,
+    DismissInstall,
+    DismissNote(i64),
+    Close,
+    Nothing,
+}
+
+/// The panel's rows: the install first, as it is what there is something to do about.
+pub fn inbox_rows(install: Option<(bool, bool)>, notes: &[i64]) -> Vec<InboxRow> {
+    install
+        .map(|(done, failed)| InboxRow::Install { done, failed })
+        .into_iter()
+        .chain(notes.iter().copied().map(InboxRow::Note))
+        .collect()
+}
+
+/// What the confirm button and X do on a row.
+pub fn inbox_actions(row: Option<InboxRow>) -> (Option<InboxPress>, Option<InboxPress>) {
+    match row {
+        Some(InboxRow::Install { done: true, .. }) => {
+            (Some(InboxPress::Play), Some(InboxPress::DismissInstall))
+        }
+        Some(InboxRow::Install { failed: true, .. }) => {
+            (Some(InboxPress::OpenGame), Some(InboxPress::DismissInstall))
+        }
+        Some(InboxRow::Install { .. }) => {
+            (Some(InboxPress::OpenGame), Some(InboxPress::CancelInstall))
+        }
+        Some(InboxRow::Note(id)) => (None, Some(InboxPress::DismissNote(id))),
+        None => (None, None),
+    }
+}
+
+pub fn inbox_button(button: u32, focus: usize, rows: &[InboxRow]) -> InboxPress {
+    use crate::input::{A, B, DOWN, SELECT, UP, X};
+    let (confirm, x) = inbox_actions(rows.get(focus).copied());
+    match button {
+        UP if focus > 0 => InboxPress::Focus(focus - 1),
+        DOWN if focus + 1 < rows.len() => InboxPress::Focus(focus + 1),
+        A => confirm.unwrap_or(InboxPress::Nothing),
+        X => x.unwrap_or(InboxPress::Nothing),
+        B | SELECT => InboxPress::Close,
+        _ => InboxPress::Nothing,
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MainAction {
     Resume,
@@ -240,6 +300,53 @@ pub fn main_action(s: PageState) -> MainAction {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_install_leads_the_notifications_panel() {
+        assert_eq!(
+            inbox_rows(Some((false, false)), &[7, 9]),
+            [
+                InboxRow::Install {
+                    done: false,
+                    failed: false
+                },
+                InboxRow::Note(7),
+                InboxRow::Note(9)
+            ]
+        );
+        assert_eq!(inbox_rows(None, &[7]), [InboxRow::Note(7)]);
+    }
+
+    #[test]
+    fn the_panel_acts_on_the_row_in_focus() {
+        use crate::input::{A, B, DOWN, SELECT, UP, X};
+        let install = |done, failed| InboxRow::Install { done, failed };
+        let press = |button, focus, rows: &[InboxRow]| inbox_button(button, focus, rows);
+        let downloading = [install(false, false), InboxRow::Note(7)];
+        assert_eq!(press(A, 0, &downloading), InboxPress::OpenGame);
+        assert_eq!(press(X, 0, &downloading), InboxPress::CancelInstall);
+        assert_eq!(press(A, 0, &[install(true, false)]), InboxPress::Play);
+        assert_eq!(
+            press(X, 0, &[install(true, false)]),
+            InboxPress::DismissInstall
+        );
+        assert_eq!(press(A, 0, &[install(false, true)]), InboxPress::OpenGame);
+        assert_eq!(
+            press(X, 0, &[install(false, true)]),
+            InboxPress::DismissInstall
+        );
+        assert_eq!(press(A, 1, &downloading), InboxPress::Nothing);
+        assert_eq!(press(X, 1, &downloading), InboxPress::DismissNote(7));
+        assert_eq!(press(DOWN, 0, &downloading), InboxPress::Focus(1));
+        assert_eq!(press(DOWN, 1, &downloading), InboxPress::Nothing);
+        assert_eq!(press(UP, 1, &downloading), InboxPress::Focus(0));
+        assert_eq!(press(UP, 0, &downloading), InboxPress::Nothing);
+        for button in [B, SELECT] {
+            assert_eq!(press(button, 0, &downloading), InboxPress::Close);
+            assert_eq!(press(button, 0, &[]), InboxPress::Close);
+        }
+        assert_eq!(press(A, 0, &[]), InboxPress::Nothing);
+    }
 
     #[test]
     fn only_a_console_list_holds_one_console() {

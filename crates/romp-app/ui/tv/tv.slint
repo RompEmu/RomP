@@ -75,6 +75,25 @@ export component TvHints inherits Rectangle {
     }
 }
 
+// A row of the notifications panel, marked while it has the focus.
+component InboxRow inherits Rectangle {
+    in property <bool> focused;
+    callback clicked();
+    height: column.preferred-height;
+    border-radius: Theme.radius;
+    background: root.focused ? Theme.surface-selected : transparent;
+    border-width: root.focused ? 2px : 0;
+    border-color: Theme.accent;
+    accessible-role: list-item;
+    accessible-item-selected: root.focused;
+    TouchArea { clicked => { root.clicked(); } }
+    column := VerticalLayout {
+        padding: 10px;
+        spacing: 2px;
+        @children
+    }
+}
+
 export component TvShell inherits FocusScope {
     in property <int> tab;
     in property <bool> bar-focused;
@@ -87,6 +106,14 @@ export component TvShell inherits FocusScope {
     in property <int> screen;
     in property <bool> notifications-open;
     in property <[NotificationRow]> notifications;
+    /// The row of the panel that has the focus: the install, when there is one, is row 0.
+    in property <int> notification-focus;
+    in property <bool> install-shown;
+    in property <string> install-title;
+    in property <string> install-detail;
+    in property <float> install-progress: -1;
+    in property <bool> install-failed;
+    callback notification-clicked(int);
     callback bar-clicked(int);
     callback close-notifications();
     callback key(string) -> bool;
@@ -148,9 +175,30 @@ export component TvShell inherits FocusScope {
                 padding: 24px;
                 spacing: 14px;
                 Text { text: @tr("Notifications"); font-size: Theme.font-title; font-weight: 700; color: Theme.text-strong; horizontal-alignment: Locale.start; }
-                if root.notifications.length == 0: Text { text: @tr("Nothing new."); color: Theme.text-muted; horizontal-alignment: Locale.start; }
-                for n in root.notifications: VerticalLayout {
-                    spacing: 2px;
+                if root.notifications.length == 0 && !root.install-shown: Text { text: @tr("Nothing new."); color: Theme.text-muted; horizontal-alignment: Locale.start; }
+                if root.install-shown: InboxRow {
+                    focused: root.notification-focus == 0;
+                    accessible-label: root.install-title;
+                    clicked => { root.notification-clicked(0); }
+                    Text { text: root.install-title; font-weight: 600; color: Theme.text; wrap: word-wrap; horizontal-alignment: Locale.start; }
+                    if root.install-detail != "": Text { text: root.install-detail; color: root.install-failed ? Theme.danger : Theme.text-secondary; wrap: word-wrap; horizontal-alignment: Locale.start; }
+                    if root.install-progress >= 0: Rectangle {
+                        height: 4px;
+                        border-radius: 2px;
+                        background: Theme.surface-muted;
+                        Rectangle {
+                            x: Locale.rtl ? parent.width - self.width : 0;
+                            width: parent.width * root.install-progress;
+                            height: parent.height;
+                            border-radius: 2px;
+                            background: Theme.accent;
+                        }
+                    }
+                }
+                for n[i] in root.notifications: InboxRow {
+                    focused: root.notification-focus == i + (root.install-shown ? 1 : 0);
+                    accessible-label: n.title;
+                    clicked => { root.notification-clicked(i + (root.install-shown ? 1 : 0)); }
                     Text { text: n.title; font-weight: 600; color: Theme.text; wrap: word-wrap; horizontal-alignment: Locale.start; }
                     if n.body != "": Text { text: n.body; color: Theme.text-secondary; wrap: word-wrap; horizontal-alignment: Locale.start; }
                     Text { text: n.when; color: Theme.text-muted; font-size: Theme.font-small; horizontal-alignment: Locale.start; }
