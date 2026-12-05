@@ -4,6 +4,17 @@ import { TvHints } from "tv.slint";
 import { TvList } from "tv_list.slint";
 import { TextField } from "../text_field.slint";
 
+// The words Rust needs for the rows it builds: the names of choices and of the pages behind rows.
+export global TvWords {
+    public pure function choice-name(key: string, i: int) -> string {
+        if key == "appearance" { return i == 0 ? @tr("System") : i == 1 ? @tr("Light") : @tr("Dark"); }
+        return i == 0 ? @tr("Off") : @tr("Player {}", i);
+    }
+    public pure function page-name(key: string) -> string {
+        return @tr("Shortcuts");
+    }
+}
+
 // Settings for the couch: sections in a column, one big row in focus. The words of a fixed row
 // are the desktop page's own, looked up by the row's key, so they are translated once.
 export component TvSettings inherits FocusScope {

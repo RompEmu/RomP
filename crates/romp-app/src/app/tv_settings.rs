@@ -8,7 +8,7 @@ use crate::tv_settings::{
     Outcome, Press, Row, Setting, State,
 };
 use crate::{TvListRow, TvSettingRow};
-use slint::{Model, ModelRc, Timer, TimerMode, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, Timer, TimerMode, VecModel};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -138,7 +138,8 @@ fn choices(ui: &crate::AppWindow, state: &State, id: &Id) -> Vec<String> {
     let named = |count: usize| {
         (0..count)
             .map(|i| {
-                ui.invoke_tv_choice_name(id.key().into(), i as i32)
+                ui.global::<crate::TvWords>()
+                    .invoke_choice_name(id.key().into(), i as i32)
                     .to_string()
             })
             .collect()
@@ -188,10 +189,12 @@ fn shown_row(ui: &crate::AppWindow, state: &State, row: &Row) -> TvSettingRow {
     };
     let value = match &row.id {
         Id::Appearance | Id::DevicePlayer(_) => ui
-            .invoke_tv_choice_name(row.id.key().into(), current as i32)
+            .global::<crate::TvWords>()
+            .invoke_choice_name(row.id.key().into(), current as i32)
             .to_string(),
         Id::Device(_) => ui
-            .invoke_tv_choice_name("device-player".into(), current as i32)
+            .global::<crate::TvWords>()
+            .invoke_choice_name("device-player".into(), current as i32)
             .to_string(),
         _ => row.value.clone(),
     };
@@ -264,10 +267,11 @@ impl Controller {
         } else {
             settings.model.set_vec(shown);
         }
+        let words = ui.global::<crate::TvWords>();
         let page = match (settings.focus.section, settings.focus.page) {
             (_, None) => String::new(),
             (model::PLAYERS, Some(model::SHORTCUTS_PAGE)) => {
-                ui.invoke_tv_settings_shortcuts_name().to_string()
+                words.invoke_page_name("shortcuts".into()).to_string()
             }
             (model::PLAYERS, Some(i)) => now
                 .devices
