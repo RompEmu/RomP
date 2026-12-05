@@ -140,6 +140,7 @@ impl Controller {
         self.settings_section_changed(ui.get_settings_section());
         // A change of language opens Settings again where it is; the focus stays on its row.
         if reopened {
+            self.read_big_picture_about();
             self.show_big_picture_settings();
         } else {
             self.open_big_picture_settings();
