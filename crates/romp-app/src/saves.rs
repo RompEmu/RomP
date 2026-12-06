@@ -223,6 +223,7 @@ pub const VARIANTS: &str = "files";
 const ARMSX2_CARD: &str = "pcsx2/memcards/Mcd001.ps2";
 const DOS_SAVE: &str = ".pure.zip";
 const AZAHAR_SAVE: &str = "azahar-saves.zip";
+const VITA_SAVE: &str = "vita3k-saves.zip";
 // Both PS2 emulators write the same memory card format, so a card follows the game between them.
 const PS2_CARD_EMULATOR: &str = "pcsx2";
 
@@ -310,18 +311,23 @@ pub fn in_game_save(core_id: &str, dir: &Path, rom: Option<&Path>) -> (String, S
         }
         // Azahar keeps each game's saves as folders; RomP syncs them as one zip it packs.
         "azahar" => (AZAHAR_SAVE.into(), core_id.into()),
+        // Vita3K too, under ux0/user/00/savedata.
+        "vita3k" => (VITA_SAVE.into(), core_id.into()),
         _ => (SRAM_FILE.into(), core_id.into()),
     }
 }
 
-/// The in-game save as it is now. Azahar's is packed from its folders first, so a game
-/// played since the last sync is seen.
+/// The in-game save as it is now. Azahar's and Vita3K's are packed from their folders
+/// first, so a game played since the last sync is seen.
 fn read_save(game: &GameSaves) -> io::Result<Vec<u8>> {
     if game.save_emulator == "azahar" {
         crate::azahar_saves::pack_into(
             &game.dir.join(crate::azahar_saves::FOLDER),
             &game.sram_path(),
         )?;
+    }
+    if game.save_emulator == "vita3k" {
+        crate::vita_saves::pack_into(&game.dir.join(crate::vita_saves::FOLDER), &game.sram_path())?;
     }
     std::fs::read(game.sram_path())
 }
@@ -683,10 +689,19 @@ pub fn install_download(game: &GameSaves, bytes: &[u8]) -> Result<SramOutcome, E
             .map_err(|e| Error::Decode(format!("the 3DS save from RomM can't be used: {e}")))?;
         let _ = read_save(game);
     }
+    let vita = (game.save_emulator == "vita3k").then(|| game.dir.join(crate::vita_saves::FOLDER));
+    if vita.is_some() {
+        crate::vita_saves::read_zip(bytes)
+            .map_err(|e| Error::Decode(format!("the PS Vita save from RomM can't be used: {e}")))?;
+        let _ = read_save(game);
+    }
     let backup = backup(&game.dir, &game.save_file).map_err(io_err)?;
     replace_file(&game.sram_path(), bytes).map_err(io_err)?;
     if let Some(azahar) = azahar {
         crate::azahar_saves::unpack(&azahar, bytes).map_err(io_err)?;
+    }
+    if let Some(vita) = vita {
+        crate::vita_saves::unpack(&vita, bytes).map_err(io_err)?;
     }
     Ok(SramOutcome::Downloaded { backup })
 }
@@ -810,6 +825,9 @@ pub fn games_with_saves(server_saves: &Path) -> Vec<i64> {
             || !newest_ending(dir, DOS_SAVE).is_empty()
             || dir.join(AZAHAR_SAVE).exists()
             || crate::azahar_saves::pack(&dir.join(crate::azahar_saves::FOLDER))
+                .is_ok_and(|zip| zip.is_some())
+            || dir.join(VITA_SAVE).exists()
+            || crate::vita_saves::pack(&dir.join(crate::vita_saves::FOLDER))
                 .is_ok_and(|zip| zip.is_some())
             || has_states(dir)
             || crate::cores::all_cores().any(|core| has_states(&dir.join(core.id)))
@@ -1584,6 +1602,56 @@ mod tests {
         install_download(&game, &azahar_zip(b"new")).unwrap();
         assert_eq!(std::fs::read(dir.path().join(AZAHAR_SAVE)).unwrap(), b"new");
         assert_eq!(local_md5(&game), Some(content_hash(&azahar_zip(b"new"))));
+    }
+
+    const VITA_SAVE: &str = "vita3k/ux0/user/00/savedata/PCSE00286/MainData.bin";
+
+    fn vita_game(dir: &Path) -> GameSaves {
+        let (save_file, save_emulator) = in_game_save("vita3k", dir, None);
+        GameSaves {
+            rom_id: 8,
+            dir: dir.to_path_buf(),
+            title: "Worms".into(),
+            emulator: "vita3k".into(),
+            save_file,
+            save_emulator,
+            variant: None,
+            states_core: None,
+        }
+    }
+
+    fn vita_zip(body: &[u8]) -> Vec<u8> {
+        let from = tempfile::tempdir().unwrap();
+        put(from.path(), VITA_SAVE, body);
+        crate::vita_saves::pack(&from.path().join("vita3k"))
+            .unwrap()
+            .unwrap()
+    }
+
+    #[test]
+    fn vita_saves_sync_as_one_zip() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(
+            in_game_save("vita3k", dir.path(), None),
+            ("vita3k-saves.zip".into(), "vita3k".into())
+        );
+        assert_eq!(vita_game(dir.path()).remote_sram_name(), "Worms.zip");
+        let game = vita_game(dir.path());
+        assert_eq!(local_md5(&game), None);
+        put(dir.path(), VITA_SAVE, b"played");
+        assert!(local_md5(&game).is_some());
+        assert!(dir.path().join("vita3k-saves.zip").exists());
+    }
+
+    #[test]
+    fn a_downloaded_vita_save_is_unpacked_for_vita3k() {
+        let dir = tempfile::tempdir().unwrap();
+        let game = vita_game(dir.path());
+        put(dir.path(), VITA_SAVE, b"old");
+        local_md5(&game);
+        install_download(&game, &vita_zip(b"new")).unwrap();
+        assert_eq!(std::fs::read(dir.path().join(VITA_SAVE)).unwrap(), b"new");
+        assert_eq!(local_md5(&game), Some(content_hash(&vita_zip(b"new"))));
     }
 
     #[test]

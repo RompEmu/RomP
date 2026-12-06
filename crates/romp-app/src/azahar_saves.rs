@@ -55,7 +55,7 @@ fn title_folders(azahar: &Path, leaf: &str) -> Vec<PathBuf> {
     found
 }
 
-fn files_in(dir: &Path, out: &mut Vec<PathBuf>) -> io::Result<()> {
+pub(crate) fn files_in(dir: &Path, out: &mut Vec<PathBuf>) -> io::Result<()> {
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
         let kind = entry.file_type()?;
@@ -100,7 +100,7 @@ pub fn pack(azahar: &Path) -> io::Result<Option<Vec<u8>>> {
     zip_files(&save_files(azahar)?)
 }
 
-fn zip_files(files: &[(String, Vec<u8>)]) -> io::Result<Option<Vec<u8>>> {
+pub(crate) fn zip_files(files: &[(String, Vec<u8>)]) -> io::Result<Option<Vec<u8>>> {
     if files.is_empty() {
         return Ok(None);
     }

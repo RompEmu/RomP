@@ -59,6 +59,7 @@ mod store;
 mod sync;
 mod updates;
 mod versions;
+mod vita_saves;
 mod vulkan;
 mod whats_new;
 mod xemu;
