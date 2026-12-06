@@ -10,8 +10,9 @@ pub struct LoadedRom {
 
 /// Cores that boot a game from inside a zip. Others that list zips, such as Atari800,
 /// Caprice32 and Fuse, open one but don't start what's in it, so they get it unpacked.
-const OPENS_ZIPS: [&str; 7] = [
+const OPENS_ZIPS: [&str; 8] = [
     "fbneo",
+    "vita3k",
     "dosbox_pure",
     "puae",
     "vice_x64sc",
@@ -723,6 +724,11 @@ fn is_running(pid: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn vita3k_opens_its_own_zips() {
+        assert!(opens_zips(Path::new("/c/vita3k/vita3k_libretro.dylib")));
+    }
 
     #[test]
     fn the_largest_rom_in_a_7z_is_loaded() {

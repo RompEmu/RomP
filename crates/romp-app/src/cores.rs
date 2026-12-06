@@ -5,6 +5,12 @@ use std::path::PathBuf;
 pub const BUILDBOT: &str = "https://buildbot.libretro.com/nightly";
 pub const ARMSX2_RELEASE: &str = "https://github.com/RompEmu/ARMSX2/releases/latest/download";
 const ARMSX2_ASSET: &str = "armsx2_libretro-macos-arm64.zip";
+/// libretro's buildbot has no macOS build of Vita3K, so RomP builds its own.
+#[cfg(target_os = "macos")]
+pub const VITA3K_RELEASE: &str =
+    "https://github.com/RompEmu/vita3k-libretro/releases/latest/download";
+#[cfg(target_os = "macos")]
+const VITA3K_ASSET: &str = "vita3k_libretro-macos-arm64.zip";
 pub const FAKE08_RELEASE: &str = "https://github.com/RompEmu/fake-08/releases/latest/download";
 #[cfg(target_os = "macos")]
 const FAKE08_ASSET: &str = "fake08_libretro-macos-arm64.zip";
@@ -26,6 +32,7 @@ const fn core(id: &'static str, name: &'static str, lib: &'static str, jit: bool
 }
 
 const ARMSX2: CoreInfo = core("armsx2", "ARMSX2", "armsx2_libretro", true);
+const VITA3K: CoreInfo = core("vita3k", "Vita3K", "vita3k_libretro", true);
 const FAKE08: CoreInfo = core("fake08", "FAKE-08", "fake08_libretro", false);
 const MEDNAFEN_PSX_HW: CoreInfo = core(
     "mednafen_psx_hw",
@@ -37,7 +44,14 @@ const SWANSTATION: CoreInfo = core("swanstation", "SwanStation", "swanstation_li
 
 /// Cores the libretro buildbot doesn't build, published from RompEmu's own forks:
 /// (core, where its releases are, this computer's file).
-const RELEASED: [(&CoreInfo, &str, &str); 2] = [
+#[cfg(target_os = "macos")]
+const RELEASED: &[(&CoreInfo, &str, &str)] = &[
+    (&ARMSX2, ARMSX2_RELEASE, ARMSX2_ASSET),
+    (&FAKE08, FAKE08_RELEASE, FAKE08_ASSET),
+    (&VITA3K, VITA3K_RELEASE, VITA3K_ASSET),
+];
+#[cfg(not(target_os = "macos"))]
+const RELEASED: &[(&CoreInfo, &str, &str)] = &[
     (&ARMSX2, ARMSX2_RELEASE, ARMSX2_ASSET),
     (&FAKE08, FAKE08_RELEASE, FAKE08_ASSET),
 ];
@@ -277,6 +291,7 @@ static CORES: &[(&[&str], CoreInfo)] = &[
         core("azahar", "Azahar", "azahar_libretro", true),
     ),
     (&["ps2"], PS2),
+    (&["psvita"], VITA3K),
     (
         &["ngc", "wii"],
         core("dolphin", "Dolphin", "dolphin_libretro", true),
@@ -345,7 +360,7 @@ const NINTENDO: [&str; 13] = [
 /// FAKE-08 offers save states, but upstream turned off saving the cart's Lua state, so one
 /// brings back only the screen and memory while the game carries on where it was.
 pub fn saves_states(core_id: &str) -> bool {
-    core_id != FAKE08.id
+    core_id != FAKE08.id && core_id != VITA3K.id
 }
 
 pub fn resumes_reliably(core_id: &str) -> bool {
@@ -388,7 +403,7 @@ const fn vulkan_core(
 
 // These draw through Vulkan where this computer has a working Vulkan device, which on
 // macOS is the bundled MoltenVK.
-const VULKAN_CORES: [VulkanCore; 8] = [
+const VULKAN_CORES: [VulkanCore; 9] = [
     VulkanCore {
         needs_surface: true,
         ..vulkan_core("dolphin", &[])
@@ -407,6 +422,7 @@ const VULKAN_CORES: [VulkanCore; 8] = [
     vulkan_core("swanstation", &[("swanstation_GPU_Renderer", "Vulkan")]),
     // Its OpenGL renderer needs 4.3, which macOS doesn't have.
     vulkan_core("azahar", &[("citra_graphics_api", "Vulkan")]),
+    vulkan_core("vita3k", &[]),
 ];
 
 fn vulkan_options(core_id: &str) -> Option<&'static [(&'static str, &'static str)]> {
@@ -905,6 +921,19 @@ mod tests {
         assert!(!splits_screens("snes9x"));
         assert_eq!(bottom_inset("azahar"), 0.1);
         assert_eq!(bottom_inset("melondsds"), 0.0);
+    }
+
+    #[test]
+    fn ps_vita_plays_on_vita3k() {
+        let core = core_for_platform("psvita").unwrap();
+        assert_eq!((core.id, core.lib), ("vita3k", "vita3k_libretro"));
+        assert!(!saves_states("vita3k"));
+        assert_eq!(released(core).is_some(), cfg!(target_os = "macos"));
+        let vulkan = VULKAN_CORES
+            .iter()
+            .find(|core| core.id == "vita3k")
+            .unwrap();
+        assert!(vulkan.options.is_empty());
     }
 
     #[test]

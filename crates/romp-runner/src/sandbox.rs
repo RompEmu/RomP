@@ -3,8 +3,10 @@ use std::path::{Path, PathBuf};
 /// Cores that write into the system folder keep their data in a subfolder, so the sandbox can
 /// let them write there without opening the whole folder: (core id, subfolder). The PS2
 /// emulators' folder also holds the BIOS from RomM, so only the cache inside it is opened, and
-/// Mupen64Plus-Next writes its game settings to its folder at every start.
-const SYSTEM_CACHE_DIRS: [(&str, &str); 4] = [
+/// Mupen64Plus-Next writes its game settings to its folder at every start, and Vita3K its
+/// installed system software, shader cache and settings.
+const SYSTEM_CACHE_DIRS: [(&str, &str); 5] = [
+    ("vita3k", "vita3k"),
     ("swanstation", "swanstation"),
     ("armsx2", "pcsx2/cache"),
     ("pcsx2", "pcsx2/cache"),
@@ -584,15 +586,28 @@ mod folder_tests {
     #[test]
     fn a_run_closes_every_folder_another_core_may_write_to() {
         let closed = closed_system_dirs(&run_of("/c/snes9x/snes9x_libretro.so"));
-        for folder in ["swanstation", "pcsx2/cache", "Mupen64plus", "dosbox_pure"] {
+        for folder in [
+            "swanstation",
+            "pcsx2/cache",
+            "Mupen64plus",
+            "dosbox_pure",
+            "vita3k",
+        ] {
             assert!(closed.contains(&Path::new("/s").join(folder)), "{folder}");
         }
-        assert_eq!(closed.len(), 4);
+        assert_eq!(closed.len(), 5);
 
         let ps2 = closed_system_dirs(&run_of("/c/armsx2/armsx2_libretro.dylib"));
         assert!(!ps2.contains(&Path::new("/s").join("pcsx2/cache")));
         assert!(ps2.contains(&Path::new("/s").join("Mupen64plus")));
-        assert_eq!(ps2.len(), 3);
+        assert_eq!(ps2.len(), 4);
+    }
+
+    #[test]
+    fn vita3k_writes_its_own_system_folder_and_no_one_elses() {
+        let vita = run_of("/c/vita3k/vita3k_libretro.dylib");
+        assert_eq!(writable_system_dir(&vita), Some(PathBuf::from("/s/vita3k")));
+        assert!(!closed_system_dirs(&vita).contains(&PathBuf::from("/s/vita3k")));
     }
 
     #[test]
