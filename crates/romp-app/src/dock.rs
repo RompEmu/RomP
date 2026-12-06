@@ -19,36 +19,39 @@ pub fn set_icon() {
 #[cfg(not(target_os = "macos"))]
 pub fn set_icon() {}
 
-/// Sends Quit from the app menu and Cmd+Q through `ask`, as winit lets AppKit end the process
-/// at once, before RomP can wait for saves or keep its window's place.
+/// AppKit's answer to quitting: now, or not while saves are syncing. Cancelling every time
+/// would also call off the user's log out or shut down.
+pub fn terminate_reply(quits: bool) -> usize {
+    usize::from(quits)
+}
+
+/// Asks `ask` before Quit from the app menu or Cmd+Q ends RomP, as winit lets AppKit end the
+/// process at once, before RomP can wait for saves or keep its window's place. `ask` says
+/// whether RomP may quit now.
 #[cfg(target_os = "macos")]
-pub fn route_quit(ask: fn()) {
+pub fn route_quit(ask: fn() -> bool) {
     use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
     use objc2::{msg_send, sel, MainThreadMarker};
     use objc2_app_kit::NSApplication;
     use std::sync::OnceLock;
 
-    static ASK: OnceLock<fn()> = OnceLock::new();
-    const CANCEL: usize = 0;
+    static ASK: OnceLock<fn() -> bool> = OnceLock::new();
 
     extern "C-unwind" fn should_terminate(_: *mut AnyObject, _: Sel, _: *mut AnyObject) -> usize {
-        if let Some(ask) = ASK.get() {
-            ask();
-        }
-        CANCEL
+        terminate_reply(ASK.get().is_none_or(|ask| ask()))
     }
 
     let Some(mtm) = MainThreadMarker::new() else {
         return;
     };
-    if ASK.set(ask).is_err() {
-        return;
-    }
     let app = NSApplication::sharedApplication(mtm);
     let delegate: *mut AnyObject = unsafe { msg_send![&app, delegate] };
     let Some(delegate) = (unsafe { delegate.as_ref() }) else {
         return;
     };
+    if ASK.set(ask).is_err() {
+        return;
+    }
     let class: *const AnyClass = delegate.class();
     let imp: Imp = unsafe {
         std::mem::transmute::<extern "C-unwind" fn(*mut AnyObject, Sel, *mut AnyObject) -> usize, Imp>(
@@ -66,4 +69,13 @@ pub fn route_quit(ask: fn()) {
 }
 
 #[cfg(not(target_os = "macos"))]
-pub fn route_quit(_: fn()) {}
+pub fn route_quit(_: fn() -> bool) {}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn appkit_quits_at_once_unless_saves_are_syncing() {
+        assert_eq!(super::terminate_reply(true), 1, "NSTerminateNow");
+        assert_eq!(super::terminate_reply(false), 0, "NSTerminateCancel");
+    }
+}

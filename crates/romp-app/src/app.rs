@@ -358,14 +358,15 @@ pub fn run() -> anyhow::Result<Option<std::path::PathBuf>> {
         with_controller(|c| c.save_session());
         slint::CloseRequestResponse::HideWindow
     });
-    fn quit_asked() {
-        slint::Timer::single_shot(Duration::ZERO, || {
-            with_controller(|c| {
-                if c.may_quit() {
-                    let _ = slint::quit_event_loop();
-                }
-            });
+    fn quit_asked() -> bool {
+        let mut quits = true;
+        with_controller(|c| {
+            quits = c.may_quit();
+            if quits {
+                c.save_session();
+            }
         });
+        quits
     }
     ui.on_quit_now(|| {
         let _ = slint::quit_event_loop();
