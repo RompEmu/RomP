@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
-"PO-Revision-Date: 2026-12-04 19:21\n"
+"PO-Revision-Date: 2026-12-06 13:59\n"
 "Last-Translator: \n"
 "Language-Team: French\n"
 "Language: fr_FR\n"
@@ -260,12 +260,32 @@ msgid "Refresh library"
 msgstr "Rafraîchir la bibliothèque"
 
 #: crates/romp-app/ui/app.slint
+msgid "Downloading RomP {}… {}%"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Installing RomP {}…"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "RomP {} is available. Run “brew upgrade romp” to update."
 msgstr "RomP {} est disponible. Exécutez “brew upgrade romp” pour mettre à jour."
 
 #: crates/romp-app/ui/app.slint
+msgid "RomP {} is available. Close the game to update."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "RomP {} is available. Update now?"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "RomP {} is available."
 msgstr "RomP {} est disponible."
+
+#: crates/romp-app/ui/app.slint
+msgid "Update"
+msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "Download"
@@ -717,6 +737,18 @@ msgstr "Rétablir les valeurs par défaut"
 #: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
 msgid "Done"
 msgstr "Terminé"
+
+#: crates/romp-app/ui/app.slint
+msgid "Syncing saves…"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "RomP quits when it's done."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Quit now"
+msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "What’s new in RomP {}"
