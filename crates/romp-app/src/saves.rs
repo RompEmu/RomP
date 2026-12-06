@@ -222,6 +222,7 @@ pub const SRAM_SLOT: &str = "autosave";
 pub const VARIANTS: &str = "files";
 const ARMSX2_CARD: &str = "pcsx2/memcards/Mcd001.ps2";
 const DOS_SAVE: &str = ".pure.zip";
+const AZAHAR_SAVE: &str = "azahar-saves.zip";
 // Both PS2 emulators write the same memory card format, so a card follows the game between them.
 const PS2_CARD_EMULATOR: &str = "pcsx2";
 
@@ -307,8 +308,22 @@ pub fn in_game_save(core_id: &str, dir: &Path, rom: Option<&Path>) -> (String, S
                 });
             (save, core_id.into())
         }
+        // Azahar keeps each game's saves as folders; RomP syncs them as one zip it packs.
+        "azahar" => (AZAHAR_SAVE.into(), core_id.into()),
         _ => (SRAM_FILE.into(), core_id.into()),
     }
+}
+
+/// The in-game save as it is now. Azahar's is packed from its folders first, so a game
+/// played since the last sync is seen.
+fn read_save(game: &GameSaves) -> io::Result<Vec<u8>> {
+    if game.save_emulator == "azahar" {
+        crate::azahar_saves::pack_into(
+            &game.dir.join(crate::azahar_saves::FOLDER),
+            &game.sram_path(),
+        )?;
+    }
+    std::fs::read(game.sram_path())
 }
 
 /// PS2 memory cards at the top of a save folder, newest first.
@@ -582,7 +597,12 @@ pub fn matching_server_save(
 }
 
 pub fn local_md5(game: &GameSaves) -> Option<String> {
-    std::fs::read(game.sram_path())
+    read_save(game)
+        .inspect_err(|e| {
+            if e.kind() != io::ErrorKind::NotFound {
+                tracing::warn!("reading {}'s save: {e}", game.title);
+            }
+        })
         .ok()
         .map(|b| content_hash(&b))
 }
@@ -656,8 +676,18 @@ pub fn install_download(game: &GameSaves, bytes: &[u8]) -> Result<SramOutcome, E
         return Ok(SramOutcome::InSync);
     }
     let io_err = |e: io::Error| Error::Decode(format!("could not write the save: {e}"));
+    let azahar =
+        (game.save_emulator == "azahar").then(|| game.dir.join(crate::azahar_saves::FOLDER));
+    if azahar.is_some() {
+        crate::azahar_saves::read_zip(bytes)
+            .map_err(|e| Error::Decode(format!("the 3DS save from RomM can't be used: {e}")))?;
+        let _ = read_save(game);
+    }
     let backup = backup(&game.dir, &game.save_file).map_err(io_err)?;
     replace_file(&game.sram_path(), bytes).map_err(io_err)?;
+    if let Some(azahar) = azahar {
+        crate::azahar_saves::unpack(&azahar, bytes).map_err(io_err)?;
+    }
     Ok(SramOutcome::Downloaded { backup })
 }
 
@@ -696,7 +726,7 @@ pub async fn sync_sram(
     game: &GameSaves,
     last_synced: Option<&InGameSaveRecord>,
 ) -> Result<SramOutcome, Error> {
-    let local = std::fs::read(game.sram_path()).ok();
+    let local = read_save(game).ok();
     let local_md5 = local.as_deref().map(content_hash);
     let listed = client
         .list_saves(game.rom_id, game.sram_slot(), device_id)
@@ -745,7 +775,7 @@ pub async fn resolve_sram(
 ) -> Result<SramOutcome, Error> {
     match keep {
         Keep::Local => {
-            let bytes = std::fs::read(game.sram_path())
+            let bytes = read_save(game)
                 .map_err(|e| Error::Decode(format!("could not read the save: {e}")))?;
             upload_sram(client, device_id, game, bytes, None, true).await?;
             Ok(SramOutcome::Uploaded)
@@ -778,6 +808,9 @@ pub fn games_with_saves(server_saves: &Path) -> Vec<i64> {
             || dir.join(ARMSX2_CARD).exists()
             || !memory_cards(dir).is_empty()
             || !newest_ending(dir, DOS_SAVE).is_empty()
+            || dir.join(AZAHAR_SAVE).exists()
+            || crate::azahar_saves::pack(&dir.join(crate::azahar_saves::FOLDER))
+                .is_ok_and(|zip| zip.is_some())
             || has_states(dir)
             || crate::cores::all_cores().any(|core| has_states(&dir.join(core.id)))
     };
@@ -1471,6 +1504,113 @@ mod tests {
             in_game_save("dosbox_pure", dir.path(), Some(rom)).0,
             "Strike Commander (CD).pure.zip"
         );
+    }
+
+    const AZAHAR_SAVE: &str =
+        "Azahar/sdmc/Nintendo 3DS/0000/0000/title/00040000/00055d00/data/00000001/main";
+
+    fn azahar_game(dir: &Path) -> GameSaves {
+        let (save_file, save_emulator) = in_game_save("azahar", dir, None);
+        GameSaves {
+            rom_id: 7,
+            dir: dir.to_path_buf(),
+            title: "Ocarina".into(),
+            emulator: "azahar".into(),
+            save_file,
+            save_emulator,
+            variant: None,
+            states_core: None,
+        }
+    }
+
+    fn put(dir: &Path, name: &str, body: &[u8]) {
+        let path = dir.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, body).unwrap();
+    }
+
+    fn azahar_zip(body: &[u8]) -> Vec<u8> {
+        let from = tempfile::tempdir().unwrap();
+        put(from.path(), AZAHAR_SAVE, body);
+        crate::azahar_saves::pack(&from.path().join("Azahar"))
+            .unwrap()
+            .unwrap()
+    }
+
+    #[test]
+    fn azahar_saves_sync_as_one_zip() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(
+            in_game_save("azahar", dir.path(), None),
+            ("azahar-saves.zip".into(), "azahar".into())
+        );
+        assert_eq!(azahar_game(dir.path()).remote_sram_name(), "Ocarina.zip");
+    }
+
+    #[test]
+    fn a_3ds_save_made_while_playing_is_seen() {
+        let dir = tempfile::tempdir().unwrap();
+        let game = azahar_game(dir.path());
+        assert_eq!(local_md5(&game), None);
+        put(dir.path(), AZAHAR_SAVE, b"played");
+        assert!(local_md5(&game).is_some());
+        assert!(dir.path().join("azahar-saves.zip").exists());
+    }
+
+    #[test]
+    fn an_unchanged_azahar_save_is_in_sync() {
+        let dir = tempfile::tempdir().unwrap();
+        let game = azahar_game(dir.path());
+        put(dir.path(), AZAHAR_SAVE, b"played");
+        let first = local_md5(&game);
+        let later = SystemTime::now() + std::time::Duration::from_secs(3600);
+        std::fs::File::options()
+            .write(true)
+            .open(dir.path().join(AZAHAR_SAVE))
+            .unwrap()
+            .set_modified(later)
+            .unwrap();
+        assert_eq!(local_md5(&game), first);
+        put(dir.path(), AZAHAR_SAVE, b"played more");
+        assert_ne!(local_md5(&game), first);
+    }
+
+    #[test]
+    fn a_downloaded_3ds_save_is_unpacked_for_azahar() {
+        let dir = tempfile::tempdir().unwrap();
+        let game = azahar_game(dir.path());
+        put(dir.path(), AZAHAR_SAVE, b"old");
+        local_md5(&game);
+        install_download(&game, &azahar_zip(b"new")).unwrap();
+        assert_eq!(std::fs::read(dir.path().join(AZAHAR_SAVE)).unwrap(), b"new");
+        assert_eq!(local_md5(&game), Some(content_hash(&azahar_zip(b"new"))));
+    }
+
+    #[test]
+    fn a_bad_3ds_download_changes_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let game = azahar_game(dir.path());
+        put(dir.path(), AZAHAR_SAVE, b"mine");
+        let before = local_md5(&game);
+        let mut out = io::Cursor::new(Vec::new());
+        let mut zip = zip::ZipWriter::new(&mut out);
+        zip.start_file("../escaped", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        io::Write::write_all(&mut zip, b"x").unwrap();
+        zip.finish().unwrap();
+        assert!(install_download(&game, &out.into_inner()).is_err());
+        assert_eq!(
+            std::fs::read(dir.path().join(AZAHAR_SAVE)).unwrap(),
+            b"mine"
+        );
+        assert_eq!(local_md5(&game), before);
+    }
+
+    #[test]
+    fn games_with_only_a_3ds_save_count_as_having_saves() {
+        let root = tempfile::tempdir().unwrap();
+        put(&root.path().join("9"), AZAHAR_SAVE, b"save");
+        assert_eq!(games_with_saves(root.path()), [9]);
     }
 
     #[test]

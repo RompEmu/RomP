@@ -165,6 +165,21 @@ pub fn remove_installed(azahar: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// Frees the space a deleted game's CIA installs took, for the game and each file it was
+/// started with. Its saves stay.
+pub fn remove_installed_for_game(save_dir: &Path) {
+    let variants = std::fs::read_dir(save_dir.join(crate::saves::VARIANTS))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path());
+    for game in std::iter::once(save_dir.to_path_buf()).chain(variants) {
+        if let Err(e) = remove_installed(&game.join(FOLDER)) {
+            tracing::warn!("removing installed 3DS games in {}: {e}", game.display());
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -308,6 +323,22 @@ mod tests {
         put(&azahar, SAVE, b"played");
         pack_into(&azahar, &zip).unwrap();
         assert_ne!(std::fs::metadata(&zip).unwrap().modified().unwrap(), past);
+    }
+
+    #[test]
+    fn deleting_a_game_frees_every_installed_copy_of_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let variant = dir.path().join(crate::saves::VARIANTS).join("Disc");
+        for game in [dir.path(), variant.as_path()] {
+            put(&game.join(FOLDER), SAVE, b"save");
+            put(&game.join(FOLDER), INSTALLED, b"game");
+        }
+        remove_installed_for_game(dir.path());
+        for game in [dir.path(), variant.as_path()] {
+            assert!(game.join(FOLDER).join(SAVE).exists());
+            assert!(!game.join(FOLDER).join(INSTALLED).exists());
+        }
+        remove_installed_for_game(&dir.path().join("never played"));
     }
 
     #[test]
