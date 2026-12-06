@@ -343,6 +343,10 @@ msgid "Couldn't update the game's status: {e}."
 msgstr ""
 
 #: crates/romp-app/src/app/save_sync.rs
+msgid "{} games"
+msgstr ""
+
+#: crates/romp-app/src/app/save_sync.rs
 msgid "unknown"
 msgstr ""
 
@@ -688,6 +692,18 @@ msgstr ""
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Couldn't create the collection: {e}."
+msgstr ""
+
+#: crates/romp-app/src/app/collections.rs
+msgid "Couldn't get your save from RomM"
+msgstr ""
+
+#: crates/romp-app/src/app/collections.rs
+msgid "Play with the save on this computer? It may be older than the one on RomM."
+msgstr ""
+
+#: crates/romp-app/src/app/collections.rs
+msgid "Play"
 msgstr ""
 
 #: crates/romp-app/src/app/collections.rs

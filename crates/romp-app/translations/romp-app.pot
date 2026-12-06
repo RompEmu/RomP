@@ -773,6 +773,18 @@ msgid "Done"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+msgid "Syncing saves…"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "RomP quits when it's done."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Quit now"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "What’s new in RomP {}"
 msgstr ""
 

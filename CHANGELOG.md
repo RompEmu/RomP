@@ -6,6 +6,8 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- Saves that fail to reach RomM are tried again until they do, every few minutes and the next time RomP starts, also after quitting in the middle of a sync. Quitting while a save is uploading waits for it, showing which game is syncing, with a button to quit at once.
+- When RomM answers but your save can't be fetched before a game, RomP asks before playing with the save on this computer instead of starting quietly. Offline, games still start straight away.
 - Nintendo 3DS games play, on Azahar, CIAs included. Like the DS, the two screens open in two windows, and the mouse touches the bottom one. In-game saves sync with RomM: each game's saves go up as one zip and come back down on your other computers. Games still encrypted don't play: Azahar says they must be decrypted first.
 - RomP can update itself when you downloaded it from GitHub, as the Mac zip, the Windows zip or the AppImage. When a new version is out, it asks first: Update downloads it, checks it against GitHub's checksum, puts it in place and restarts RomP. On a Mac, an update that isn't signed by me and notarized by Apple isn't installed. RomP installed with Homebrew, a .deb, an .rpm or the .tar.gz, or in a folder it can't change, still just says a new version is out.
 - The AppImage can also be updated by AppImageUpdate, Gear Lever and other AppImage tools, which download only what changed. The nightly AppImage updates to the next nightly.
