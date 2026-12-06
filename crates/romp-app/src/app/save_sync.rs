@@ -32,6 +32,33 @@ pub(super) fn stays_queued(result: &Result<SramOutcome, Error>) -> bool {
     result.as_ref().err().is_some_and(retry_later)
 }
 
+/// The saves being synced right now, by the title of the game they belong to.
+#[derive(Default)]
+pub(super) struct Syncs {
+    next: u64,
+    running: std::collections::BTreeMap<u64, String>,
+}
+
+impl Syncs {
+    pub(super) fn begin(&mut self, title: String) -> u64 {
+        self.next += 1;
+        self.running.insert(self.next, title);
+        self.next
+    }
+
+    pub(super) fn end(&mut self, token: u64) {
+        self.running.remove(&token);
+    }
+
+    pub(super) fn titles(&self) -> Vec<String> {
+        self.running.values().cloned().collect()
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.running.is_empty()
+    }
+}
+
 pub(super) fn conflict_text(conflict: &SramConflict) -> String {
     let when = |t: &Option<String>| {
         t.as_deref()
@@ -264,10 +291,18 @@ impl Controller {
         let id = detail.id;
         store.lock().unwrap().add_pending(id);
         self.syncing_game.set(Some(id));
+        let token = self.syncs.borrow_mut().begin(detail.title.clone());
         self.shared.rt.spawn(async move {
             let result = sync_game(&client, &store, &device, &game, version.as_deref()).await;
-            on_ui(move |c| c.after_play_synced(id, result));
+            on_ui(move |c| {
+                c.after_play_synced(id, result);
+                c.sync_ended(token);
+            });
         });
+    }
+
+    pub(super) fn sync_ended(&self, token: u64) {
+        self.syncs.borrow_mut().end(token);
     }
 
     fn after_play_synced(&self, id: i64, result: Result<SramOutcome, Error>) {
@@ -299,7 +334,8 @@ impl Controller {
     pub(super) fn sync_pending(&self) {
         let busy = self.running.borrow().is_some()
             || self.preparing.get()
-            || self.syncing_game.get().is_some();
+            || self.syncing_game.get().is_some()
+            || !self.syncs.borrow().is_empty();
         let (Some(client), Some(device)) = (self.client.borrow().clone(), self.sync_device())
         else {
             return;
@@ -315,12 +351,13 @@ impl Controller {
                 .filter_map(|id| store.game(id))
                 .collect()
         };
-        let jobs: Vec<(GameSaves, Option<String>)> = details
+        let jobs: Vec<(GameSaves, Option<String>, u64)> = details
             .iter()
             .filter_map(|detail| self.game_saves(detail))
             .map(|game| {
                 let version = self.shared.store.lock().unwrap().get(&version_key(&game));
-                (game, version)
+                let token = self.syncs.borrow_mut().begin(game.title.clone());
+                (game, version, token)
             })
             .collect();
         if jobs.is_empty() {
@@ -328,7 +365,7 @@ impl Controller {
         }
         let store: Arc<Mutex<Store>> = self.shared.store.clone();
         self.shared.rt.spawn(async move {
-            for (game, version) in jobs {
+            for (game, version, token) in jobs {
                 let result = sync_game(&client, &store, &device, &game, version.as_deref()).await;
                 if let Err(e) = &result {
                     tracing::warn!("pending save sync for {}: {e}", game.rom_id);
@@ -336,6 +373,7 @@ impl Controller {
                 if !stays_queued(&result) {
                     store.lock().unwrap().remove_pending(game.rom_id);
                 }
+                on_ui(move |c| c.sync_ended(token));
             }
         });
     }
@@ -344,6 +382,20 @@ impl Controller {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_retry_waits_while_anything_syncs() {
+        let mut syncs = Syncs::default();
+        assert!(syncs.is_empty());
+        let a = syncs.begin("Super Metroid".into());
+        let b = syncs.begin("Doom".into());
+        assert_eq!(syncs.titles(), ["Super Metroid", "Doom"]);
+        syncs.end(a);
+        assert!(!syncs.is_empty());
+        syncs.end(b);
+        syncs.end(b);
+        assert!(syncs.is_empty());
+    }
 
     #[test]
     fn only_failures_a_retry_can_fix_stay_queued() {

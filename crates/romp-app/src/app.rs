@@ -43,6 +43,7 @@ use tr::tr;
 
 const PARALLEL_DOWNLOADS: usize = 6;
 const OFFLINE_RETRY: Duration = Duration::from_secs(60);
+const SAVE_RETRY: Duration = Duration::from_secs(5 * 60);
 const RESTORE_SCROLL_FOR: Duration = Duration::from_secs(3);
 const SORT_KEY: &str = "sort";
 
@@ -121,6 +122,8 @@ struct Controller {
     other_save: RefCell<Option<(i64, crate::saves::OtherSave)>>,
     playing: RefCell<Option<crate::store::GameDetail>>,
     syncing_game: Cell<Option<i64>>,
+    syncs: RefCell<save_sync::Syncs>,
+    save_retry: Timer,
     /// The game to play again without Vulkan once it has closed, and the emulator when OpenGL
     /// is only being tried.
     graphics_retry: Cell<Option<(i64, Option<&'static str>)>>,
@@ -266,6 +269,8 @@ pub fn run() -> anyhow::Result<Option<std::path::PathBuf>> {
         other_save: RefCell::new(None),
         playing: RefCell::new(None),
         syncing_game: Cell::new(None),
+        syncs: RefCell::default(),
+        save_retry: Timer::default(),
         graphics_retry: Cell::new(None),
         played_slot: Cell::new(None),
         opengl_trial: Cell::new(None),
@@ -514,6 +519,13 @@ impl Controller {
     }
 
     fn start(&self) {
+        self.save_retry.start(TimerMode::Repeated, SAVE_RETRY, || {
+            with_controller(|c| {
+                if !c.offline.get() {
+                    c.sync_pending();
+                }
+            });
+        });
         self.send_pending_unlocks();
         if let Some(install) = self.update_install.clone() {
             self.shared
