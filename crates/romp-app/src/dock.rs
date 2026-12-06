@@ -21,6 +21,7 @@ pub fn set_icon() {}
 
 /// AppKit's answer to quitting: now, or not while saves are syncing. Cancelling every time
 /// would also call off the user's log out or shut down.
+#[cfg(any(target_os = "macos", test))]
 pub fn terminate_reply(quits: bool) -> usize {
     usize::from(quits)
 }
