@@ -54,6 +54,7 @@ mod session;
 mod shading;
 mod slots;
 mod smoke;
+mod state_names;
 mod storage;
 mod store;
 mod sync;
