@@ -449,6 +449,21 @@ pub fn reads_zipped_disks(core_id: &str) -> bool {
     core_id == "puae"
 }
 
+/// Emulators that stack two screens in one frame, which RomP shows in two windows.
+pub fn splits_screens(core_id: &str) -> bool {
+    matches!(core_id, "melondsds" | "azahar")
+}
+
+/// The part of the frame's width beside the bottom screen on each side: the 3DS bottom
+/// screen is 320 wide, centred under the 400-wide top one.
+pub fn bottom_inset(core_id: &str) -> f32 {
+    if core_id == "azahar" {
+        0.1
+    } else {
+        0.0
+    }
+}
+
 pub fn uses_mouse(core_id: &str) -> bool {
     matches!(core_id, "puae" | "dosbox_pure" | "hatari")
 }
@@ -882,6 +897,14 @@ mod tests {
                 ("azahar", "azahar_libretro", true)
             );
         }
+    }
+
+    #[test]
+    fn two_screen_systems_split_and_the_3ds_bottom_one_is_narrower() {
+        assert!(splits_screens("melondsds") && splits_screens("azahar"));
+        assert!(!splits_screens("snes9x"));
+        assert_eq!(bottom_inset("azahar"), 0.1);
+        assert_eq!(bottom_inset("melondsds"), 0.0);
     }
 
     #[test]

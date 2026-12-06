@@ -133,11 +133,14 @@ pub fn run(
     vulkan: bool,
     smoke: Option<PathBuf>,
 ) -> anyhow::Result<()> {
-    let states = core
+    let core_id = core
         .file_stem()
         .and_then(|s| s.to_str())
         .and_then(|s| s.strip_suffix("_libretro"))
-        .is_none_or(crate::cores::saves_states);
+        .map(str::to_owned);
+    let states = core_id.as_deref().is_none_or(crate::cores::saves_states);
+    // Played as RomP plays it, except in a smoke test, which checks the emulator on its own.
+    let as_romp = core_id.as_deref().filter(|_| smoke.is_none());
     let (smoke, outcome) = match smoke {
         Some(dir) => {
             let (mut smoke, outcome) =
@@ -181,9 +184,9 @@ pub fn run(
             install_system: false,
             graphics_failed: None,
             first_frame: Box::new(|| {}),
-            options: Vec::new(),
-            split_screens: false,
-            bottom_inset: 0.0,
+            options: as_romp.map_or_else(Vec::new, |id| crate::cores::default_options(id, vulkan)),
+            split_screens: as_romp.is_some_and(crate::cores::splits_screens),
+            bottom_inset: as_romp.map_or(0.0, crate::cores::bottom_inset),
             gamepads: Rc::new(RefCell::new(Gamepads::new())),
             players: Rc::default(),
             prefs: Preferences::default(),
