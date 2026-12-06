@@ -24,6 +24,12 @@ struct Release {
 struct Manifest {
     version: String,
     exe: String,
+    /// The installed asset's published digest. Missing in manifests written before updates.
+    #[serde(default)]
+    digest: Option<String>,
+    /// When GitHub was last asked for a newer build, in seconds since the Unix epoch.
+    #[serde(default)]
+    checked: u64,
 }
 
 /// An emulator Romp downloads from its GitHub releases and starts as its own program.
@@ -74,7 +80,8 @@ impl Emulator {
                 name
             ));
         }
-        let version_dir = self.dir.join(&release.tag_name);
+        let digest = asset.digest.clone().unwrap_or_default();
+        let version_dir = self.dir.join(build_dir(&release.tag_name, &digest));
         let file = asset.name.clone();
         let dir = version_dir.clone();
         tokio::task::spawn_blocking(move || unpack(&bytes, &dir, &file))
@@ -89,6 +96,8 @@ impl Emulator {
             ));
         }
         let manifest = Manifest {
+            digest: Some(digest),
+            checked: unix_secs(std::time::SystemTime::now()),
             version: release.tag_name.clone(),
             exe: exe
                 .strip_prefix(&self.dir)
@@ -101,7 +110,34 @@ impl Emulator {
             serde_json::to_vec_pretty(&manifest).expect("manifest json"),
         )
         .map_err(|e| e.to_string())?;
+        remove_old_builds(&self.dir, &version_dir);
         Ok(exe)
+    }
+}
+
+fn unix_secs(time: std::time::SystemTime) -> u64 {
+    time.duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// A folder per build rather than per tag: a rolling release keeps its tag, and the build in
+/// use must not be unpacked over.
+fn build_dir(tag: &str, digest: &str) -> String {
+    let hex = digest.strip_prefix("sha256:").unwrap_or(digest);
+    format!("{tag}-{}", &hex[..hex.len().min(12)])
+}
+
+/// Folders only: files beside the builds, like xemu's hard disk template, are kept.
+fn remove_old_builds(dir: &Path, keep: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for path in entries.filter_map(Result::ok).map(|e| e.path()) {
+        if path.is_dir() && path != keep {
+            if let Err(e) = std::fs::remove_dir_all(&path) {
+                tracing::warn!("could not remove the old build {}: {e}", path.display());
+            }
+        }
     }
 }
 
@@ -268,6 +304,76 @@ pub fn launch(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use wiremock::matchers::path;
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    fn test_emulator(dir: &Path) -> Emulator {
+        Emulator {
+            name: "Emu",
+            dir: dir.to_path_buf(),
+            pick: |assets| assets.first(),
+            exe_in: |dir, asset| dir.join(asset),
+        }
+    }
+
+    async fn release_server(tag: &str, bytes: &'static [u8]) -> MockServer {
+        let server = MockServer::start().await;
+        let release = serde_json::json!({
+            "tag_name": tag,
+            "assets": [{
+                "name": "emu.AppImage",
+                "browser_download_url": format!("{}/emu.AppImage", server.uri()),
+                "digest": format!("sha256:{}", crate::cores::sha256_hex(bytes)),
+            }],
+        });
+        Mock::given(path("/releases"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(release))
+            .mount(&server)
+            .await;
+        Mock::given(path("/emu.AppImage"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(bytes))
+            .mount(&server)
+            .await;
+        server
+    }
+
+    fn build_dirs(dir: &Path) -> usize {
+        std::fs::read_dir(dir)
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|e| e.path().is_dir())
+            .count()
+    }
+
+    #[tokio::test]
+    async fn an_update_installs_beside_and_removes_older_builds() {
+        let dir = tempfile::tempdir().unwrap();
+        let emu = test_emulator(dir.path());
+        let http = reqwest::Client::new();
+        let one = release_server("continuous", b"one").await;
+        let old = emu
+            .install(&http, &format!("{}/releases", one.uri()))
+            .await
+            .unwrap();
+        std::fs::write(dir.path().join("xbox_hdd.qcow2"), b"disk").unwrap();
+        let two = release_server("continuous", b"two").await;
+        let exe = emu
+            .install(&http, &format!("{}/releases", two.uri()))
+            .await
+            .unwrap();
+        assert_ne!(
+            old.parent(),
+            exe.parent(),
+            "a rolling release gets a new folder"
+        );
+        assert_eq!(std::fs::read(&exe).unwrap(), b"two");
+        assert_eq!(emu.installed(), Some(exe));
+        assert_eq!(build_dirs(dir.path()), 1, "only the new build is kept");
+        assert_eq!(
+            std::fs::read(dir.path().join("xbox_hdd.qcow2")).unwrap(),
+            b"disk"
+        );
+    }
 
     #[test]
     fn a_download_must_match_the_digest_github_published() {

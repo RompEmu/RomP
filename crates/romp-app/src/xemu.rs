@@ -593,7 +593,11 @@ mod tests {
             .install(&reqwest::Client::new(), &format!("{}/latest", server.uri()))
             .await
             .unwrap();
-        assert_eq!(exe, dir.path().join("v0.9.0/xemu.app/Contents/MacOS/xemu"));
+        let build = exe.strip_prefix(dir.path()).unwrap();
+        assert!(build
+            .to_string_lossy()
+            .ends_with("/xemu.app/Contents/MacOS/xemu"));
+        assert!(build.to_string_lossy().starts_with("v0.9.0-"));
         assert_eq!(xemu.installed(), Some(exe));
     }
 
