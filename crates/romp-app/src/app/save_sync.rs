@@ -17,6 +17,21 @@ pub(super) struct PendingLaunch {
     pub conflict: SramConflict,
 }
 
+/// Whether a failed sync may work when tried again: RomM away, busy or briefly failing, or
+/// this device not signed in yet.
+pub(super) fn retry_later(e: &Error) -> bool {
+    match e {
+        Error::Unreachable | Error::Cancelled | Error::Unauthorized => true,
+        Error::Status(status) => *status >= 500 || matches!(status, 408 | 429),
+        Error::Decode(_) | Error::Conflict => false,
+    }
+}
+
+/// Whether a game stays queued after a sync: a conflict is asked about at the next play.
+pub(super) fn stays_queued(result: &Result<SramOutcome, Error>) -> bool {
+    result.as_ref().err().is_some_and(retry_later)
+}
+
 pub(super) fn conflict_text(conflict: &SramConflict) -> String {
     let when = |t: &Option<String>| {
         t.as_deref()
@@ -247,6 +262,7 @@ impl Controller {
         let store = self.shared.store.clone();
         let version = identity.map(|(_, v)| v);
         let id = detail.id;
+        store.lock().unwrap().add_pending(id);
         self.syncing_game.set(Some(id));
         self.shared.rt.spawn(async move {
             let result = sync_game(&client, &store, &device, &game, version.as_deref()).await;
@@ -256,13 +272,16 @@ impl Controller {
 
     fn after_play_synced(&self, id: i64, result: Result<SramOutcome, Error>) {
         self.syncing_game.set(None);
+        if !stays_queued(&result) {
+            self.shared.store.lock().unwrap().remove_pending(id);
+        }
         let status = match result {
             Ok(SramOutcome::Conflict(_)) => {
                 tr!("The save here and the one on RomM differ. You'll be asked which to keep next time you play.")
             }
             Ok(_) => tr!("In-game save and save states synced."),
-            Err(Error::Unreachable) => {
-                self.shared.store.lock().unwrap().add_pending(id);
+            Err(e) if retry_later(&e) => {
+                tracing::info!("syncing saves for {id} again later: {e}");
                 tr!("Saves will sync when the server is reachable.")
             }
             Err(e) => {
@@ -310,13 +329,12 @@ impl Controller {
         let store: Arc<Mutex<Store>> = self.shared.store.clone();
         self.shared.rt.spawn(async move {
             for (game, version) in jobs {
-                match sync_game(&client, &store, &device, &game, version.as_deref()).await {
-                    Ok(_) => store.lock().unwrap().remove_pending(game.rom_id),
-                    Err(Error::Unreachable) => {}
-                    Err(e) => {
-                        tracing::warn!("pending save sync for {}: {e}", game.rom_id);
-                        store.lock().unwrap().remove_pending(game.rom_id);
-                    }
+                let result = sync_game(&client, &store, &device, &game, version.as_deref()).await;
+                if let Err(e) = &result {
+                    tracing::warn!("pending save sync for {}: {e}", game.rom_id);
+                }
+                if !stays_queued(&result) {
+                    store.lock().unwrap().remove_pending(game.rom_id);
                 }
             }
         });
@@ -326,6 +344,39 @@ impl Controller {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_failures_a_retry_can_fix_stay_queued() {
+        for e in [
+            Error::Unreachable,
+            Error::Status(500),
+            Error::Status(503),
+            Error::Status(408),
+            Error::Status(429),
+            Error::Cancelled,
+            Error::Unauthorized,
+        ] {
+            assert!(retry_later(&e), "{e:?}");
+        }
+        for e in [
+            Error::Status(400),
+            Error::Status(404),
+            Error::Status(413),
+            Error::Decode("bad zip".into()),
+            Error::Conflict,
+        ] {
+            assert!(!retry_later(&e), "{e:?}");
+        }
+        let conflict = SramConflict {
+            save_id: None,
+            server_updated_at: None,
+            local_updated_at: None,
+        };
+        assert!(!stays_queued(&Ok(SramOutcome::Uploaded)));
+        assert!(!stays_queued(&Ok(SramOutcome::Conflict(conflict))));
+        assert!(stays_queued(&Err(Error::Status(502))));
+        assert!(!stays_queued(&Err(Error::Status(403))));
+    }
 
     #[test]
     fn conflict_text_names_both_times() {
