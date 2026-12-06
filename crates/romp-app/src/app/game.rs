@@ -810,7 +810,7 @@ impl Controller {
             ui.set_game_status(tr!("RomP is updating. Play once it has restarted.").into());
             return;
         }
-        if self.syncing_game.get() == Some(detail.id) {
+        if self.syncing_game.get() == Some(detail.id) || self.syncs.borrow().syncing(detail.id) {
             ui.set_game_status(tr!("Still syncing your saves. Try again in a moment.").into());
             return;
         }

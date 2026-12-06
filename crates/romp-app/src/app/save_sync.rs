@@ -40,6 +40,12 @@ pub(super) fn retry_later(e: &Error) -> bool {
     }
 }
 
+/// Whether the queue goes on to the next game: not once RomM can't be reached, so quitting
+/// doesn't wait for one timeout per game.
+pub(super) fn keeps_retrying(result: &Result<SramOutcome, Error>) -> bool {
+    !matches!(result, Err(Error::Unreachable))
+}
+
 /// Whether a game stays queued after a sync: a conflict is asked about at the next play.
 pub(super) fn stays_queued(result: &Result<SramOutcome, Error>) -> bool {
     result.as_ref().err().is_some_and(retry_later)
@@ -49,14 +55,18 @@ pub(super) fn stays_queued(result: &Result<SramOutcome, Error>) -> bool {
 #[derive(Default)]
 pub(super) struct Syncs {
     next: u64,
-    running: std::collections::BTreeMap<u64, String>,
+    running: std::collections::BTreeMap<u64, (i64, String)>,
 }
 
 impl Syncs {
-    pub(super) fn begin(&mut self, title: String) -> u64 {
+    pub(super) fn begin(&mut self, rom_id: i64, title: String) -> u64 {
         self.next += 1;
-        self.running.insert(self.next, title);
+        self.running.insert(self.next, (rom_id, title));
         self.next
+    }
+
+    pub(super) fn syncing(&self, rom_id: i64) -> bool {
+        self.running.values().any(|(id, _)| *id == rom_id)
     }
 
     pub(super) fn end(&mut self, token: u64) {
@@ -64,7 +74,10 @@ impl Syncs {
     }
 
     pub(super) fn titles(&self) -> Vec<String> {
-        self.running.values().cloned().collect()
+        self.running
+            .values()
+            .map(|(_, title)| title.clone())
+            .collect()
     }
 
     pub(super) fn is_empty(&self) -> bool {
@@ -312,7 +325,7 @@ impl Controller {
         let id = detail.id;
         store.lock().unwrap().add_pending(id);
         self.syncing_game.set(Some(id));
-        let token = self.syncs.borrow_mut().begin(detail.title.clone());
+        let token = self.syncs.borrow_mut().begin(id, detail.title.clone());
         self.shared.rt.spawn(async move {
             let result = sync_game(&client, &store, &device, &game, version.as_deref()).await;
             on_ui(move |c| {
@@ -399,7 +412,10 @@ impl Controller {
             .filter_map(|detail| self.game_saves(detail))
             .map(|game| {
                 let version = self.shared.store.lock().unwrap().get(&version_key(&game));
-                let token = self.syncs.borrow_mut().begin(game.title.clone());
+                let token = self
+                    .syncs
+                    .borrow_mut()
+                    .begin(game.rom_id, game.title.clone());
                 (game, version, token)
             })
             .collect();
@@ -408,16 +424,34 @@ impl Controller {
         }
         let store: Arc<Mutex<Store>> = self.shared.store.clone();
         self.shared.rt.spawn(async move {
-            for (game, version, token) in jobs {
+            let mut jobs = jobs.into_iter();
+            for (game, version, token) in jobs.by_ref() {
                 let result = sync_game(&client, &store, &device, &game, version.as_deref()).await;
+                let id = game.rom_id;
                 if let Err(e) = &result {
-                    tracing::warn!("pending save sync for {}: {e}", game.rom_id);
+                    tracing::warn!("pending save sync for {id}: {e}");
                 }
                 if !stays_queued(&result) {
-                    store.lock().unwrap().remove_pending(game.rom_id);
+                    store.lock().unwrap().remove_pending(id);
                 }
-                on_ui(move |c| c.sync_ended(token));
+                let go_on = keeps_retrying(&result);
+                let failed = result
+                    .as_ref()
+                    .err()
+                    .filter(|e| !retry_later(e))
+                    .map(ToString::to_string);
+                on_ui(move |c| {
+                    if let Some(e) = failed {
+                        c.game_status(id, tr!("Couldn't sync saves: {e}.", e));
+                    }
+                    c.sync_ended(token);
+                });
+                if !go_on {
+                    break;
+                }
             }
+            let left: Vec<u64> = jobs.map(|(_, _, token)| token).collect();
+            on_ui(move |c| left.into_iter().for_each(|token| c.sync_ended(token)));
         });
     }
 }
@@ -449,14 +483,24 @@ mod tests {
     }
 
     #[test]
+    fn queued_retries_stop_once_romm_is_out_of_reach() {
+        assert!(keeps_retrying(&Ok(SramOutcome::Uploaded)));
+        assert!(keeps_retrying(&Err(Error::Status(500))));
+        assert!(keeps_retrying(&Err(Error::Decode("x".into()))));
+        assert!(!keeps_retrying(&Err(Error::Unreachable)));
+    }
+
+    #[test]
     fn a_retry_waits_while_anything_syncs() {
         let mut syncs = Syncs::default();
         assert!(syncs.is_empty());
-        let a = syncs.begin("Super Metroid".into());
-        let b = syncs.begin("Doom".into());
+        let a = syncs.begin(1, "Super Metroid".into());
+        let b = syncs.begin(2, "Doom".into());
         assert_eq!(syncs.titles(), ["Super Metroid", "Doom"]);
+        assert!(syncs.syncing(1) && syncs.syncing(2) && !syncs.syncing(3));
         syncs.end(a);
         assert!(!syncs.is_empty());
+        assert!(!syncs.syncing(1));
         syncs.end(b);
         syncs.end(b);
         assert!(syncs.is_empty());

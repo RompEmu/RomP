@@ -702,9 +702,11 @@ impl Controller {
     }
 
     pub(super) fn close_dialog(&self) {
-        if let Some(DialogAction::PlayUnsynced(_)) = self.dialog.borrow_mut().take() {
+        let action = self.dialog.borrow_mut().take();
+        if let Some(DialogAction::PlayUnsynced(launch)) = action {
             self.preparing.set(false);
             self.show_update();
+            self.game_status(launch.detail.id, String::new());
         }
         if let Some(ui) = self.ui() {
             ui.set_dialog_open(false);
