@@ -117,7 +117,9 @@ pub async fn download(
     }
 }
 
+#[cfg(any(target_os = "macos", test))]
 const OUR_TEAM: &str = "TeamIdentifier=924P7DYRFC";
+#[cfg(any(target_os = "macos", test))]
 const NOTARIZED: &str = "source=Notarized Developer ID";
 
 /// Unpacks and checks the downloaded update, then puts it in place of this install. Returns
@@ -221,6 +223,7 @@ fn swap(moves: &[(PathBuf, PathBuf)], old: &Path) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(any(target_os = "macos", test))]
 fn signed_by_us(codesign_details: &str, spctl_report: &str) -> bool {
     codesign_details.lines().any(|l| l.trim() == OUR_TEAM)
         && spctl_report.lines().any(|l| l.trim() == NOTARIZED)
