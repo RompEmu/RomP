@@ -155,6 +155,7 @@ RomP downloads the emulator for each system the first time you play one of its g
 | Nintendo 64 | Mupen64Plus-Next |
 | Game Boy, Game Boy Color and Game Boy Advance | mGBA |
 | Nintendo DS | melonDS DS |
+| Nintendo 3DS | Azahar |
 | Nintendo GameCube and Wii | Dolphin |
 | Nintendo Virtual Boy | Beetle VB |
 | Nintendo Game & Watch | Game & Watch |

@@ -6,6 +6,7 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- Nintendo 3DS games play, on Azahar, CIAs included. Like the DS, the two screens open in two windows, and the mouse touches the bottom one. In-game saves sync with RomM: each game's saves go up as one zip and come back down on your other computers. Games still encrypted don't play: Azahar says they must be decrypted first.
 - RomP can update itself when you downloaded it from GitHub, as the Mac zip, the Windows zip or the AppImage. When a new version is out, it asks first: Update downloads it, checks it against GitHub's checksum, puts it in place and restarts RomP. On a Mac, an update that isn't signed by me and notarized by Apple isn't installed. RomP installed with Homebrew, a .deb, an .rpm or the .tar.gz, or in a folder it can't change, still just says a new version is out.
 - The AppImage can also be updated by AppImageUpdate, Gear Lever and other AppImage tools, which download only what changed. The nightly AppImage updates to the next nightly.
 - Games on RomM's Videopac+ G7400 platform play, on O2EM, the emulator that already plays the Odyssey 2 and Videopac G7000. RomP starts them with the best BIOS in that platform's firmware on RomM: g7400.bin, then jopac.bin, c52.bin and o2rom.bin. ([#74](https://github.com/RompEmu/RomP/issues/74))
