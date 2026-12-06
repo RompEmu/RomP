@@ -9,6 +9,19 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tr::tr;
 
+/// A game ready to start, held while the player is asked something first.
+pub(super) struct Launch {
+    pub detail: GameDetail,
+    pub rom: PathBuf,
+    pub core: &'static CoreInfo,
+    pub core_path: PathBuf,
+}
+
+/// Whether a failed sync before playing is worth asking about: offline play needs no answer.
+pub(super) fn asks_before_playing(e: &Error) -> bool {
+    !matches!(e, Error::Unreachable)
+}
+
 pub(super) struct PendingLaunch {
     pub detail: GameDetail,
     pub rom: PathBuf,
@@ -382,6 +395,19 @@ impl Controller {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn offline_plays_without_asking() {
+        assert!(!asks_before_playing(&Error::Unreachable));
+        for e in [
+            Error::Status(500),
+            Error::Status(403),
+            Error::Decode("x".into()),
+            Error::Unauthorized,
+        ] {
+            assert!(asks_before_playing(&e), "{e:?}");
+        }
+    }
 
     #[test]
     fn a_retry_waits_while_anything_syncs() {

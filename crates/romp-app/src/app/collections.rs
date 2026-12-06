@@ -36,6 +36,7 @@ pub(super) enum DialogAction {
     Rename(String),
     Delete(String),
     DeleteState(u8),
+    PlayUnsynced(Box<super::save_sync::Launch>),
 }
 
 /// RomM 5.4 answers a name that's taken with 409 and one over 400 characters with 422.
@@ -635,6 +636,14 @@ impl Controller {
                 .unwrap_or_default()
         };
         let (title, message, asks_name, value, confirm, destructive) = match &action {
+            DialogAction::PlayUnsynced(_) => (
+                tr!("Couldn't get your save from RomM"),
+                tr!("Play with the save on this computer? It may be older than the one on RomM."),
+                false,
+                String::new(),
+                tr!("Play"),
+                false,
+            ),
             DialogAction::Create { .. } => (
                 tr!("New collection"),
                 String::new(),
@@ -693,7 +702,10 @@ impl Controller {
     }
 
     pub(super) fn close_dialog(&self) {
-        self.dialog.borrow_mut().take();
+        if let Some(DialogAction::PlayUnsynced(_)) = self.dialog.borrow_mut().take() {
+            self.preparing.set(false);
+            self.show_update();
+        }
         if let Some(ui) = self.ui() {
             ui.set_dialog_open(false);
         }
@@ -712,6 +724,15 @@ impl Controller {
             DialogAction::Rename(key) if !name.is_empty() => self.rename(key, name),
             DialogAction::Delete(key) => self.delete(key),
             DialogAction::DeleteState(slot) => self.delete_state(slot),
+            DialogAction::PlayUnsynced(launch) => {
+                let super::save_sync::Launch {
+                    detail,
+                    rom,
+                    core,
+                    core_path,
+                } = *launch;
+                self.start_game(detail, rom, core, core_path);
+            }
             _ => {}
         }
     }

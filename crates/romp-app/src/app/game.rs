@@ -1380,6 +1380,17 @@ impl Controller {
                     conflict,
                 });
             }
+            Some(Err(e)) if super::save_sync::asks_before_playing(&e) => {
+                tracing::warn!("save sync before launch: {e}");
+                return self.open_dialog(super::collections::DialogAction::PlayUnsynced(Box::new(
+                    super::save_sync::Launch {
+                        detail,
+                        rom,
+                        core,
+                        core_path,
+                    },
+                )));
+            }
             Some(Err(e)) => tracing::warn!("save sync before launch: {e}"),
             _ => {}
         }
