@@ -172,6 +172,7 @@ RomP downloads the emulator for each system the first time you play one of its g
 | Sony PlayStation 2 | PCSX2 on Windows and Linux, [ARMSX2](https://github.com/RompEmu/ARMSX2) on macOS |
 | Sony PlayStation 3 | RPCS3 |
 | Sony PSP | PPSSPP |
+| Sony PlayStation Vita | Vita3K, [our build](https://github.com/RompEmu/vita3k-libretro) on macOS |
 | PICO-8 | [FAKE-08](https://github.com/RompEmu/fake-08) |
 | TIC-80 | TIC-80 |
 | Vectrex | Vecx |

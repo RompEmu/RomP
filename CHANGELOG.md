@@ -6,6 +6,7 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- PS Vita games play, on Vita3K, straight from their zip or .vpk. RomP fetches the Vita's system software from RomM and installs it on the first play; in-game saves sync with RomM. On Apple Silicon Macs the core comes from RomP's own build, as for PS2. .pkg games aren't supported.
 - RPCS3 and xemu keep themselves up to date: when you play, RomP installs a newer version first if there is one, checking once a day, and removes the old one. If the update fails, the game plays with the version you have.
 - Saves that fail to reach RomM are tried again until they do, every few minutes and the next time RomP starts, also after quitting in the middle of a sync. Quitting while a save is uploading waits for it, showing which game is syncing, with a button to quit at once.
 - When RomM answers but your save can't be fetched before a game, RomP asks before playing with the save on this computer instead of starting quietly. Offline, games still start straight away.
