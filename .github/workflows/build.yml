@@ -54,7 +54,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libasound2-dev libegl-dev libfontconfig1-dev libpulse-dev libudev-dev libwayland-dev libxkbcommon-dev \
-            libxkbcommon-x11-0 patchelf appstream
+            libxkbcommon-x11-0 patchelf appstream zsync
       - name: Install Make
         if: runner.os == 'Windows'
         run: choco install make --no-progress -y
@@ -72,6 +72,7 @@ jobs:
             dist/*.zip
             dist/*.tar.gz
             dist/*.AppImage
+            dist/*.AppImage.zsync
             dist/*.deb
             dist/*.rpm
             dist/*.sha512
