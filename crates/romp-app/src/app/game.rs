@@ -1511,7 +1511,9 @@ impl Controller {
                     options
                 }
             },
-            split_screens: core.id == "melondsds",
+            split_screens: matches!(core.id, "melondsds" | "azahar"),
+            // The 3DS bottom screen is 320 wide, centred under the 400-wide top one.
+            bottom_inset: if core.id == "azahar" { 0.1 } else { 0.0 },
             gamepads: self.gamepads.clone(),
             players: self.players.clone(),
             prefs,

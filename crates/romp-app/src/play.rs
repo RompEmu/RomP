@@ -62,6 +62,9 @@ pub struct GameOptions {
     pub first_frame: Box<dyn Fn()>,
     pub options: Vec<(String, String)>,
     pub split_screens: bool,
+    /// The part of the frame's width beside the bottom screen, on each side, when it is
+    /// narrower than the top one, as on the 3DS.
+    pub bottom_inset: f32,
     pub gamepads: Rc<RefCell<Gamepads>>,
     pub players: Rc<RefCell<Assignments>>,
     pub prefs: Preferences,
@@ -180,6 +183,7 @@ pub fn run(
             first_frame: Box::new(|| {}),
             options: Vec::new(),
             split_screens: false,
+            bottom_inset: 0.0,
             gamepads: Rc::new(RefCell::new(Gamepads::new())),
             players: Rc::default(),
             prefs: Preferences::default(),
@@ -268,6 +272,7 @@ struct Game {
     held_keys: RefCell<HashSet<u32>>,
     modifiers: Cell<u16>,
     rotation: Cell<u8>,
+    bottom_inset: f32,
     aim: Cell<(i16, i16)>,
     title: String,
     screenshot_dir: PathBuf,
@@ -455,7 +460,8 @@ impl Game {
 
     fn pointer(&self, u: f32, v: f32, pressed: bool, bottom_half: bool) {
         let (u, v) = crate::rotation::unrotate_point(u, v, self.rotation.get());
-        let (x, y) = input::pointer_coords(u, v, bottom_half);
+        let inset = if bottom_half { self.bottom_inset } else { 0.0 };
+        let (x, y) = input::pointer_coords(u, v, bottom_half, inset);
         self.aim.set((x, y));
         self.send(&AppMsg::Pointer { x, y, pressed });
     }
@@ -1475,6 +1481,7 @@ pub fn launch(
             held_keys: RefCell::default(),
             modifiers: Cell::new(0),
             rotation: Cell::new(0),
+            bottom_inset: opts.bottom_inset,
             aim: Cell::new((0, 0)),
             title: opts.title.clone(),
             screenshot_dir: opts.save_dir.join(crate::screenshot::FOLDER),
@@ -1621,7 +1628,13 @@ pub fn launch(
                     ) {
                         (Some(bottom), Some((top_half, bottom_half, half))) => {
                             show_frame(ui, &game.shading[0], top_half, info.width, half, 0.0);
-                            show_frame(bottom, &game.shading[1], bottom_half, info.width, half, 0.0);
+                            if game.bottom_inset > 0.0 {
+                                let (screen, width) =
+                                    inset_columns(bottom_half, info.width, half, game.bottom_inset);
+                                show_frame(bottom, &game.shading[1], &screen, width, half, 0.0);
+                            } else {
+                                show_frame(bottom, &game.shading[1], bottom_half, info.width, half, 0.0);
+                            }
                         }
                         _ if game.rotation.get() % 4 != 0 => {
                             let turns = game.rotation.get();
@@ -2124,6 +2137,18 @@ fn flash_for(ui: &GameWindow, text: String, shown_for: Duration) {
     });
 }
 
+/// The middle columns of a frame, without `inset` of its width on each side.
+pub fn inset_columns(rgba: &[u8], width: u32, height: u32, inset: f32) -> (Vec<u8>, u32) {
+    let side = (width as f32 * inset).round() as usize;
+    let (width, height) = (width as usize, height as usize);
+    let kept = width.saturating_sub(side * 2);
+    let mut out = Vec::with_capacity(kept * height * 4);
+    for row in rgba.chunks_exact(width * 4).take(height) {
+        out.extend_from_slice(&row[side * 4..(side + kept) * 4]);
+    }
+    (out, kept as u32)
+}
+
 pub fn split_frame(rgba: &[u8], width: u32, height: u32) -> Option<(&[u8], &[u8], u32)> {
     let half = height / 2;
     let split = (width * half * 4) as usize;
@@ -2305,5 +2330,24 @@ mod tests {
         assert_eq!(top, &rgba[..16]);
         assert_eq!(bottom, &rgba[16..]);
         assert!(split_frame(&rgba[..4], 1, 1).is_none());
+    }
+
+    #[test]
+    fn the_3ds_bottom_window_shows_only_the_bottom_screen() {
+        let rgba: Vec<u8> = (0..2)
+            .flat_map(|_| (0..10u8).flat_map(|x| [x; 4]))
+            .collect();
+        let (cut, w) = inset_columns(&rgba, 10, 2, 0.1);
+        assert_eq!(w, 8);
+        assert_eq!(cut.len(), 8 * 2 * 4);
+        assert_eq!(&cut[..4], &[1; 4]);
+        assert_eq!(&cut[28..32], &[8; 4]);
+        assert_eq!(
+            &cut[32..36],
+            &[1; 4],
+            "the second row starts at its own inset"
+        );
+        let (cut, w) = inset_columns(&rgba, 10, 2, 0.0);
+        assert_eq!((cut.as_slice(), w), (rgba.as_slice(), 10));
     }
 }

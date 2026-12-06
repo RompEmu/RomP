@@ -109,8 +109,17 @@ pub fn stick(value: f32, invert: bool) -> i16 {
     }
 }
 
-pub fn pointer_coords(u: f32, v: f32, bottom_half: bool) -> (i16, i16) {
-    let v = if bottom_half { 0.5 + v / 2.0 } else { v };
+/// `inset` is how much of the frame's width, on each side, lies beside a bottom screen
+/// narrower than the top one.
+pub fn pointer_coords(u: f32, v: f32, bottom_half: bool, inset: f32) -> (i16, i16) {
+    let (u, v) = if bottom_half {
+        (
+            inset + u.clamp(0.0, 1.0) * (1.0 - 2.0 * inset),
+            0.5 + v / 2.0,
+        )
+    } else {
+        (u, v)
+    };
     let scale = |t: f32| ((t.clamp(0.0, 1.0) * 2.0 - 1.0) * 32767.0).round() as i16;
     (scale(u), scale(v))
 }
@@ -584,11 +593,25 @@ mod tests {
 
     #[test]
     fn pointer_maps_to_libretro_range() {
-        assert_eq!(pointer_coords(0.5, 0.5, false), (0, 0));
-        assert_eq!(pointer_coords(0.0, 0.0, false), (-32767, -32767));
-        assert_eq!(pointer_coords(1.0, 1.0, false), (32767, 32767));
-        assert_eq!(pointer_coords(0.5, 0.0, true), (0, 0));
-        assert_eq!(pointer_coords(0.5, 1.0, true), (0, 32767));
-        assert_eq!(pointer_coords(2.0, -1.0, false), (32767, -32767));
+        assert_eq!(pointer_coords(0.5, 0.5, false, 0.0), (0, 0));
+        assert_eq!(pointer_coords(0.0, 0.0, false, 0.0), (-32767, -32767));
+        assert_eq!(pointer_coords(1.0, 1.0, false, 0.0), (32767, 32767));
+        assert_eq!(pointer_coords(0.5, 0.0, true, 0.0), (0, 0));
+        assert_eq!(pointer_coords(0.5, 1.0, true, 0.0), (0, 32767));
+        assert_eq!(pointer_coords(0.0, 1.0, true, 0.0), (-32767, 32767));
+        assert_eq!(pointer_coords(2.0, -1.0, false, 0.0), (32767, -32767));
+    }
+
+    #[test]
+    fn a_3ds_touch_lands_on_the_bottom_screen() {
+        let x = |t: f32| ((t * 2.0 - 1.0) * 32767.0).round() as i16;
+        assert_eq!(pointer_coords(0.0, 0.0, true, 0.1), (x(0.1), 0));
+        assert_eq!(pointer_coords(1.0, 1.0, true, 0.1), (x(0.9), 32767));
+        assert_eq!(pointer_coords(0.5, 1.0, true, 0.1), (0, 32767));
+        assert_eq!(
+            pointer_coords(0.25, 0.5, false, 0.1),
+            (x(0.25), 0),
+            "the top screen is the frame's full width"
+        );
     }
 }
