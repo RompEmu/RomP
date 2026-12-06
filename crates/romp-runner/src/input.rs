@@ -44,6 +44,8 @@ impl InputState {
     pub fn state(&self, port: u32, device: u32, index: u32, id: u32) -> i16 {
         match device & lr::RETRO_DEVICE_MASK {
             lr::RETRO_DEVICE_ANALOG => self.analog(port, index, id),
+            // The mouse is one finger: cores that track several ask until one isn't down.
+            lr::RETRO_DEVICE_POINTER if index > 0 => 0,
             lr::RETRO_DEVICE_POINTER => self.pointer_state(id),
             lr::RETRO_DEVICE_MOUSE => self.mouse_state(port, id),
             lr::RETRO_DEVICE_LIGHTGUN => self.lightgun_state(port, id),
@@ -326,6 +328,27 @@ mod tests {
             ),
             -100
         );
+    }
+
+    #[test]
+    fn the_mouse_is_one_finger_on_a_touch_screen() {
+        let input = InputState::default();
+        input.apply_pointer(Pointer {
+            x: -100,
+            y: 200,
+            pressed: true,
+        });
+        let touch = |index, id| input.state(0, lr::RETRO_DEVICE_POINTER, index, id);
+        assert_eq!(touch(0, lr::RETRO_DEVICE_ID_POINTER_PRESSED), 1);
+        assert_eq!(touch(0, lr::RETRO_DEVICE_ID_POINTER_X), -100);
+        assert_eq!(touch(0, lr::RETRO_DEVICE_ID_POINTER_COUNT), 1);
+        for id in [
+            lr::RETRO_DEVICE_ID_POINTER_PRESSED,
+            lr::RETRO_DEVICE_ID_POINTER_X,
+            lr::RETRO_DEVICE_ID_POINTER_Y,
+        ] {
+            assert_eq!(touch(1, id), 0, "a second finger is never down");
+        }
     }
 
     #[test]
