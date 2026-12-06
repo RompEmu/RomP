@@ -68,9 +68,8 @@ fn files_in(dir: &Path, out: &mut Vec<PathBuf>) -> io::Result<()> {
     Ok(())
 }
 
-/// The game's saves as a zip that comes out the same whenever they haven't changed: sorted,
-/// with fixed times and permissions. `None` when there are none.
-pub fn pack(azahar: &Path) -> io::Result<Option<Vec<u8>>> {
+/// The game's save files, by their names in a zip, sorted.
+fn save_files(azahar: &Path) -> io::Result<Vec<(String, Vec<u8>)>> {
     let mut files = Vec::new();
     for folder in title_folders(azahar, "data") {
         files_in(&folder, &mut files)?;
@@ -88,19 +87,33 @@ pub fn pack(azahar: &Path) -> io::Result<Option<Vec<u8>>> {
         })
         .filter(|(name, _)| is_save_file(name))
         .collect();
-    if named.is_empty() {
+    named.sort();
+    named
+        .into_iter()
+        .map(|(name, path)| Ok((name, std::fs::read(path)?)))
+        .collect()
+}
+
+/// The game's saves as a zip that comes out the same whenever they haven't changed: sorted,
+/// with fixed times and permissions. `None` when there are none.
+pub fn pack(azahar: &Path) -> io::Result<Option<Vec<u8>>> {
+    zip_files(&save_files(azahar)?)
+}
+
+fn zip_files(files: &[(String, Vec<u8>)]) -> io::Result<Option<Vec<u8>>> {
+    if files.is_empty() {
         return Ok(None);
     }
-    named.sort();
     let options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated)
         .last_modified_time(zip::DateTime::default())
         .unix_permissions(0o644);
     let mut out = io::Cursor::new(Vec::new());
     let mut zip = zip::ZipWriter::new(&mut out);
-    for (name, path) in named {
-        zip.start_file(name, options).map_err(io::Error::other)?;
-        zip.write_all(&std::fs::read(path)?)?;
+    for (name, body) in files {
+        zip.start_file(name.as_str(), options)
+            .map_err(io::Error::other)?;
+        zip.write_all(body)?;
     }
     zip.finish().map_err(io::Error::other)?;
     Ok(Some(out.into_inner()))
@@ -108,14 +121,24 @@ pub fn pack(azahar: &Path) -> io::Result<Option<Vec<u8>>> {
 
 /// Packs the game's saves into `zip`, writing it only when they changed. With no saves, any
 /// zip there is left as it is.
+/// The zip there is kept whenever it holds the same files, however it was packed, so a
+/// save downloaded from RomM stays as it came and nothing is compressed for nothing.
 pub fn pack_into(azahar: &Path, zip: &Path) -> io::Result<()> {
-    let Some(bytes) = pack(azahar)? else {
+    let files = save_files(azahar)?;
+    let unchanged = std::fs::read(zip)
+        .ok()
+        .and_then(|bytes| read_zip(&bytes).ok())
+        .is_some_and(|mut there| {
+            there.sort();
+            there == files
+        });
+    if unchanged {
         return Ok(());
-    };
-    if std::fs::read(zip).ok().as_deref() != Some(bytes.as_slice()) {
-        crate::saves::replace_file(zip, &bytes)?;
     }
-    Ok(())
+    match zip_files(&files)? {
+        Some(bytes) => crate::saves::replace_file(zip, &bytes),
+        None => Ok(()),
+    }
 }
 
 /// The files of a save zip, refused whole if any entry lies outside a game's saves.
@@ -339,6 +362,25 @@ mod tests {
             assert!(!game.join(FOLDER).join(INSTALLED).exists());
         }
         remove_installed_for_game(&dir.path().join("never played"));
+    }
+
+    #[test]
+    fn pack_into_leaves_a_zip_with_the_same_saves_alone_however_it_was_packed() {
+        let dir = tempfile::tempdir().unwrap();
+        let azahar = dir.path().join(FOLDER);
+        put(&azahar, SAVE, b"save");
+        let zip = dir.path().join("azahar-saves.zip");
+        let mut out = std::io::Cursor::new(Vec::new());
+        let mut writer = zip::ZipWriter::new(&mut out);
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        writer.start_file(SAVE, options).unwrap();
+        writer.write_all(b"save").unwrap();
+        writer.finish().unwrap();
+        let stored = out.into_inner();
+        std::fs::write(&zip, &stored).unwrap();
+        pack_into(&azahar, &zip).unwrap();
+        assert_eq!(std::fs::read(&zip).unwrap(), stored);
     }
 
     #[test]

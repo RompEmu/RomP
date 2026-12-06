@@ -1587,6 +1587,24 @@ mod tests {
     }
 
     #[test]
+    fn a_3ds_save_from_elsewhere_stays_in_sync_once_downloaded() {
+        let dir = tempfile::tempdir().unwrap();
+        let game = azahar_game(dir.path());
+        let mut out = io::Cursor::new(Vec::new());
+        let mut zip = zip::ZipWriter::new(&mut out);
+        let stored = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        zip.add_directory("Azahar-made folder entry/", stored).ok();
+        zip.start_file(AZAHAR_SAVE.trim_start_matches("Azahar/"), stored)
+            .unwrap();
+        io::Write::write_all(&mut zip, b"from another RomP").unwrap();
+        zip.finish().unwrap();
+        let theirs = out.into_inner();
+        install_download(&game, &theirs).unwrap();
+        assert_eq!(local_md5(&game), Some(content_hash(&theirs)));
+    }
+
+    #[test]
     fn a_bad_3ds_download_changes_nothing() {
         let dir = tempfile::tempdir().unwrap();
         let game = azahar_game(dir.path());
