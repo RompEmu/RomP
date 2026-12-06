@@ -7,6 +7,10 @@ use std::sync::atomic::AtomicBool;
 const DC_FILES: [&str; 4] = ["dc_boot.bin", "dc_flash.bin", "naomi.zip", "awbios.zip"];
 const XEMU_DIR: &str = "xemu";
 const RPCS3_DIR: &str = "rpcs3";
+/// Vita3K's own system folder, where it installs the system software from the .pup files.
+const VITA_DIR: &str = "vita3k";
+const VITA: &str = "psvita";
+pub const VITA_FIRMWARE: &str = "the PS Vita system software (PSP2UPDAT.PUP)";
 const PCSX2_BIOS_DIR: &str = "pcsx2/bios";
 const PS2_BIOS_SIZE: std::ops::RangeInclusive<u64> = 4 << 20..=8 << 20;
 pub const ARCADE: [&str; 6] = ["arcade", "neogeoaes", "neogeomvs", "cps1", "cps2", "cps3"];
@@ -96,6 +100,8 @@ pub fn placement(platform_slug: &str, file_name: &str) -> PathBuf {
         Path::new(XEMU_DIR).join(file_name)
     } else if platform_slug == crate::rpcs3::PLATFORM {
         Path::new(RPCS3_DIR).join(file_name)
+    } else if platform_slug == VITA {
+        Path::new(VITA_DIR).join(file_name)
     } else if uses_pcsx2(platform_slug) {
         Path::new(PCSX2_BIOS_DIR).join(file_name)
     } else if platform_slug == "philips-cd-i" {
@@ -268,7 +274,28 @@ pub fn ps3_dir(system_dir: &Path) -> PathBuf {
     system_dir.join(RPCS3_DIR)
 }
 
+/// Vita3K installs the .pup on the first play, so either counts.
+fn vita_firmware_present(system_dir: &Path) -> bool {
+    let dir = system_dir.join(VITA_DIR);
+    dir.join("vs0/sys/external").is_dir()
+        || std::fs::read_dir(&dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .any(|entry| {
+                let name = entry.file_name().to_string_lossy().to_lowercase();
+                name.contains("psp2updat") && name.ends_with(".pup")
+            })
+}
+
 pub fn missing(platform_slug: &str, system_dir: &Path) -> Vec<String> {
+    if platform_slug == VITA {
+        return if vita_firmware_present(system_dir) {
+            Vec::new()
+        } else {
+            vec![VITA_FIRMWARE.to_string()]
+        };
+    }
     if platform_slug == crate::rpcs3::PLATFORM {
         return match crate::rpcs3::find_firmware(&ps3_dir(system_dir)) {
             Some(_) => Vec::new(),
@@ -405,6 +432,29 @@ mod tests {
         assert_eq!(missing("xbox", dir.path()).len(), 1);
         std::fs::write(dir.path().join("xemu/bios.bin"), vec![0u8; 262_144]).unwrap();
         assert!(missing("xbox", dir.path()).is_empty());
+    }
+
+    #[test]
+    fn the_vita_needs_its_system_software_once() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(
+            placement("psvita", "PSP2UPDAT.PUP"),
+            PathBuf::from("vita3k/PSP2UPDAT.PUP")
+        );
+        assert_eq!(
+            placement("psvita", "font.pup"),
+            PathBuf::from("vita3k/font.pup")
+        );
+        assert_eq!(missing("psvita", dir.path()), [VITA_FIRMWARE]);
+        std::fs::create_dir_all(dir.path().join("vita3k")).unwrap();
+        std::fs::write(dir.path().join("vita3k/psp2updat.pup"), b"fw").unwrap();
+        assert!(missing("psvita", dir.path()).is_empty());
+        std::fs::remove_file(dir.path().join("vita3k/psp2updat.pup")).unwrap();
+        std::fs::create_dir_all(dir.path().join("vita3k/vs0/sys/external")).unwrap();
+        assert!(
+            missing("psvita", dir.path()).is_empty(),
+            "installed by an earlier play"
+        );
     }
 
     #[test]
