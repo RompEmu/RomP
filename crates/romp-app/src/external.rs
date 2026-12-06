@@ -32,6 +32,15 @@ struct Manifest {
     checked: u64,
 }
 
+const CHECK_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// What `Emulator::ensure` is downloading, for the game page to say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fetch {
+    Installing,
+    Updating,
+}
+
 /// An emulator Romp downloads from its GitHub releases and starts as its own program.
 pub struct Emulator {
     pub name: &'static str,
@@ -41,18 +50,84 @@ pub struct Emulator {
 }
 
 impl Emulator {
+    fn manifest(&self) -> Option<Manifest> {
+        serde_json::from_slice(&std::fs::read(self.dir.join("manifest.json")).ok()?).ok()
+    }
+
+    fn write_manifest(&self, manifest: &Manifest) -> Result<(), String> {
+        std::fs::write(
+            self.dir.join("manifest.json"),
+            serde_json::to_vec_pretty(manifest).expect("manifest json"),
+        )
+        .map_err(|e| e.to_string())
+    }
+
     pub fn installed(&self) -> Option<PathBuf> {
-        let manifest: Manifest =
-            serde_json::from_slice(&std::fs::read(self.dir.join("manifest.json")).ok()?).ok()?;
-        let exe = self.dir.join(manifest.exe);
+        let exe = self.dir.join(self.manifest()?.exe);
         exe.is_file().then_some(exe)
     }
 
+    /// Whether GitHub should be asked for a newer build: at most once a day.
+    pub fn due(&self, now: std::time::SystemTime) -> bool {
+        self.manifest()
+            .is_none_or(|m| unix_secs(now).saturating_sub(m.checked) >= CHECK_EVERY.as_secs())
+    }
+
+    /// The emulator to start: installed when missing, updated first when a newer build is out.
+    /// A failed update keeps the build that's installed, so the game still plays.
+    pub async fn ensure(
+        &self,
+        http: &reqwest::Client,
+        releases: Option<&str>,
+        offline: bool,
+        now: std::time::SystemTime,
+        fetching: impl Fn(Fetch),
+    ) -> Result<PathBuf, String> {
+        let name = self.name;
+        let Some(installed) = self.installed() else {
+            let releases = releases
+                .ok_or_else(|| tr::tr!("{name} has no download for this computer", name))?;
+            fetching(Fetch::Installing);
+            return self.install(http, releases).await;
+        };
+        let Some(releases) = releases.filter(|_| !offline && self.due(now)) else {
+            return Ok(installed);
+        };
+        if let Some(mut manifest) = self.manifest() {
+            manifest.checked = unix_secs(now);
+            if let Err(e) = self.write_manifest(&manifest) {
+                tracing::warn!("could not note the {name} update check: {e}");
+            }
+        }
+        let updated = async {
+            let release = self.fetch_release(http, releases).await?;
+            let digest = (self.pick)(&release.assets).and_then(|a| a.digest.clone());
+            if digest.is_some() && digest == self.manifest().and_then(|m| m.digest) {
+                return Ok(installed.clone());
+            }
+            fetching(Fetch::Updating);
+            self.install_from(http, release, now).await
+        };
+        Ok(updated.await.unwrap_or_else(|e| {
+            tracing::warn!("{name} was not updated: {e}");
+            installed
+        }))
+    }
+
     pub async fn install(&self, http: &reqwest::Client, releases: &str) -> Result<PathBuf, String> {
+        let release = self.fetch_release(http, releases).await?;
+        self.install_from(http, release, std::time::SystemTime::now())
+            .await
+    }
+
+    async fn fetch_release(
+        &self,
+        http: &reqwest::Client,
+        releases: &str,
+    ) -> Result<Release, String> {
         let name = self.name;
         let unreachable = |_| tr::tr!("Could not reach GitHub to download {name}", name);
-        let release: Release = http
-            .get(releases)
+        http.get(releases)
             .header(reqwest::header::ACCEPT, "application/vnd.github+json")
             .send()
             .await
@@ -61,7 +136,17 @@ impl Emulator {
             .map_err(|e| tr::tr!("{name} is not available right now ({e})", name, e))?
             .json()
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| e.to_string())
+    }
+
+    async fn install_from(
+        &self,
+        http: &reqwest::Client,
+        release: Release,
+        now: std::time::SystemTime,
+    ) -> Result<PathBuf, String> {
+        let name = self.name;
+        let unreachable = |_| tr::tr!("Could not reach GitHub to download {name}", name);
         let asset = (self.pick)(&release.assets)
             .ok_or_else(|| tr::tr!("{name} has no download for this computer", name))?;
         let bytes = http
@@ -97,7 +182,7 @@ impl Emulator {
         }
         let manifest = Manifest {
             digest: Some(digest),
-            checked: unix_secs(std::time::SystemTime::now()),
+            checked: unix_secs(now),
             version: release.tag_name.clone(),
             exe: exe
                 .strip_prefix(&self.dir)
@@ -105,11 +190,7 @@ impl Emulator {
                 .to_string_lossy()
                 .into_owned(),
         };
-        std::fs::write(
-            self.dir.join("manifest.json"),
-            serde_json::to_vec_pretty(&manifest).expect("manifest json"),
-        )
-        .map_err(|e| e.to_string())?;
+        self.write_manifest(&manifest)?;
         remove_old_builds(&self.dir, &version_dir);
         Ok(exe)
     }
@@ -343,6 +424,129 @@ mod tests {
             .filter_map(Result::ok)
             .filter(|e| e.path().is_dir())
             .count()
+    }
+
+    const HOUR: Duration = Duration::from_secs(60 * 60);
+
+    fn releases(server: &MockServer) -> String {
+        format!("{}/releases", server.uri())
+    }
+
+    /// An install by a RomP from before updates: no digest, never checked.
+    fn older_install(dir: &Path, bytes: &[u8]) {
+        std::fs::create_dir_all(dir.join("v1")).unwrap();
+        std::fs::write(dir.join("v1/emu.AppImage"), bytes).unwrap();
+        std::fs::write(
+            dir.join("manifest.json"),
+            r#"{"version":"v1","exe":"v1/emu.AppImage"}"#,
+        )
+        .unwrap();
+    }
+
+    async fn ensure_seeing(
+        emu: &Emulator,
+        releases: &str,
+        offline: bool,
+        now: std::time::SystemTime,
+    ) -> (Result<PathBuf, String>, Vec<Fetch>) {
+        let seen = Mutex::new(Vec::new());
+        let result = emu
+            .ensure(&reqwest::Client::new(), Some(releases), offline, now, |f| {
+                seen.lock().unwrap().push(f)
+            })
+            .await;
+        (result, seen.into_inner().unwrap())
+    }
+
+    #[tokio::test]
+    async fn checks_at_most_once_a_day() {
+        let dir = tempfile::tempdir().unwrap();
+        let emu = test_emulator(dir.path());
+        let one = release_server("v1", b"one").await;
+        emu.install(&reqwest::Client::new(), &releases(&one))
+            .await
+            .unwrap();
+        let now = std::time::SystemTime::now();
+        assert!(!emu.due(now + 23 * HOUR));
+        assert!(emu.due(now + 25 * HOUR));
+        let older = tempfile::tempdir().unwrap();
+        older_install(older.path(), b"one");
+        assert!(test_emulator(older.path()).due(now));
+    }
+
+    #[tokio::test]
+    async fn an_update_is_found_by_its_checksum() {
+        let dir = tempfile::tempdir().unwrap();
+        let emu = test_emulator(dir.path());
+        let one = release_server("v1", b"one").await;
+        let installed = emu
+            .install(&reqwest::Client::new(), &releases(&one))
+            .await
+            .unwrap();
+        let later = std::time::SystemTime::now() + 25 * HOUR;
+        let (exe, seen) = ensure_seeing(&emu, &releases(&one), false, later).await;
+        assert_eq!(exe.unwrap(), installed);
+        assert!(seen.is_empty(), "same build, nothing fetched");
+        let two = release_server("v2", b"two").await;
+        let (exe, seen) = ensure_seeing(&emu, &releases(&two), false, later + 25 * HOUR).await;
+        assert_eq!(std::fs::read(exe.unwrap()).unwrap(), b"two");
+        assert_eq!(seen, [Fetch::Updating]);
+
+        let older = tempfile::tempdir().unwrap();
+        older_install(older.path(), b"one");
+        let emu = test_emulator(older.path());
+        let now = std::time::SystemTime::now();
+        let (_, seen) = ensure_seeing(&emu, &releases(&one), false, now).await;
+        assert_eq!(seen, [Fetch::Updating], "no digest on record: update once");
+        let (_, seen) = ensure_seeing(&emu, &releases(&one), false, now + 25 * HOUR).await;
+        assert!(seen.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_failed_update_plays_the_installed_build() {
+        let dir = tempfile::tempdir().unwrap();
+        let emu = test_emulator(dir.path());
+        let one = release_server("v1", b"one").await;
+        let installed = emu
+            .install(&reqwest::Client::new(), &releases(&one))
+            .await
+            .unwrap();
+        let down = MockServer::start().await;
+        Mock::given(path("/releases"))
+            .respond_with(ResponseTemplate::new(500))
+            .expect(1)
+            .mount(&down)
+            .await;
+        let later = std::time::SystemTime::now() + 25 * HOUR;
+        let (exe, _) = ensure_seeing(&emu, &releases(&down), false, later).await;
+        assert_eq!(exe.unwrap(), installed);
+        let (exe, _) = ensure_seeing(&emu, &releases(&down), false, later + HOUR).await;
+        assert_eq!(
+            exe.unwrap(),
+            installed,
+            "the failed check counts for the day"
+        );
+    }
+
+    #[tokio::test]
+    async fn offline_never_asks_github() {
+        let dir = tempfile::tempdir().unwrap();
+        let emu = test_emulator(dir.path());
+        let one = release_server("v1", b"one").await;
+        let installed = emu
+            .install(&reqwest::Client::new(), &releases(&one))
+            .await
+            .unwrap();
+        let watched = MockServer::start().await;
+        Mock::given(path("/releases"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(0)
+            .mount(&watched)
+            .await;
+        let later = std::time::SystemTime::now() + 25 * HOUR;
+        let (exe, seen) = ensure_seeing(&emu, &releases(&watched), true, later).await;
+        assert_eq!(exe.unwrap(), installed);
+        assert!(seen.is_empty());
     }
 
     #[tokio::test]
