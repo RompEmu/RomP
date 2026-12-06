@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
 "Report-Msgid-Bugs-To: \n"
-"PO-Revision-Date: 2026-12-04 19:19\n"
+"PO-Revision-Date: 2026-12-06 13:59\n"
 "Last-Translator: \n"
 "Language-Team: Spanish\n"
 "Language: es_ES\n"
@@ -177,6 +177,10 @@ msgid "A game is already running."
 msgstr "Un juego ya se está ejecutando."
 
 #: crates/romp-app/src/app/game.rs
+msgid "RomP is updating. Play once it has restarted."
+msgstr ""
+
+#: crates/romp-app/src/app/game.rs
 msgid "Still syncing your saves. Try again in a moment."
 msgstr "Sincronizando tus guardados. Inténtalo de nuevo en un momento."
 
@@ -337,6 +341,10 @@ msgstr "Estado…"
 #: crates/romp-app/src/app/play_status.rs
 msgid "Couldn't update the game's status: {e}."
 msgstr "No se pudo actualizar el estado del juego: {e}."
+
+#: crates/romp-app/src/app/save_sync.rs
+msgid "{} games"
+msgstr ""
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "unknown"
@@ -687,6 +695,18 @@ msgid "Couldn't create the collection: {e}."
 msgstr "No se pudo crear la colección: {e}."
 
 #: crates/romp-app/src/app/collections.rs
+msgid "Couldn't get your save from RomM"
+msgstr ""
+
+#: crates/romp-app/src/app/collections.rs
+msgid "Play with the save on this computer? It may be older than the one on RomM."
+msgstr ""
+
+#: crates/romp-app/src/app/collections.rs
+msgid "Play"
+msgstr ""
+
+#: crates/romp-app/src/app/collections.rs
 msgid "New collection"
 msgstr "Nueva colección"
 
@@ -805,6 +825,10 @@ msgstr "No se pudo usar el guardado: {e}."
 #: crates/romp-app/src/app/slots.rs
 msgid "Couldn't delete the save state: {}."
 msgstr "No se pudo borrar el estado de guardado: {}."
+
+#: crates/romp-app/src/app/updates.rs
+msgid "Couldn't update RomP: {e}"
+msgstr ""
 
 #: crates/romp-app/src/app/whats_new.rs
 msgid "New"
@@ -1527,6 +1551,38 @@ msgstr "El archivo no tiene ninguna carpeta de juegos PS3 o ISO en él"
 #: crates/romp-app/src/saves.rs
 msgid "another emulator"
 msgstr "otro emulador"
+
+#: crates/romp-app/src/self_update.rs
+msgid "This version has no download for this computer"
+msgstr ""
+
+#: crates/romp-app/src/self_update.rs
+msgid "GitHub has no checksum for this download"
+msgstr ""
+
+#: crates/romp-app/src/self_update.rs
+msgid "The download did not match its checksum"
+msgstr ""
+
+#: crates/romp-app/src/self_update.rs
+msgid "Could not unpack the update ({e})"
+msgstr ""
+
+#: crates/romp-app/src/self_update.rs
+msgid "The update did not contain RomP"
+msgstr ""
+
+#: crates/romp-app/src/self_update.rs
+msgid "Could not put the update in place ({e})"
+msgstr ""
+
+#: crates/romp-app/src/self_update.rs
+msgid "The update isn't signed by RomP's developer"
+msgstr ""
+
+#: crates/romp-app/src/self_update.rs
+msgid "Could not download the update ({e})"
+msgstr ""
 
 #: crates/romp-app/src/storage.rs
 msgid "Saves and states"
