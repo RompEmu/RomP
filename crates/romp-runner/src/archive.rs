@@ -163,6 +163,7 @@ fn open_zip(
     entry
         .read_to_end(&mut bytes)
         .with_context(|| format!("decompress zip entry {name}"))?;
+    settle(&mut bytes);
 
     if !need_fullpath {
         let file_name = Path::new(&name)
@@ -190,6 +191,33 @@ fn open_zip(
         effective_path: canon,
         bytes: None,
     })
+}
+
+fn settle(bytes: &mut [u8]) {
+    let at = |b: &[u8], i: usize| {
+        b.get(i..i + 4)
+            .map(|w| u32::from_le_bytes([w[0], w[1], w[2], w[3]]) as usize * 0x200)
+    };
+    let parts: Vec<usize> = if bytes.get(0x100..0x104) == Some(b"NCSD") {
+        (0..8).filter_map(|i| at(bytes, 0x120 + i * 8)).collect()
+    } else {
+        vec![0]
+    };
+    for start in parts {
+        let Some(head) = bytes.get(start + 0x100..start + 0x1A4) else {
+            continue;
+        };
+        let Some(first) = at(head, 0xA0).filter(|&o| o > 0).map(|o| start + o) else {
+            continue;
+        };
+        if head[..4] == *b"NCCH"
+            && head[0x8F] & 4 == 0
+            && bytes.get(first..first + 8) == Some(b".code\0\0\0")
+        {
+            bytes[start + 0x18B] = 0;
+            bytes[start + 0x18F] |= 4;
+        }
+    }
 }
 
 fn open_7z(
@@ -253,6 +281,7 @@ fn open_7z(
             Ok(true)
         })
         .with_context(|| format!("decompress 7z entry {name}"))?;
+    settle(&mut bytes);
 
     if !need_fullpath {
         let file_name = Path::new(&name)
@@ -735,6 +764,46 @@ mod tests {
             std::io::Write::write_all(&mut zip, data).unwrap();
         }
         zip.finish().unwrap();
+    }
+
+    fn cart(exefs_name: &[u8], flags7: u8) -> Vec<u8> {
+        let mut b = vec![0u8; 0x4400];
+        b[0x100..0x104].copy_from_slice(b"NCSD");
+        b[0x120..0x124].copy_from_slice(&0x20u32.to_le_bytes());
+        b[0x4100..0x4104].copy_from_slice(b"NCCH");
+        b[0x418B] = 1;
+        b[0x418F] = flags7;
+        b[0x41A0..0x41A4].copy_from_slice(&1u32.to_le_bytes());
+        b[0x4200..0x4200 + exefs_name.len()].copy_from_slice(exefs_name);
+        b
+    }
+
+    fn unpacked(game: &[u8]) -> Vec<u8> {
+        let tmp = tempfile::tempdir().unwrap();
+        let archive = tmp.path().join("Game.zip");
+        zip_of(&archive, &[("Game.3ds", game), ("readme.txt", b"hi")]);
+        let session = format!("test-3ds-{}", game[0x4200]);
+        let rom = open_rom(&archive, &session, true, "3ds|cci|cxi", false).unwrap();
+        let out = std::fs::read(&rom.effective_path).unwrap();
+        let _ = std::fs::remove_dir_all(scratch_dir(&session));
+        out
+    }
+
+    #[test]
+    fn a_3ds_cart_unpacked_from_a_zip_plays() {
+        let out = unpacked(&cart(b".code\0\0\0", 0));
+        assert_eq!((out[0x418B], out[0x418F]), (0, 4));
+        assert_eq!(out[..0x4100], cart(b".code\0\0\0", 0)[..0x4100]);
+    }
+
+    #[test]
+    fn other_3ds_carts_are_unpacked_as_they_are() {
+        for game in [
+            cart(&[0x9c, 0x31, 0xe7, 0x02, 0x5a, 0xb0, 0x11, 0x7f], 0),
+            cart(b".code\0\0\0", 4),
+        ] {
+            assert_eq!(unpacked(&game), game);
+        }
     }
 
     const CUE: &[u8] =
