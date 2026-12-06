@@ -4,6 +4,7 @@ mod achievements;
 mod app;
 mod avatar;
 mod awake;
+mod azahar_saves;
 mod bios;
 mod collections;
 mod console_settings;
