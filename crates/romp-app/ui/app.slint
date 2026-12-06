@@ -3036,6 +3036,41 @@ component Dialog inherits Rectangle {
     }
 }
 
+component SyncingDialog inherits Rectangle {
+    in property <string> games;
+    callback quit-now();
+    background: Theme.scrim;
+    TouchArea { }
+    FocusScope {
+        init => { self.focus(); }
+        Rectangle {
+            width: 380px;
+            height: box.preferred-height;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: Theme.surface-raised;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.surface-selected;
+            box := VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                HorizontalLayout {
+                    spacing: 10px;
+                    Spinner { indeterminate: true; width: 20px; height: 20px; }
+                    Text { horizontal-alignment: Locale.start; vertical-alignment: center; text: @tr("Syncing saves…"); font-size: Theme.font-subtitle; font-weight: 700; }
+                }
+                Text { horizontal-alignment: Locale.start; text: root.games; wrap: word-wrap; }
+                Text { horizontal-alignment: Locale.start; text: @tr("RomP quits when it's done."); color: Theme.text-secondary; wrap: word-wrap; }
+                Row {
+                    alignment: end;
+                    Button { text: @tr("Quit now"); clicked => { root.quit-now(); } }
+                }
+            }
+        }
+    }
+}
+
 component AboutFact inherits Text {
     font-size: Theme.font-small;
     color: Theme.text-muted;
@@ -3566,6 +3601,9 @@ export component AppWindow inherits Window {
     in property <float> grid-focus-bottom;
     in property <[PadHint]> pad-hints;
     in property <bool> dialog-open;
+    in property <bool> quit-waiting;
+    in property <string> quit-waiting-games;
+    callback quit-now();
     in property <string> dialog-title;
     in property <string> dialog-message;
     in property <bool> dialog-asks-name;
@@ -3932,5 +3970,9 @@ export component AppWindow inherits Window {
         destructive: root.dialog-destructive;
         accepted(value) => { root.dialog-accepted(value); }
         cancelled => { root.dialog-cancelled(); }
+    }
+    if root.quit-waiting: SyncingDialog {
+        games: root.quit-waiting-games;
+        quit-now => { root.quit-now(); }
     }
 }

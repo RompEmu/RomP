@@ -123,6 +123,8 @@ struct Controller {
     playing: RefCell<Option<crate::store::GameDetail>>,
     syncing_game: Cell<Option<i64>>,
     syncs: RefCell<save_sync::Syncs>,
+    /// Quit was asked for while saves were syncing: RomP quits once they're done.
+    quitting: Cell<bool>,
     save_retry: Timer,
     /// The game to play again without Vulkan once it has closed, and the emulator when OpenGL
     /// is only being tried.
@@ -270,6 +272,7 @@ pub fn run() -> anyhow::Result<Option<std::path::PathBuf>> {
         playing: RefCell::new(None),
         syncing_game: Cell::new(None),
         syncs: RefCell::default(),
+        quitting: Cell::new(false),
         save_retry: Timer::default(),
         graphics_retry: Cell::new(None),
         played_slot: Cell::new(None),
@@ -347,13 +350,31 @@ pub fn run() -> anyhow::Result<Option<std::path::PathBuf>> {
         p.apply(ui.window());
     }
     ui.window().on_close_requested(|| {
+        let mut may_quit = true;
+        with_controller(|c| may_quit = c.may_quit());
+        if !may_quit {
+            return slint::CloseRequestResponse::KeepWindowShown;
+        }
         with_controller(|c| c.save_session());
         slint::CloseRequestResponse::HideWindow
+    });
+    fn quit_asked() {
+        slint::Timer::single_shot(Duration::ZERO, || {
+            with_controller(|c| {
+                if c.may_quit() {
+                    let _ = slint::quit_event_loop();
+                }
+            });
+        });
+    }
+    ui.on_quit_now(|| {
+        let _ = slint::quit_event_loop();
     });
     let weak = ui.as_weak();
     slint::Timer::single_shot(Duration::ZERO, move || {
         let Some(ui) = weak.upgrade() else { return };
         crate::dock::set_icon();
+        crate::dock::route_quit(quit_asked);
         match ui.show() {
             Ok(()) => crate::scale::track(&ui),
             Err(e) => {

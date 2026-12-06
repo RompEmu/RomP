@@ -72,6 +72,14 @@ impl Syncs {
     }
 }
 
+/// What the quit dialog says is syncing: the game, or how many.
+pub(super) fn syncing_label(titles: &[String]) -> String {
+    match titles {
+        [one] => one.clone(),
+        many => tr!("{} games", many.len()),
+    }
+}
+
 pub(super) fn conflict_text(conflict: &SramConflict) -> String {
     let when = |t: &Option<String>| {
         t.as_deref()
@@ -316,6 +324,28 @@ impl Controller {
 
     pub(super) fn sync_ended(&self, token: u64) {
         self.syncs.borrow_mut().end(token);
+        if !self.quitting.get() {
+            return;
+        }
+        if self.syncs.borrow().is_empty() {
+            let _ = slint::quit_event_loop();
+        } else if let Some(ui) = self.ui() {
+            ui.set_quit_waiting_games(syncing_label(&self.syncs.borrow().titles()).into());
+        }
+    }
+
+    /// Whether RomP may quit now; otherwise it waits for the saves syncing, saying so.
+    pub(super) fn may_quit(&self) -> bool {
+        let titles = self.syncs.borrow().titles();
+        if titles.is_empty() {
+            return true;
+        }
+        self.quitting.set(true);
+        if let Some(ui) = self.ui() {
+            ui.set_quit_waiting_games(syncing_label(&titles).into());
+            ui.set_quit_waiting(true);
+        }
+        false
     }
 
     fn after_play_synced(&self, id: i64, result: Result<SramOutcome, Error>) {
@@ -395,6 +425,15 @@ impl Controller {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_quit_dialog_names_the_game_or_counts_them() {
+        assert_eq!(syncing_label(&["Super Metroid".into()]), "Super Metroid");
+        assert_eq!(
+            syncing_label(&["A".into(), "B".into(), "C".into()]),
+            "3 games"
+        );
+    }
 
     #[test]
     fn offline_plays_without_asking() {
