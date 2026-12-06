@@ -272,6 +272,10 @@ static CORES: &[(&[&str], CoreInfo)] = &[
         &["nds"],
         core("melondsds", "melonDS DS", "melondsds_libretro", true),
     ),
+    (
+        &["3ds", "new-nintendo-3ds"],
+        core("azahar", "Azahar", "azahar_libretro", true),
+    ),
     (&["ps2"], PS2),
     (
         &["ngc", "wii"],
@@ -322,7 +326,7 @@ pub fn is_default_core(slug: &str, core_id: &str) -> bool {
     core_for_platform(slug).is_some_and(|core| core.id == core_id)
 }
 
-const NINTENDO: [&str; 11] = [
+const NINTENDO: [&str; 13] = [
     "nes",
     "famicom",
     "fds",
@@ -333,6 +337,8 @@ const NINTENDO: [&str; 11] = [
     "gbc",
     "gba",
     "nds",
+    "3ds",
+    "new-nintendo-3ds",
     "virtualboy",
 ];
 
@@ -505,6 +511,18 @@ pub fn default_options(core_id: &str, vulkan: bool) -> Vec<(String, String)> {
             ("melonds_number_of_screen_layouts", "1"),
             ("melonds_screen_layout1", "top-bottom"),
             ("melonds_screen_gap", "0"),
+        ],
+        // The top screen over the bottom one, centred, which Romp splits into two windows. Its
+        // user folder goes in the game's save folder, the only place the sandbox lets it write.
+        // Touches come from the pointer, and without stick movement the cursor goes after 4 s.
+        "azahar" => &[
+            ("citra_layout_option", "default"),
+            ("citra_swap_screen", "Top"),
+            ("citra_render_3d", "off"),
+            ("citra_use_libretro_save_path", "LibRetro Default"),
+            ("citra_enable_touch_touchscreen", "enabled"),
+            ("citra_enable_mouse_touchscreen", "disabled"),
+            ("citra_enable_touch_pointer_timeout", "enabled"),
         ],
         // A system's disk stays as RomM has it: what a game changes is kept beside its saves.
         "dosbox_pure" => &[(DOSBOX_DISK_CHANGES, "diff")],
@@ -851,6 +869,36 @@ mod tests {
         );
         assert!(installs_systems("dosbox_pure") && !installs_systems("snes9x"));
         assert_eq!(for_installing("snes9x", Vec::new()), Vec::new());
+    }
+
+    #[test]
+    fn azahar_plays_3ds_games() {
+        for slug in ["3ds", "new-nintendo-3ds"] {
+            let core = core_for_platform(slug).unwrap();
+            assert_eq!(
+                (core.id, core.lib, core.jit),
+                ("azahar", "azahar_libretro", true)
+            );
+        }
+    }
+
+    #[test]
+    fn azahar_stacks_the_screens_and_takes_touches_not_the_mouse() {
+        let options = default_options("azahar", false);
+        for (key, value) in [
+            ("citra_layout_option", "default"),
+            ("citra_swap_screen", "Top"),
+            ("citra_render_3d", "off"),
+            ("citra_use_libretro_save_path", "LibRetro Default"),
+            ("citra_enable_touch_touchscreen", "enabled"),
+            ("citra_enable_mouse_touchscreen", "disabled"),
+            ("citra_enable_touch_pointer_timeout", "enabled"),
+        ] {
+            assert!(
+                options.contains(&(key.to_string(), value.to_string())),
+                "{key}={value}"
+            );
+        }
     }
 
     #[test]
