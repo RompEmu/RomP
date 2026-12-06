@@ -14,10 +14,9 @@ pub struct StateName {
     pub written_ms: Option<i64>,
 }
 
-/// The name a state of `slot` goes to RomM under. RomP's slots 1 to 5 are the shared 0 to 4.
-pub fn state_name(base: &str, playthrough: Option<&str>, slot: &str, written_ms: i64) -> String {
-    let base: String = base
-        .trim()
+/// A part of a state's name, with nothing in it that could be read as its time or a path.
+pub fn safe(part: &str) -> String {
+    part.trim()
         .chars()
         .map(|c| {
             if c.is_control() || "/\\:*?\"<>|[]".contains(c) {
@@ -26,7 +25,12 @@ pub fn state_name(base: &str, playthrough: Option<&str>, slot: &str, written_ms:
                 c
             }
         })
-        .collect();
+        .collect()
+}
+
+/// The name a state of `slot` goes to RomM under. RomP's slots 1 to 5 are the shared 0 to 4.
+pub fn state_name(base: &str, playthrough: Option<&str>, slot: &str, written_ms: i64) -> String {
+    let base = safe(base);
     let ms = written_ms.max(0);
     let secs = u64::try_from(ms / 1000).unwrap_or_default();
     let iso = crate::sync::iso_utc(UNIX_EPOCH + Duration::from_secs(secs));
@@ -38,7 +42,9 @@ pub fn state_name(base: &str, playthrough: Option<&str>, slot: &str, written_ms:
         Some(n) => format!("state{}", n.saturating_sub(1)),
         None => "state.auto".to_string(),
     };
-    let channel = playthrough.map(|p| format!(".{p}")).unwrap_or_default();
+    let channel = playthrough
+        .map(|p| format!(".{}", safe(p)))
+        .unwrap_or_default();
     format!("{base} [{time}-{:03}]{channel}.{ext}", ms % 1000)
 }
 
@@ -56,7 +62,8 @@ pub fn parse_state_name(name: &str) -> Option<StateName> {
         };
         (rest, *STATE_SLOTS.get(index + 1)?)
     };
-    let tagged = rest.rfind(" [").and_then(|start| {
+    // The first bracket holding a time, as Argosy reads it: a game's own name may have others.
+    let tagged = rest.match_indices(" [").find_map(|(start, _)| {
         let (inner, after) = rest[start + 2..].split_once(']')?;
         let written = parse_time(inner)?;
         let playthrough = match after {
@@ -151,6 +158,23 @@ mod tests {
         assert_eq!(p("Zelda [2026-11-06_00-14-31].state7"), None);
         assert_eq!(p("Zelda [bad].state0").map(|s| s.1), Some(None));
         assert_eq!(p("notes.txt"), None);
+    }
+
+    #[test]
+    fn brackets_in_a_name_dont_hide_its_time() {
+        let at = crate::sync::parse_iso("2026-11-06T01:02:03.456Z").unwrap();
+        let name = state_name("Game (Disc 1) [!]", Some("Game (Disc 2) [!]"), "slot-1", at);
+        let parsed = parse_state_name(&name).unwrap();
+        assert_eq!(
+            (parsed.playthrough.as_deref(), parsed.written_ms),
+            (Some("Game (Disc 2) -!-"), Some(at))
+        );
+        assert_eq!(
+            parse_state_name("Zelda [!] [2026-11-06_00-14-31].state0")
+                .unwrap()
+                .written_ms,
+            crate::sync::parse_iso("2026-11-06T00:14:31Z")
+        );
     }
 
     #[test]

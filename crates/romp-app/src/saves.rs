@@ -423,33 +423,42 @@ impl GameSaves {
             .map_or(OldName::Others, |slot| OldName::Ours(slot))
     }
 
-    /// The state on RomM a slot syncs with: the newest one this core wrote for this slot of
-    /// this file, by the time in its name, else when RomM last changed it.
-    fn server_state<'a>(
-        &self,
+    /// The states on RomM this core wrote for this slot of this file, each with when it was
+    /// written: the time in its name, else when RomM last changed it.
+    fn slot_states<'a>(
+        &'a self,
         remote: &'a [crate::romm::types::RemoteState],
-        slot: &str,
-    ) -> Option<&'a crate::romm::types::RemoteState> {
+        slot: &'a str,
+    ) -> impl Iterator<Item = (i64, &'a crate::romm::types::RemoteState)> + 'a {
+        let playthrough = self.variant.as_deref().map(crate::state_names::safe);
         remote
             .iter()
             .filter(|s| s.emulator.as_deref() == Some(self.emulator.as_str()))
-            .filter_map(|s| {
+            .filter_map(move |s| {
                 let written = match self.old_state_slot(&s.file_name) {
                     OldName::Ours(old) => (old == slot).then_some(None)?,
                     OldName::Others => return None,
                     OldName::NotOld => {
                         let name = crate::state_names::parse_state_name(&s.file_name)?;
-                        (name.slot == slot
-                            && name.playthrough.as_deref() == self.variant.as_deref())
-                        .then_some(name.written_ms)?
+                        (name.slot == slot && name.playthrough == playthrough)
+                            .then_some(name.written_ms)?
                     }
                 };
                 let time = written
                     .or_else(|| crate::sync::parse_iso(&s.updated_at))
                     .unwrap_or(i64::MIN);
-                Some(((time, s.id), s))
+                Some((time, s))
             })
-            .max_by_key(|(order, _)| *order)
+    }
+
+    /// The state on RomM a slot syncs with: the newest of `slot_states`.
+    fn server_state<'a>(
+        &'a self,
+        remote: &'a [crate::romm::types::RemoteState],
+        slot: &'a str,
+    ) -> Option<&'a crate::romm::types::RemoteState> {
+        self.slot_states(remote, slot)
+            .max_by_key(|(time, s)| (*time, s.id))
             .map(|(_, s)| s)
     }
 
@@ -1035,7 +1044,8 @@ pub async fn sync_states(
             let linked = record
                 .as_ref()
                 .and_then(|r| r.remote_id)
-                .and_then(|id| remote.iter().find(|s| s.id == id));
+                .and_then(|id| game.slot_states(&remote, slot).find(|(_, s)| s.id == id))
+                .map(|(_, s)| s);
             let saved = match linked {
                 Some(old) => {
                     client
@@ -2909,6 +2919,58 @@ mod tests {
                 .await
                 .unwrap();
             assert_eq!(report, StateReport::default());
+        }
+
+        #[tokio::test]
+        async fn a_variant_with_brackets_keeps_to_that_file() {
+            let snes = Some("snes9x");
+            let theirs = "Zelda [2026-11-06_00-14-31].Game (Disc 2) -!-.state0";
+            let server = MockServer::start().await;
+            remote(&server, json!([named(6, theirs, "t", snes)])).await;
+            no_downloads().mount(&server).await;
+            let main = tempfile::tempdir().unwrap();
+            let report = sync_states(&client(&server), &store(), &game(main.path()))
+                .await
+                .unwrap();
+            assert_eq!(report, StateReport::default());
+
+            let server = MockServer::start().await;
+            remote(&server, json!([named(6, theirs, "t", snes)])).await;
+            content(&server, 6, b"DISC2").await;
+            let dir = tempfile::tempdir().unwrap();
+            let disc = GameSaves {
+                variant: Some("Game (Disc 2) [!]".into()),
+                ..game(dir.path())
+            };
+            let report = sync_states(&client(&server), &store(), &disc)
+                .await
+                .unwrap();
+            assert_eq!(report.downloaded, 1);
+        }
+
+        #[tokio::test]
+        async fn a_linked_state_another_core_wrote_is_left_alone() {
+            let server = MockServer::start().await;
+            remote(
+                &server,
+                json!([named(
+                    3,
+                    "Zelda [2026-11-01_00-00-00].state0",
+                    "t1",
+                    Some("bsnes")
+                )]),
+            )
+            .await;
+            expect(&server, "PUT", "/api/states/3", 200, 0).await;
+            expect(&server, "POST", "/api/states", 200, 1).await;
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("slot-1.state"), b"AFTER").unwrap();
+            let store = store();
+            linked(&store, "t1");
+            let report = sync_states(&client(&server), &store, &game(dir.path()))
+                .await
+                .unwrap();
+            assert_eq!(report.uploaded, 1);
         }
 
         #[tokio::test]
