@@ -359,6 +359,15 @@ const NINTENDO: [&str; 13] = [
 
 /// FAKE-08 offers save states, but upstream turned off saving the cart's Lua state, so one
 /// brings back only the screen and memory while the game carries on where it was.
+/// A file the core lists but RomP won't hand it: Vita3K would install a .pkg as a second
+/// copy of the game, and it needs a licence RomM has no place for.
+pub fn refuses_file(core_id: &str, rom: &std::path::Path) -> bool {
+    core_id == VITA3K.id
+        && rom
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("pkg"))
+}
+
 pub fn saves_states(core_id: &str) -> bool {
     core_id != FAKE08.id && core_id != VITA3K.id
 }
@@ -921,6 +930,22 @@ mod tests {
         assert!(!splits_screens("snes9x"));
         assert_eq!(bottom_inset("azahar"), 0.1);
         assert_eq!(bottom_inset("melondsds"), 0.0);
+    }
+
+    #[test]
+    fn vita_pkg_games_are_refused_before_they_start() {
+        use std::path::Path;
+        assert!(refuses_file(
+            "vita3k",
+            Path::new("/g/Worms (PCSE00286).pkg")
+        ));
+        assert!(refuses_file("vita3k", Path::new("/g/Worms.PKG")));
+        assert!(!refuses_file(
+            "vita3k",
+            Path::new("/g/Worms (PCSE00286).zip")
+        ));
+        assert!(!refuses_file("vita3k", Path::new("/g/Worms.vpk")));
+        assert!(!refuses_file("ppsspp", Path::new("/g/Game.pkg")));
     }
 
     #[test]

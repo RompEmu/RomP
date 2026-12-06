@@ -274,7 +274,8 @@ pub fn ps3_dir(system_dir: &Path) -> PathBuf {
     system_dir.join(RPCS3_DIR)
 }
 
-/// Vita3K installs the .pup on the first play, so either counts.
+/// Vita3K installs the .pup on the first play, so either counts. Like Vita3K, any .pup that
+/// isn't the font or preinstalled package is taken for the system software.
 fn vita_firmware_present(system_dir: &Path) -> bool {
     let dir = system_dir.join(VITA_DIR);
     dir.join("vs0/sys/external").is_dir()
@@ -284,7 +285,7 @@ fn vita_firmware_present(system_dir: &Path) -> bool {
             .flatten()
             .any(|entry| {
                 let name = entry.file_name().to_string_lossy().to_lowercase();
-                name.contains("psp2updat") && name.ends_with(".pup")
+                name.ends_with(".pup") && !name.contains("preinst") && !name.contains("font")
             })
 }
 
@@ -455,6 +456,22 @@ mod tests {
             missing("psvita", dir.path()).is_empty(),
             "installed by an earlier play"
         );
+    }
+
+    #[test]
+    fn the_vita_system_software_counts_by_any_name_vita3k_takes() {
+        for name in ["PSVUPDAT.PUP", "firmware.pup"] {
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::create_dir_all(dir.path().join("vita3k")).unwrap();
+            std::fs::write(dir.path().join("vita3k").join(name), b"fw").unwrap();
+            assert!(missing("psvita", dir.path()).is_empty(), "{name}");
+        }
+        for name in ["PSP2UPDAT_PREINST.PUP", "font.pup", "notes.txt"] {
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::create_dir_all(dir.path().join("vita3k")).unwrap();
+            std::fs::write(dir.path().join("vita3k").join(name), b"x").unwrap();
+            assert_eq!(missing("psvita", dir.path()), [VITA_FIRMWARE], "{name}");
+        }
     }
 
     #[test]

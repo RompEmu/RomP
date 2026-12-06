@@ -828,6 +828,12 @@ impl Controller {
         else {
             return;
         };
+        if crate::cores::refuses_file(core.id, &rom) {
+            ui.set_game_status(
+                tr!("RomP can't play PS Vita .pkg games. It plays them as a .zip or .vpk.").into(),
+            );
+            return;
+        }
         self.requested_slot.set(slot);
         self.install_starting.set(install);
         self.preparing.set(true);

@@ -185,6 +185,10 @@ msgid "Still syncing your saves. Try again in a moment."
 msgstr ""
 
 #: crates/romp-app/src/app/game.rs
+msgid "RomP can't play PS Vita .pkg games. It plays them as a .zip or .vpk."
+msgstr ""
+
+#: crates/romp-app/src/app/game.rs
 msgid "Getting ready…"
 msgstr ""
 
