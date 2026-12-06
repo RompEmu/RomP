@@ -873,8 +873,46 @@ impl Client {
                     .query(&[
                         ("rom_id", rom_id.to_string()),
                         ("emulator", emulator.to_string()),
+                        // RomM 5.5 keeps the core apart; older versions ignore it.
+                        ("core", emulator.to_string()),
                     ])
                     .multipart(form),
+            )
+            .await?;
+        resp.json().await.map_err(|e| Error::Decode(e.to_string()))
+    }
+
+    /// Replaces a state's contents, keeping its id and name.
+    pub async fn update_state(
+        &self,
+        id: i64,
+        file_name: &str,
+        bytes: Vec<u8>,
+        picture: Option<(String, Vec<u8>)>,
+    ) -> Result<RemoteState, Error> {
+        let part = reqwest::multipart::Part::bytes(bytes).file_name(file_name.to_string());
+        let mut form = reqwest::multipart::Form::new().part("stateFile", part);
+        if let Some((name, png)) = picture {
+            form = form.part(
+                "screenshotFile",
+                reqwest::multipart::Part::bytes(png).file_name(name),
+            );
+        }
+        let resp = self
+            .send(
+                self.request(reqwest::Method::PUT, &format!("/api/states/{id}"))
+                    .multipart(form),
+            )
+            .await?;
+        resp.json().await.map_err(|e| Error::Decode(e.to_string()))
+    }
+
+    /// Renames a state. Only RomM 5.4 and newer can.
+    pub async fn rename_state(&self, id: i64, file_name: &str) -> Result<RemoteState, Error> {
+        let resp = self
+            .send(
+                self.request(reqwest::Method::PUT, &format!("/api/states/{id}/file-name"))
+                    .json(&serde_json::json!({ "file_name": file_name })),
             )
             .await?;
         resp.json().await.map_err(|e| Error::Decode(e.to_string()))
@@ -2049,6 +2087,86 @@ pub(crate) mod tests {
             3
         );
         assert_eq!(client.download_state(3).await.unwrap(), b"STATE");
+    }
+
+    fn zelda_state(name: &str) -> serde_json::Value {
+        serde_json::json!({"id": 3, "rom_id": 5, "file_name": name,
+            "updated_at": "2026-11-06T01:02:03+00:00", "emulator": "snes9x"})
+    }
+
+    #[tokio::test]
+    async fn a_state_is_uploaded_with_its_core() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/api/states"))
+            .and(query_param("rom_id", "5"))
+            .and(query_param("emulator", "snes9x"))
+            .and(query_param("core", "snes9x"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(zelda_state("Z.state0")))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let state = authed(&server)
+            .upload_state(5, "snes9x", "Z.state0", b"S".to_vec(), None)
+            .await
+            .unwrap();
+        assert_eq!(state.emulator.as_deref(), Some("snes9x"));
+    }
+
+    #[tokio::test]
+    async fn a_state_is_updated_in_place_and_renamed() {
+        let server = MockServer::start().await;
+        let name = "Zelda [2026-11-06_01-02-03-456].state0";
+        Mock::given(method("PUT"))
+            .and(path("/api/states/3"))
+            .and(body_string_contains("name=\"stateFile\""))
+            .respond_with(ResponseTemplate::new(200).set_body_json(zelda_state("old.state0")))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("PUT"))
+            .and(path("/api/states/3/file-name"))
+            .and(wiremock::matchers::body_json(
+                serde_json::json!({"file_name": name}),
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(zelda_state(name)))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client = authed(&server);
+        let updated = client
+            .update_state(
+                3,
+                name,
+                b"S".to_vec(),
+                Some(("s.png".into(), b"P".to_vec())),
+            )
+            .await
+            .unwrap();
+        assert_eq!(updated.id, 3);
+        assert_eq!(client.rename_state(3, name).await.unwrap().file_name, name);
+    }
+
+    #[tokio::test]
+    async fn an_older_romm_refusing_a_rename_is_an_error_not_a_panic() {
+        let server = MockServer::start().await;
+        Mock::given(method("PUT"))
+            .and(path("/api/states/3/file-name"))
+            .respond_with(ResponseTemplate::new(405))
+            .mount(&server)
+            .await;
+        assert!(matches!(
+            authed(&server).rename_state(3, "x.state0").await,
+            Err(Error::Status(405))
+        ));
+    }
+
+    #[test]
+    fn a_state_without_an_emulator_still_reads() {
+        let state: RemoteState = serde_json::from_value(serde_json::json!({
+            "id": 3, "rom_id": 5, "file_name": "x.state", "updated_at": "t"}))
+        .unwrap();
+        assert_eq!(state.emulator, None);
     }
 
     #[test]

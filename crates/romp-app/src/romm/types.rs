@@ -414,6 +414,9 @@ pub struct RemoteState {
     pub rom_id: i64,
     pub file_name: String,
     pub updated_at: String,
+    /// The core that wrote it, as RomM's clients name cores (`snes9x`).
+    #[serde(default)]
+    pub emulator: Option<String>,
     #[serde(default)]
     pub screenshot: Option<RemoteScreenshot>,
 }
