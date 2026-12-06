@@ -930,13 +930,9 @@ impl Controller {
         self.shared.rt.spawn(async move {
             let id = detail.id;
             let xemu = Xemu::new(paths::cores_dir().join("xemu"));
-            let exe = match xemu.installed() {
-                Some(exe) => Ok(exe),
-                None => {
-                    on_ui(move |c| c.game_status(id, tr!("Installing {name}…", name = "xemu")));
-                    xemu.install(&http, xemu::RELEASES).await
-                }
-            };
+            let exe = xemu
+                .ensure(&http, offline, |f| fetching_status(id, "xemu", f))
+                .await;
             let hdd = match exe {
                 Ok(_) => {
                     xemu.ensure_hdd_template(&http, xemu::HDD_IMAGE, xemu::HDD_IMAGE_SHA256)
@@ -1053,17 +1049,15 @@ impl Controller {
         self.shared.rt.spawn(async move {
             let id = detail.id;
             let emulator = rpcs3::emulator(paths::cores_dir().join("rpcs3"));
-            let exe = match (emulator.installed(), rpcs3::releases()) {
-                (Some(exe), _) => Ok(exe),
-                (None, Some(releases)) => {
-                    on_ui(move |c| c.game_status(id, tr!("Installing {name}…", name = "RPCS3")));
-                    emulator.install(&http, &releases).await
-                }
-                (None, None) => Err(tr!(
-                    "{name} has no download for this computer",
-                    name = "RPCS3"
-                )),
-            };
+            let exe = emulator
+                .ensure(
+                    &http,
+                    rpcs3::releases().as_deref(),
+                    offline,
+                    std::time::SystemTime::now(),
+                    |f| fetching_status(id, "RPCS3", f),
+                )
+                .await;
             let system = paths::system_dir();
             let mut missing = bios::missing(&detail.platform_slug, &system);
             if !missing.is_empty() && !offline {
@@ -1774,6 +1768,17 @@ fn save_look(
         .lock()
         .unwrap()
         .set(&crate::looks::store_key(platform), &json);
+}
+
+/// Says on the game page that a standalone emulator is being installed or updated.
+fn fetching_status(id: i64, name: &'static str, fetching: crate::external::Fetch) {
+    on_ui(move |c| {
+        let text = match fetching {
+            crate::external::Fetch::Installing => tr!("Installing {name}…", name),
+            crate::external::Fetch::Updating => tr!("Updating {name}…", name),
+        };
+        c.game_status(id, text);
+    });
 }
 
 #[cfg(test)]

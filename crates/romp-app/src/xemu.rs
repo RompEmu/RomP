@@ -367,12 +367,31 @@ impl Xemu {
         }
     }
 
+    #[cfg(test)]
     pub fn installed(&self) -> Option<PathBuf> {
         self.emulator.installed()
     }
 
+    #[cfg(test)]
     pub async fn install(&self, http: &reqwest::Client, releases: &str) -> Result<PathBuf, String> {
         self.emulator.install(http, releases).await
+    }
+
+    pub async fn ensure(
+        &self,
+        http: &reqwest::Client,
+        offline: bool,
+        fetching: impl Fn(crate::external::Fetch),
+    ) -> Result<PathBuf, String> {
+        self.emulator
+            .ensure(
+                http,
+                Some(RELEASES),
+                offline,
+                std::time::SystemTime::now(),
+                fetching,
+            )
+            .await
     }
 
     pub fn hdd_template(&self) -> PathBuf {

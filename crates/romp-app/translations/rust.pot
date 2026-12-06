@@ -212,10 +212,6 @@ msgstr ""
 msgid "Could not start {name}: {e}"
 msgstr ""
 
-#: crates/romp-app/src/app/game.rs crates/romp-app/src/external.rs
-msgid "{name} has no download for this computer"
-msgstr ""
-
 #: crates/romp-app/src/app/game.rs
 msgid "Installing the PS3 system software…"
 msgstr ""
@@ -238,6 +234,10 @@ msgstr ""
 
 #: crates/romp-app/src/app/game.rs
 msgid "{name}'s Vulkan graphics stopped working, so it now uses OpenGL. You can change it back under Graphics in the Consoles part of Settings."
+msgstr ""
+
+#: crates/romp-app/src/app/game.rs
+msgid "Updating {name}…"
 msgstr ""
 
 #: crates/romp-app/src/installs.rs
@@ -1164,6 +1164,10 @@ msgstr ""
 
 #: crates/romp-app/src/download.rs
 msgid "This copy is in {0}'s own format ({1}), which RomP can't play. A {2} copy of the game would play."
+msgstr ""
+
+#: crates/romp-app/src/external.rs
+msgid "{name} has no download for this computer"
 msgstr ""
 
 #: crates/romp-app/src/external.rs

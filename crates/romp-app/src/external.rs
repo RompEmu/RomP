@@ -452,7 +452,7 @@ mod tests {
         let seen = Mutex::new(Vec::new());
         let result = emu
             .ensure(&reqwest::Client::new(), Some(releases), offline, now, |f| {
-                seen.lock().unwrap().push(f)
+                seen.lock().unwrap().push(f);
             })
             .await;
         (result, seen.into_inner().unwrap())

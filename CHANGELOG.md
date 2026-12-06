@@ -6,6 +6,7 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- RPCS3 and xemu keep themselves up to date: when you play, RomP installs a newer version first if there is one, checking once a day, and removes the old one. If the update fails, the game plays with the version you have.
 - Saves that fail to reach RomM are tried again until they do, every few minutes and the next time RomP starts, also after quitting in the middle of a sync. Quitting while a save is uploading waits for it, showing which game is syncing, with a button to quit at once.
 - When RomM answers but your save can't be fetched before a game, RomP asks before playing with the save on this computer instead of starting quietly. Offline, games still start straight away.
 - Nintendo 3DS games play, on Azahar, CIAs included. Like the DS, the two screens open in two windows, and the mouse touches the bottom one. In-game saves sync with RomM: each game's saves go up as one zip and come back down on your other computers. Games still encrypted don't play: Azahar says they must be decrypted first.
