@@ -388,7 +388,7 @@ const fn vulkan_core(
 
 // These draw through Vulkan where this computer has a working Vulkan device, which on
 // macOS is the bundled MoltenVK.
-const VULKAN_CORES: [VulkanCore; 7] = [
+const VULKAN_CORES: [VulkanCore; 8] = [
     VulkanCore {
         needs_surface: true,
         ..vulkan_core("dolphin", &[])
@@ -405,6 +405,8 @@ const VULKAN_CORES: [VulkanCore; 7] = [
     vulkan_core("ppsspp", &[("ppsspp_backend", "vulkan")]),
     vulkan_core("pcsx2", &[("pcsx2_renderer", "Vulkan")]),
     vulkan_core("swanstation", &[("swanstation_GPU_Renderer", "Vulkan")]),
+    // Its OpenGL renderer needs 4.3, which macOS doesn't have.
+    vulkan_core("azahar", &[("citra_graphics_api", "Vulkan")]),
 ];
 
 fn vulkan_options(core_id: &str) -> Option<&'static [(&'static str, &'static str)]> {
@@ -880,6 +882,15 @@ mod tests {
                 ("azahar", "azahar_libretro", true)
             );
         }
+    }
+
+    #[test]
+    fn azahar_draws_with_vulkan_where_there_is_vulkan() {
+        let core = VULKAN_CORES
+            .iter()
+            .find(|core| core.id == "azahar")
+            .unwrap();
+        assert_eq!(core.options, [("citra_graphics_api", "Vulkan")]);
     }
 
     #[test]
