@@ -207,13 +207,22 @@ fn clean(part: &str) -> String {
         .collect()
 }
 
-pub fn state_remote_name(slot: &str, core_id: &str, core_version: &str) -> String {
-    format!(
-        "{}.{}.{}.state",
-        clean(slot),
-        clean(core_id),
-        clean(core_version)
-    )
+/// What a game's states are named after on RomM: the downloaded file's name without its
+/// extension, as RomM's other clients use, or the title before there is one.
+pub fn state_base(local_path: Option<&str>, title: &str) -> String {
+    local_path
+        .and_then(|p| Path::new(p).file_stem())
+        .map_or_else(|| title.to_string(), |s| s.to_string_lossy().into_owned())
+}
+
+/// Whether a state on RomM has the name RomP gave states before it named them as RomM's
+/// other clients do: `<slot>.<core>.<core version>.state`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OldName {
+    NotOld,
+    Ours(&'static str),
+    /// RomP's, but another file's of the same game.
+    Others,
 }
 
 pub const SRAM_FILE: &str = "game.srm";
@@ -242,6 +251,8 @@ pub struct GameSaves {
     /// The emulator whose states these are, when it isn't the platform's default: its states
     /// live in a folder of their own, as a state from one emulator can't be loaded by another.
     pub states_core: Option<String>,
+    /// What its states are named after on RomM (`state_base`).
+    pub state_base: String,
 }
 
 /// The name a file a game was started with gives its saves: the file name without extension,
@@ -391,6 +402,55 @@ impl GameSaves {
             Some(variant) => format!("{variant}/{slot}"),
             None => slot.to_string(),
         }
+    }
+
+    pub fn old_state_slot(&self, name: &str) -> OldName {
+        let Some(stem) = name.strip_suffix(".state") else {
+            return OldName::NotOld;
+        };
+        let plain = |p: &&str| {
+            !p.is_empty()
+                && p.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        };
+        let parts: Vec<&str> = stem.split('.').collect();
+        if parts.len() != 3 || !parts.iter().all(plain) || parts[1] != clean(&self.emulator) {
+            return OldName::NotOld;
+        }
+        STATE_SLOTS
+            .iter()
+            .find(|slot| clean(&self.state_remote_key(slot)) == parts[0])
+            .map_or(OldName::Others, |slot| OldName::Ours(slot))
+    }
+
+    /// The state on RomM a slot syncs with: the newest one this core wrote for this slot of
+    /// this file, by the time in its name, else when RomM last changed it.
+    fn server_state<'a>(
+        &self,
+        remote: &'a [crate::romm::types::RemoteState],
+        slot: &str,
+    ) -> Option<&'a crate::romm::types::RemoteState> {
+        remote
+            .iter()
+            .filter(|s| s.emulator.as_deref() == Some(self.emulator.as_str()))
+            .filter_map(|s| {
+                let written = match self.old_state_slot(&s.file_name) {
+                    OldName::Ours(old) => (old == slot).then_some(None)?,
+                    OldName::Others => return None,
+                    OldName::NotOld => {
+                        let name = crate::state_names::parse_state_name(&s.file_name)?;
+                        (name.slot == slot
+                            && name.playthrough.as_deref() == self.variant.as_deref())
+                        .then_some(name.written_ms)?
+                    }
+                };
+                let time = written
+                    .or_else(|| crate::sync::parse_iso(&s.updated_at))
+                    .unwrap_or(i64::MIN);
+                Some(((time, s.id), s))
+            })
+            .max_by_key(|(order, _)| *order)
+            .map(|(_, s)| s)
     }
 
     /// A state slot as recorded here, kept apart for each file and each emulator.
@@ -889,11 +949,20 @@ pub struct StateReport {
     pub downloaded: usize,
 }
 
+fn written_ms(path: &Path) -> i64 {
+    file_iso_mtime(path)
+        .and_then(|t| crate::sync::parse_iso(&t))
+        .unwrap_or_else(|| {
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+        })
+}
+
 pub async fn sync_states(
     client: &Client,
     store: &std::sync::Mutex<crate::store::Store>,
     game: &GameSaves,
-    core_version: &str,
 ) -> Result<StateReport, Error> {
     let remote = client.states(game.rom_id).await?;
     let io_err = |e: io::Error| Error::Decode(format!("could not write a save state: {e}"));
@@ -902,8 +971,7 @@ pub async fn sync_states(
     for slot in STATE_SLOTS {
         let file = format!("{slot}.state");
         let path = dir.join(&file);
-        let name = state_remote_name(&game.state_remote_key(slot), &game.emulator, core_version);
-        let server = remote.iter().find(|r| r.file_name == name);
+        let server = game.server_state(&remote, slot);
         let local = std::fs::read(&path).ok();
         let key = game.state_key(slot);
         let record = store.lock().unwrap().state_record(game.rom_id, &key);
@@ -913,7 +981,9 @@ pub async fn sync_states(
         {
             let forget = match server {
                 Some(srv)
-                    if deleted.remote_updated_at.as_deref() == Some(srv.updated_at.as_str()) =>
+                    if deleted.remote_id == Some(srv.id)
+                        && deleted.remote_updated_at.as_deref()
+                            == Some(srv.updated_at.as_str()) =>
                 {
                     client.delete_states(&[srv.id]).await?;
                     true
@@ -931,8 +1001,9 @@ pub async fn sync_states(
         let local_changed =
             local_md5.is_some() && record.as_ref().map(|r| &r.local_md5) != local_md5.as_ref();
         let remote_changed = server.is_some_and(|srv| {
-            record.as_ref().and_then(|r| r.remote_updated_at.as_deref())
-                != Some(srv.updated_at.as_str())
+            record.as_ref().and_then(|r| r.remote_id) != Some(srv.id)
+                || record.as_ref().and_then(|r| r.remote_updated_at.as_deref())
+                    != Some(srv.updated_at.as_str())
         });
         let upload = match (local_changed, remote_changed) {
             (true, false) => true,
@@ -955,9 +1026,41 @@ pub async fn sync_states(
             let picture = std::fs::read(dir.join(&picture_name))
                 .ok()
                 .map(|png| (picture_name, png));
-            let saved = client
-                .upload_state(game.rom_id, &game.emulator, &name, bytes, picture)
-                .await?;
+            let name = crate::state_names::state_name(
+                &game.state_base,
+                game.variant.as_deref(),
+                slot,
+                written_ms(&path),
+            );
+            let linked = record
+                .as_ref()
+                .and_then(|r| r.remote_id)
+                .and_then(|id| remote.iter().find(|s| s.id == id));
+            let saved = match linked {
+                Some(old) => {
+                    client
+                        .update_state(old.id, &name, bytes.clone(), picture.clone())
+                        .await?;
+                    match client.rename_state(old.id, &name).await {
+                        Ok(renamed) => renamed,
+                        // Before RomM 5.4: the time in the old name would no longer say when
+                        // it was written, so it is replaced.
+                        Err(e) => {
+                            tracing::info!("renaming a save state on RomM: {e}; replacing it");
+                            let new = client
+                                .upload_state(game.rom_id, &game.emulator, &name, bytes, picture)
+                                .await?;
+                            client.delete_states(&[old.id]).await?;
+                            new
+                        }
+                    }
+                }
+                None => {
+                    client
+                        .upload_state(game.rom_id, &game.emulator, &name, bytes, picture)
+                        .await?
+                }
+            };
             report.uploaded += 1;
             crate::store::StateRecord {
                 local_md5: md5,
@@ -1009,6 +1112,7 @@ mod tests {
             save_emulator: "mednafen_psx_hw".into(),
             variant: variant.map(Into::into),
             states_core: states_core.map(Into::into),
+            state_base: "Zelda".into(),
         }
     }
 
@@ -1046,9 +1150,13 @@ mod tests {
         let disc = state_game(d, Some("Disc 2"), Some("swanstation"));
         assert_eq!(disc.state_key("auto"), "swanstation/Disc 2/auto");
         assert_eq!(disc.state_remote_key("auto"), "Disc 2/auto");
+        let game = GameSaves {
+            emulator: "swanstation".into(),
+            ..game
+        };
         assert_eq!(
-            state_remote_name(&game.state_remote_key("auto"), "swanstation", "v1"),
-            state_remote_name("auto", "swanstation", "v1")
+            game.old_state_slot("auto.swanstation.v1.state"),
+            OldName::Ours("auto")
         );
     }
 
@@ -1260,6 +1368,7 @@ mod tests {
             save_emulator: "snes9x".into(),
             variant: None,
             states_core: None,
+            state_base: "Zelda".into(),
         };
         remember_synced(&store, &game);
         assert_eq!(store.lock().unwrap().in_game_save_record(5, ""), None);
@@ -1473,12 +1582,48 @@ mod tests {
     }
 
     #[test]
-    fn state_names_round_trip_and_sanitize() {
-        let name = state_remote_name("slot-1", "snes9x", "1.63 185488c");
-        assert_eq!(name, "slot-1.snes9x.1-63-185488c.state");
+    fn states_are_named_after_the_downloaded_file() {
         assert_eq!(
-            state_remote_name("auto", "../x", "v/1"),
-            "auto.---x.v-1.state"
+            state_base(Some("/games/snes/Zelda (USA).sfc"), "Zelda"),
+            "Zelda (USA)"
+        );
+        assert_eq!(
+            state_base(Some("/games/psx/Final Fantasy VII"), "FF7"),
+            "Final Fantasy VII"
+        );
+        assert_eq!(state_base(None, "Zelda"), "Zelda");
+    }
+
+    #[test]
+    fn romps_old_state_names_are_told_apart() {
+        let game = state_game(Path::new("g"), None, None);
+        let snes = GameSaves {
+            emulator: "snes9x".into(),
+            ..game
+        };
+        assert_eq!(
+            snes.old_state_slot("slot-1.snes9x.1-63-185488c.state"),
+            OldName::Ours("slot-1")
+        );
+        assert_eq!(
+            snes.old_state_slot("auto.snes9x.v1.state"),
+            OldName::Ours("auto")
+        );
+        assert_eq!(
+            snes.old_state_slot("Disc-2-slot-1.snes9x.1-63.state"),
+            OldName::Others
+        );
+        assert_eq!(
+            snes.old_state_slot("slot-1.mgba.1-63.state"),
+            OldName::NotOld
+        );
+        assert_eq!(
+            snes.old_state_slot("Zelda [2026-10-23 13-29-53-473].state"),
+            OldName::NotOld
+        );
+        assert_eq!(
+            snes.old_state_slot("Super.Mario.World.state"),
+            OldName::NotOld
         );
     }
 
@@ -1538,6 +1683,7 @@ mod tests {
             save_emulator,
             variant: None,
             states_core: None,
+            state_base: "Zelda".into(),
         }
     }
 
@@ -1617,6 +1763,7 @@ mod tests {
             save_emulator,
             variant: None,
             states_core: None,
+            state_base: "Zelda".into(),
         }
     }
 
@@ -1710,6 +1857,7 @@ mod tests {
             save_emulator: "dosbox_pure".into(),
             variant: None,
             states_core: None,
+            state_base: "Zelda".into(),
         };
         assert_eq!(game.remote_sram_name(), "Strike Commander (1993).zip");
     }
@@ -1734,6 +1882,7 @@ mod tests {
             save_emulator: PS2_CARD_EMULATOR.into(),
             variant: None,
             states_core: None,
+            state_base: "Zelda".into(),
         };
         make_save_folder(&card).unwrap();
         assert!(root.path().join("7/pcsx2/memcards").is_dir());
@@ -1771,6 +1920,7 @@ mod tests {
                 save_emulator: "snes9x".into(),
                 variant: None,
                 states_core: None,
+                state_base: "Zelda".into(),
             }
         }
 
@@ -1788,8 +1938,12 @@ mod tests {
             assert_eq!(hack.record_variant(), "Super Metroid - Advent");
             assert_eq!(hack.remote_sram_name(), "Super Metroid - Advent.srm");
             assert_eq!(
-                state_remote_name(&hack.state_remote_key("auto"), "snes9x", "1.63"),
-                "Super-Metroid---Advent-auto.snes9x.1-63.state"
+                hack.old_state_slot("Super-Metroid---Advent-auto.snes9x.1-63.state"),
+                OldName::Ours("auto")
+            );
+            assert_eq!(
+                hack.old_state_slot("auto.snes9x.1-63.state"),
+                OldName::Others
             );
         }
 
@@ -2218,6 +2372,7 @@ mod tests {
                 save_emulator: "snes9x".into(),
                 variant: None,
                 states_core: None,
+                state_base: "Zelda".into(),
             }
         }
 
@@ -2260,7 +2415,7 @@ mod tests {
             let dir = tempfile::tempdir().unwrap();
             std::fs::write(dir.path().join("slot-1.state"), b"S1").unwrap();
             let store = store();
-            let report = sync_states(&client(&server), &store, &game(dir.path()), "1.63")
+            let report = sync_states(&client(&server), &store, &game(dir.path()))
                 .await
                 .unwrap();
             assert_eq!(
@@ -2301,7 +2456,7 @@ mod tests {
                     remote_updated_at: Some("t1".into()),
                 },
             );
-            let report = sync_states(&client(&server), &store, &game(dir.path()), "1.63")
+            let report = sync_states(&client(&server), &store, &game(dir.path()))
                 .await
                 .unwrap();
             assert_eq!(report, StateReport::default());
@@ -2322,7 +2477,7 @@ mod tests {
                 .await;
             let dir = tempfile::tempdir().unwrap();
             let store = store();
-            let report = sync_states(&client(&server), &store, &game(dir.path()), "1.63")
+            let report = sync_states(&client(&server), &store, &game(dir.path()))
                 .await
                 .unwrap();
             assert_eq!(report.downloaded, 1);
@@ -2337,7 +2492,12 @@ mod tests {
             let server = MockServer::start().await;
             remote(
                 &server,
-                json!([state_json(4, "slot-2.swanstation.1-63.state", "t2")]),
+                json!([named(
+                    4,
+                    "slot-2.swanstation.1-63.state",
+                    "t2",
+                    Some("swanstation")
+                )]),
             )
             .await;
             Mock::given(method("GET"))
@@ -2351,7 +2511,7 @@ mod tests {
                 states_core: Some("swanstation".into()),
                 ..game(dir.path())
             };
-            let report = sync_states(&client(&server), &store(), &other, "1.63")
+            let report = sync_states(&client(&server), &store(), &other)
                 .await
                 .unwrap();
             assert_eq!(report.downloaded, 1);
@@ -2384,7 +2544,7 @@ mod tests {
             let dir = tempfile::tempdir().unwrap();
             std::fs::write(dir.path().join("slot-1.state"), b"S1").unwrap();
             std::fs::write(dir.path().join("slot-1.png"), b"PICTURE").unwrap();
-            sync_states(&client(&server), &store(), &game(dir.path()), "1.63")
+            sync_states(&client(&server), &store(), &game(dir.path()))
                 .await
                 .unwrap();
         }
@@ -2418,7 +2578,7 @@ mod tests {
                 .await;
             let dir = tempfile::tempdir().unwrap();
             std::fs::write(dir.path().join("slot-3.png"), b"OLD").unwrap();
-            sync_states(&client(&server), &store(), &game(dir.path()), "1.63")
+            sync_states(&client(&server), &store(), &game(dir.path()))
                 .await
                 .unwrap();
             assert_eq!(
@@ -2461,7 +2621,7 @@ mod tests {
                 .lock()
                 .unwrap()
                 .set_state_record(5, "slot-1", &deleted_here("t1"));
-            let report = sync_states(&client(&server), &store, &game(dir.path()), "1.63")
+            let report = sync_states(&client(&server), &store, &game(dir.path()))
                 .await
                 .unwrap();
             assert_eq!(report, StateReport::default());
@@ -2494,7 +2654,7 @@ mod tests {
                 .lock()
                 .unwrap()
                 .set_state_record(5, "slot-1", &deleted_here("t1"));
-            let report = sync_states(&client(&server), &store, &game(dir.path()), "1.63")
+            let report = sync_states(&client(&server), &store, &game(dir.path()))
                 .await
                 .unwrap();
             assert_eq!(report.downloaded, 1);
@@ -2514,10 +2674,354 @@ mod tests {
                 .lock()
                 .unwrap()
                 .set_state_record(5, "slot-1", &deleted_here("t1"));
-            sync_states(&client(&server), &store, &game(dir.path()), "1.63")
+            sync_states(&client(&server), &store, &game(dir.path()))
                 .await
                 .unwrap();
             assert!(store.lock().unwrap().state_record(5, "slot-1").is_none());
+        }
+
+        fn named(id: i64, name: &str, updated: &str, emulator: Option<&str>) -> serde_json::Value {
+            json!({"id": id, "rom_id": 5, "file_name": name, "updated_at": updated, "emulator": emulator})
+        }
+
+        async fn content(server: &MockServer, id: i64, bytes: &[u8]) {
+            Mock::given(method("GET"))
+                .and(path(format!("/api/states/{id}/content")))
+                .respond_with(ResponseTemplate::new(200).set_body_bytes(bytes.to_vec()))
+                .mount(server)
+                .await;
+        }
+
+        /// Matches a state uploaded as `<before><23 characters of time><after>`.
+        fn uploaded_as(
+            before: &'static str,
+            after: &'static str,
+        ) -> impl Fn(&wiremock::Request) -> bool + Send + Sync + 'static {
+            move |request| {
+                let body = String::from_utf8_lossy(&request.body);
+                let Some((_, rest)) = body.split_once("name=\"stateFile\"; filename=\"") else {
+                    return false;
+                };
+                let name = rest.split('"').next().unwrap_or_default();
+                name.starts_with(before)
+                    && name.ends_with(after)
+                    && name.chars().count() == before.chars().count() + 23 + after.chars().count()
+            }
+        }
+
+        fn no_downloads() -> Mock {
+            Mock::given(method("GET"))
+                .and(wiremock::matchers::path_regex(r"^/api/states/\d+/content$"))
+                .respond_with(ResponseTemplate::new(200))
+                .expect(0)
+        }
+
+        #[tokio::test]
+        async fn a_new_state_uploads_under_the_shared_name() {
+            let server = MockServer::start().await;
+            remote(&server, json!([])).await;
+            for (after, id) in [("].state0", 3), ("].state.auto", 4)] {
+                Mock::given(method("POST"))
+                    .and(path("/api/states"))
+                    .and(query_param("emulator", "snes9x"))
+                    .and(query_param("core", "snes9x"))
+                    .and(uploaded_as("Zelda [", after))
+                    .respond_with(
+                        ResponseTemplate::new(200).set_body_json(state_json(id, "n", "t")),
+                    )
+                    .expect(1)
+                    .mount(&server)
+                    .await;
+            }
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("slot-1.state"), b"S1").unwrap();
+            std::fs::write(dir.path().join("auto.state"), b"A").unwrap();
+            let report = sync_states(&client(&server), &store(), &game(dir.path()))
+                .await
+                .unwrap();
+            assert_eq!(report.uploaded, 2);
+        }
+
+        #[tokio::test]
+        async fn argosy_and_web_player_states_come_down_into_their_slots() {
+            let server = MockServer::start().await;
+            let snes = Some("snes9x");
+            remote(
+                &server,
+                json!([
+                    named(4, "Zelda [2026-11-06_00-14-31].state.auto", "t", snes),
+                    named(5, "Zelda [2026-10-23 13-29-53-473].state", "t", snes),
+                    named(6, "Zelda [2026-11-06_00-14-31].autosave.state2", "t", snes),
+                ]),
+            )
+            .await;
+            for (id, bytes) in [(4, b"AUTO"), (5, b"WEB1"), (6, b"ARG3")] {
+                content(&server, id, bytes).await;
+            }
+            let dir = tempfile::tempdir().unwrap();
+            let report = sync_states(&client(&server), &store(), &game(dir.path()))
+                .await
+                .unwrap();
+            assert_eq!(report.downloaded, 3);
+            for (file, bytes) in [
+                ("auto.state", b"AUTO"),
+                ("slot-1.state", b"WEB1"),
+                ("slot-3.state", b"ARG3"),
+            ] {
+                assert_eq!(std::fs::read(dir.path().join(file)).unwrap(), bytes);
+            }
+        }
+
+        #[tokio::test]
+        async fn another_cores_or_unknown_cores_state_stays_on_romm() {
+            let server = MockServer::start().await;
+            remote(
+                &server,
+                json!([
+                    named(4, "Zelda [2026-11-06_00-14-31].state0", "t", Some("mgba")),
+                    named(5, "Zelda [2026-11-06_00-14-31].state1", "t", None),
+                ]),
+            )
+            .await;
+            no_downloads().mount(&server).await;
+            let dir = tempfile::tempdir().unwrap();
+            let report = sync_states(&client(&server), &store(), &game(dir.path()))
+                .await
+                .unwrap();
+            assert_eq!(report, StateReport::default());
+        }
+
+        #[tokio::test]
+        async fn the_newest_state_in_a_slot_wins_by_the_time_in_its_name() {
+            let server = MockServer::start().await;
+            let snes = Some("snes9x");
+            remote(
+                &server,
+                json!([
+                    named(
+                        7,
+                        "Zelda [2026-11-06_09-00-00].state0",
+                        "2026-11-06T09:00:00Z",
+                        snes
+                    ),
+                    named(
+                        8,
+                        "Zelda [2026-11-05_09-00-00].state0",
+                        "2026-11-07T00:00:00Z",
+                        snes
+                    ),
+                ]),
+            )
+            .await;
+            content(&server, 7, b"SEVEN").await;
+            content(&server, 8, b"EIGHT").await;
+            let dir = tempfile::tempdir().unwrap();
+            let store = store();
+            sync_states(&client(&server), &store, &game(dir.path()))
+                .await
+                .unwrap();
+            assert_eq!(
+                std::fs::read(dir.path().join("slot-1.state")).unwrap(),
+                b"SEVEN"
+            );
+            let record = store.lock().unwrap().state_record(5, "slot-1").unwrap();
+            assert_eq!(record.remote_id, Some(7));
+        }
+
+        #[tokio::test]
+        async fn other_playthroughs_and_slots_past_five_stay_on_romm() {
+            let server = MockServer::start().await;
+            let snes = Some("snes9x");
+            remote(
+                &server,
+                json!([
+                    named(4, "Zelda [2026-11-06_00-14-31].challenge.state0", "t", snes),
+                    named(5, "Zelda [2026-11-06_00-14-31].state7", "t", snes),
+                ]),
+            )
+            .await;
+            no_downloads().mount(&server).await;
+            let dir = tempfile::tempdir().unwrap();
+            let report = sync_states(&client(&server), &store(), &game(dir.path()))
+                .await
+                .unwrap();
+            assert_eq!(report, StateReport::default());
+        }
+
+        #[tokio::test]
+        async fn a_variants_states_keep_to_that_file() {
+            let server = MockServer::start().await;
+            let snes = Some("snes9x");
+            remote(
+                &server,
+                json!([
+                    named(4, "Zelda [2026-11-06_00-14-31].state1", "t", snes),
+                    named(5, "slot-2.snes9x.1-63.state", "t", snes),
+                    named(6, "Zelda [2026-11-06_00-14-31].Disc 2.state2", "t", snes),
+                    named(7, "Disc-2-slot-4.snes9x.1-63.state", "t", snes),
+                ]),
+            )
+            .await;
+            content(&server, 6, b"DISC2-3").await;
+            content(&server, 7, b"DISC2-4").await;
+            Mock::given(method("POST"))
+                .and(path("/api/states"))
+                .and(uploaded_as("Zelda [", "].Disc 2.state0"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(state_json(9, "n", "t")))
+                .expect(1)
+                .mount(&server)
+                .await;
+            let dir = tempfile::tempdir().unwrap();
+            let disc = GameSaves {
+                variant: Some("Disc 2".into()),
+                ..game(dir.path())
+            };
+            std::fs::create_dir_all(disc.states_dir()).unwrap();
+            std::fs::write(disc.states_dir().join("slot-1.state"), b"D1").unwrap();
+            let report = sync_states(&client(&server), &store(), &disc)
+                .await
+                .unwrap();
+            assert_eq!(
+                report,
+                StateReport {
+                    uploaded: 1,
+                    downloaded: 2
+                }
+            );
+            assert!(!disc.states_dir().join("slot-2.state").exists());
+            assert_eq!(
+                std::fs::read(disc.states_dir().join("slot-4.state")).unwrap(),
+                b"DISC2-4"
+            );
+
+            let main = tempfile::tempdir().unwrap();
+            let server = MockServer::start().await;
+            remote(
+                &server,
+                json!([
+                    named(6, "Zelda [2026-11-06_00-14-31].Disc 2.state2", "t", snes),
+                    named(7, "Disc-2-slot-4.snes9x.1-63.state", "t", snes),
+                ]),
+            )
+            .await;
+            no_downloads().mount(&server).await;
+            let report = sync_states(&client(&server), &store(), &game(main.path()))
+                .await
+                .unwrap();
+            assert_eq!(report, StateReport::default());
+        }
+
+        #[tokio::test]
+        async fn a_state_from_another_core_version_comes_down() {
+            let server = MockServer::start().await;
+            remote(
+                &server,
+                json!([state_json(4, "slot-2.snes9x.1-62.state", "t2")]),
+            )
+            .await;
+            content(&server, 4, b"OLDER CORE").await;
+            let dir = tempfile::tempdir().unwrap();
+            sync_states(&client(&server), &store(), &game(dir.path()))
+                .await
+                .unwrap();
+            assert_eq!(
+                std::fs::read(dir.path().join("slot-2.state")).unwrap(),
+                b"OLDER CORE"
+            );
+        }
+
+        fn linked(store: &Mutex<Store>, updated: &str) {
+            store.lock().unwrap().set_state_record(
+                5,
+                "slot-1",
+                &StateRecord {
+                    local_md5: md5_hex(b"BEFORE"),
+                    remote_id: Some(3),
+                    remote_updated_at: Some(updated.into()),
+                },
+            );
+        }
+
+        async fn expect(server: &MockServer, verb: &str, at: &str, status: u16, times: u64) {
+            Mock::given(method(verb))
+                .and(path(at))
+                .respond_with(ResponseTemplate::new(status).set_body_json(state_json(3, "n", "t2")))
+                .expect(times)
+                .mount(server)
+                .await;
+        }
+
+        #[tokio::test]
+        async fn a_linked_state_is_replaced_in_place_and_renamed() {
+            let server = MockServer::start().await;
+            remote(
+                &server,
+                json!([state_json(3, "Zelda [2026-11-01_00-00-00].state0", "t1")]),
+            )
+            .await;
+            expect(&server, "PUT", "/api/states/3", 200, 1).await;
+            expect(&server, "PUT", "/api/states/3/file-name", 200, 1).await;
+            expect(&server, "POST", "/api/states", 200, 0).await;
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("slot-1.state"), b"AFTER").unwrap();
+            let store = store();
+            linked(&store, "t1");
+            let report = sync_states(&client(&server), &store, &game(dir.path()))
+                .await
+                .unwrap();
+            assert_eq!(report.uploaded, 1);
+        }
+
+        #[tokio::test]
+        async fn a_state_romm_cannot_rename_is_replaced_by_a_new_upload() {
+            use wiremock::matchers::body_string_contains;
+            let server = MockServer::start().await;
+            remote(
+                &server,
+                json!([state_json(3, "slot-1.snes9x.1-63.state", "t1")]),
+            )
+            .await;
+            expect(&server, "PUT", "/api/states/3", 200, 1).await;
+            expect(&server, "PUT", "/api/states/3/file-name", 405, 1).await;
+            Mock::given(method("POST"))
+                .and(path("/api/states"))
+                .and(uploaded_as("Zelda [", "].state0"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(state_json(9, "n", "t3")))
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("POST"))
+                .and(path("/api/states/delete"))
+                .and(body_string_contains("[3]"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!([3])))
+                .expect(1)
+                .mount(&server)
+                .await;
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("slot-1.state"), b"AFTER").unwrap();
+            let store = store();
+            linked(&store, "t1");
+            sync_states(&client(&server), &store, &game(dir.path()))
+                .await
+                .unwrap();
+            let record = store.lock().unwrap().state_record(5, "slot-1").unwrap();
+            assert_eq!(record.remote_id, Some(9));
+        }
+
+        #[tokio::test]
+        async fn a_linked_state_gone_from_romm_uploads_anew() {
+            let server = MockServer::start().await;
+            remote(&server, json!([])).await;
+            expect(&server, "PUT", "/api/states/3", 200, 0).await;
+            expect(&server, "POST", "/api/states", 200, 1).await;
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("slot-1.state"), b"AFTER").unwrap();
+            let store = store();
+            linked(&store, "t1");
+            let report = sync_states(&client(&server), &store, &game(dir.path()))
+                .await
+                .unwrap();
+            assert_eq!(report.uploaded, 1);
         }
 
         #[test]
@@ -2570,22 +3074,19 @@ mod tests {
         }
 
         #[tokio::test]
-        async fn other_core_versions_are_ignored() {
+        async fn another_cores_old_states_are_ignored() {
             let server = MockServer::start().await;
             remote(
                 &server,
-                json!([
-                    state_json(4, "slot-2.snes9x.1-62.state", "t2"),
-                    state_json(5, "slot-3.bsnes.1-63.state", "t2")
-                ]),
+                json!([named(5, "slot-3.bsnes.1-63.state", "t2", Some("bsnes"))]),
             )
             .await;
+            no_downloads().mount(&server).await;
             let dir = tempfile::tempdir().unwrap();
-            let report = sync_states(&client(&server), &store(), &game(dir.path()), "1.63")
+            let report = sync_states(&client(&server), &store(), &game(dir.path()))
                 .await
                 .unwrap();
             assert_eq!(report, StateReport::default());
-            assert!(!dir.path().join("slot-2.state").exists());
         }
     }
 

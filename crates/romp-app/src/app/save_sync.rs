@@ -134,8 +134,8 @@ async fn sync_game(
         .in_game_save_record(game.rom_id, game.record_variant());
     let sram = saves::sync_sram(client, device_id, game, last.as_ref()).await?;
     saves::remember_outcome(store, game, &sram);
-    if let Some(version) = core_version {
-        saves::sync_states(client, store, game, version).await?;
+    if core_version.is_some() {
+        saves::sync_states(client, store, game).await?;
     }
     Ok(sram)
 }
@@ -167,6 +167,7 @@ fn saves_for(
         variant,
         states_core: (!is_default_core(&detail.platform_slug, core.id))
             .then(|| core.id.to_string()),
+        state_base: crate::saves::state_base(detail.local_path.as_deref(), &detail.title),
     }
 }
 
@@ -566,6 +567,7 @@ mod tests {
             save_emulator: states_core.unwrap_or("mednafen_psx_hw").into(),
             variant: None,
             states_core: states_core.map(Into::into),
+            state_base: "Zelda".into(),
         }
     }
 

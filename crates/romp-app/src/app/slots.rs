@@ -205,14 +205,14 @@ impl Controller {
             .lock()
             .unwrap()
             .get(&super::save_sync::version_key(&game));
-        let (Some(client), Some(version)) = (self.client.borrow().clone(), version) else {
+        let (Some(client), Some(_)) = (self.client.borrow().clone(), version) else {
             return;
         };
         if self.offline.get() {
             return;
         }
         self.shared.rt.spawn(async move {
-            if let Err(e) = saves::sync_states(&client, &store, &game, &version).await {
+            if let Err(e) = saves::sync_states(&client, &store, &game).await {
                 tracing::warn!("deleting {}'s save state on RomM: {e}", game.title);
             }
         });
