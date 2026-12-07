@@ -625,6 +625,7 @@ impl Controller {
         detail: GameDetail,
         core: Option<&'static CoreInfo>,
         identity: Option<CoreIdentity>,
+        hardcore: bool,
     ) {
         let Some(game) = core.map(|core| self.game_saves_for(&detail, core)) else {
             return;
@@ -668,7 +669,7 @@ impl Controller {
         let token = self.syncs.borrow_mut().begin(id, detail.title.clone());
         self.shared.rt.spawn(async move {
             let session = Session {
-                hardcore: false,
+                hardcore,
                 core_version: version.as_deref(),
             };
             let result = sync_game(&client, &store, &device, &game, channels, session).await;
@@ -1353,6 +1354,43 @@ mod tests {
             );
             assert!(!body.contains("slot-1"), "{body}");
             assert!(!paths(&server).await.iter().any(|p| p == "/api/states"));
+        }
+
+        #[tokio::test]
+        async fn a_session_that_ended_in_hardcore_says_so_to_romm() {
+            let server = MockServer::start().await;
+            listed(&server, snap(3, "nestopia", b"S0", &[("auto", b"A")])).await;
+            Mock::given(method("POST"))
+                .and(path("/api/snapshots"))
+                .respond_with(ResponseTemplate::new(201).set_body_json(snap(
+                    4,
+                    "nestopia",
+                    b"S1",
+                    &[],
+                )))
+                .expect(1)
+                .mount(&server)
+                .await;
+            let dir = tempfile::tempdir().unwrap();
+            put(dir.path(), SRAM_FILE, b"S1");
+            put(dir.path(), "auto.state", b"A");
+            let store = store();
+            held(&store, "nestopia", b"S0", &[("auto", b"A")]);
+            let game = game(dir.path(), "nestopia", Some(7));
+            let session = Session {
+                hardcore: true,
+                core_version: None,
+            };
+            let result =
+                sync_game(&client(&server), &store, "dev", &game, Some(true), session).await;
+            assert_eq!(result.unwrap(), Synced::Sram(SramOutcome::Uploaded));
+            let requests = server.received_requests().await.unwrap();
+            let push = requests
+                .iter()
+                .find(|r| r.method.as_str() == "POST")
+                .unwrap();
+            let body = String::from_utf8_lossy(&push.body);
+            assert!(body.contains("\"is_hardcore\":true"), "{body}");
         }
 
         #[test]

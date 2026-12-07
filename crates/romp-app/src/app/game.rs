@@ -1185,7 +1185,7 @@ impl Controller {
     }
 
     fn external_closed(&self, id: i64, name: &str, code: Option<i32>, log: Vec<String>) {
-        self.game_closed(None, None);
+        self.game_closed(None, None, false);
         if code != Some(0) {
             let detail = log.last().cloned().unwrap_or_default();
             tracing::warn!("{name} exited with {code:?}:\n{}", log.join("\n"));
@@ -1603,9 +1603,9 @@ impl Controller {
                 })
             },
         };
-        let on_closed = move |identity| {
+        let on_closed = move |identity, hardcore| {
             let _ = slint::invoke_from_event_loop(move || {
-                with_controller(|c| c.game_closed(Some(core), identity));
+                with_controller(|c| c.game_closed(Some(core), identity, hardcore));
             });
         };
         let open_controllers = || {
@@ -1710,7 +1710,12 @@ impl Controller {
         }
     }
 
-    fn game_closed(&self, core: Option<&'static CoreInfo>, identity: Option<CoreIdentity>) {
+    fn game_closed(
+        &self,
+        core: Option<&'static CoreInfo>,
+        identity: Option<CoreIdentity>,
+        hardcore: bool,
+    ) {
         let running = self.running.borrow_mut().take();
         self.game_mappings.borrow_mut().take();
         self.opengl_trying.take();
@@ -1743,7 +1748,7 @@ impl Controller {
         }
         if let Some(detail) = playing {
             let id = detail.id;
-            self.after_play(detail, core, identity);
+            self.after_play(detail, core, identity, hardcore);
             if let Some(notice) = unseen_notice {
                 self.game_status(id, notice);
             }

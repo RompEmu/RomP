@@ -204,7 +204,7 @@ pub fn run(
             placements: Vec::new(),
             save_placement: Box::new(|_, _| {}),
         },
-        |_| {},
+        |_, _| {},
         || {},
     )?;
     slint::run_event_loop()?;
@@ -1361,7 +1361,7 @@ impl Game {
 
 pub fn launch(
     opts: GameOptions,
-    on_closed: impl Fn(Option<CoreIdentity>) + 'static,
+    on_closed: impl Fn(Option<CoreIdentity>, bool) + 'static,
     open_controllers: impl Fn() + 'static,
 ) -> anyhow::Result<RunningGame> {
     let hardcore = opts.achievements.as_ref().is_some_and(|a| a.hardcore);
@@ -1434,7 +1434,10 @@ pub fn launch(
                 if finished.replace(true) {
                     return;
                 }
-                if let Some(game) = weak.upgrade() {
+                let game = weak.upgrade();
+                // Whether the session ended in hardcore mode, which RomM records with the save.
+                let hardcore = game.as_ref().is_some_and(|g| g.hardcore.get());
+                if let Some(game) = game {
                     game.write_auto_thumbnail();
                     game.save_placements();
                     game.capture_mouse(false);
@@ -1443,7 +1446,7 @@ pub fn launch(
                         let _ = window.hide();
                     }
                 }
-                on_closed(started.borrow().clone());
+                on_closed(started.borrow().clone(), hardcore);
             }
         });
         Game {
