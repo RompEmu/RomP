@@ -10,17 +10,67 @@ use crate::store::{ChannelRecord, Store};
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-/// RomP's card cores as RomM names them in `core`, with the path under a save root where that
-/// layout keeps the card it merges into (`container_path`). From sigil's layout rows
+/// How RomM converts a cut card for one of RomP's card cores. From sigil's layout rows
 /// (`src/save_layout.c`), which RomM resolves `core` against in `adapters/services/sigil_restore.py`.
-/// `{stem}` is the name, less its extension, of the file RomM keys the channel to. Unset, pcsx2's
-/// options give the card every game shares, which is the same card format as RomP's own.
-const CARD_LAYOUTS: [(&str, &str, &str); 4] = [
-    ("mednafen_psx_hw", "mednafen_psx_hw", "{stem}.srm"),
-    ("swanstation", "swanstation", "{stem}.srm"),
-    ("pcsx2", "pcsx2", "Mcd001.ps2"),
-    ("armsx2", "pcsx2", "Mcd001.ps2"),
+struct CardLayout {
+    romp_core: &'static str,
+    /// The layout id RomM takes as `core`.
+    core: &'static str,
+    /// Where, under a save root, that layout keeps the card a merge goes into (`container_path`).
+    /// `{stem}` is the channel file's stem (see `channel_stem`). Unset, pcsx2's options give the
+    /// card every game shares, which is the same card format as RomP's own.
+    container_path: &'static str,
+    /// Options for a conversion with no card here: RomM refuses to convert into a card every game
+    /// shares (`SharedContainerRequired`), and these make the layout's card this game's own.
+    /// PlayStation's layouts keep a per-game `{stem}.srm` by default.
+    own_card: &'static [(&'static str, &'static str)],
+}
+
+const PCSX2_OWN_CARD: &[(&str, &str)] = &[("pcsx2_shared_memory_cards", "disabled")];
+
+const CARD_LAYOUTS: [CardLayout; 4] = [
+    CardLayout {
+        romp_core: "mednafen_psx_hw",
+        core: "mednafen_psx_hw",
+        container_path: "{stem}.srm",
+        own_card: &[],
+    },
+    CardLayout {
+        romp_core: "swanstation",
+        core: "swanstation",
+        container_path: "{stem}.srm",
+        own_card: &[],
+    },
+    CardLayout {
+        romp_core: "pcsx2",
+        core: "pcsx2",
+        container_path: "Mcd001.ps2",
+        own_card: PCSX2_OWN_CARD,
+    },
+    CardLayout {
+        romp_core: "armsx2",
+        core: "pcsx2",
+        container_path: "Mcd001.ps2",
+        own_card: PCSX2_OWN_CARD,
+    },
 ];
+
+/// The `{stem}` RomM's layouts name a game's files by: sigil's `sigil_content_stem`
+/// (`src/save_unit.c`) of the channel file's name, which RomM passes as the content path
+/// (`_content_path` in `handler/snapshots/restore.py`). That is the name after any `#`, `/` or `\`,
+/// less its last extension unless the name starts with the dot: `Crash (USA).cue` gives
+/// `Crash (USA)`, so the card is `Crash (USA).srm`. Without the name, the file RomP started.
+fn channel_stem(game: &GameSaves) -> String {
+    let Some(name) = game.channel_file_name.as_deref() else {
+        return game.state_base.clone();
+    };
+    let name = name.rsplit('#').next().unwrap_or(name);
+    let name = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    match name.rfind('.') {
+        Some(dot) if dot > 0 => name[..dot].to_string(),
+        _ => name.to_string(),
+    }
+}
 
 /// `SAVE_SLOT_MAX_LENGTH` in RomM's `backend/models/assets.py`; the server refuses longer labels.
 const LABEL_MAX_CHARS: usize = 255;
@@ -515,10 +565,13 @@ async fn card_from_romm(
         let bytes = client.download_path(&save.download_path).await?;
         return Ok(is_card(slug, &bytes).then_some(bytes));
     }
-    let Some((_, core, path)) = CARD_LAYOUTS.iter().find(|(id, ..)| *id == game.emulator) else {
+    let Some(layout) = CARD_LAYOUTS.iter().find(|l| l.romp_core == game.emulator) else {
         return Ok(None);
     };
-    let path = path.replace("{stem}", &game.state_base);
+    let (core, path) = (
+        layout.core,
+        layout.container_path.replace("{stem}", &channel_stem(game)),
+    );
     let here = crate::saves::read_save(game)
         .ok()
         .filter(|bytes| is_card(slug, bytes));
@@ -529,14 +582,17 @@ async fn card_from_romm(
                 .await
         }
         None => {
-            // Only a single file named as the card is the card; several come zipped.
+            // Only a single file named as the card is the card; several come zipped. RomM names
+            // it after the channel file (`{stem}.ps2`, `{stem}.srm`) where RomP's is its own name
+            // (`<file>.ps2`, ARMSX2's `Mcd001.ps2`, `game.srm`); it is the same card format, so it
+            // goes in under RomP's name.
             let extension = path
                 .rsplit('.')
                 .next()
                 .unwrap_or_default()
                 .to_ascii_lowercase();
             client
-                .download_save_for_core(save.id, device_id, core)
+                .download_save_converted(save.id, device_id, core, layout.own_card)
                 .await
                 .map(|(bytes, named)| match named {
                     Some(named)
@@ -1639,6 +1695,7 @@ mod sync_tests {
             states_core: None,
             state_base: "Zelda".into(),
             channel_file_id: Some(7),
+            channel_file_name: None,
             platform_slug: "nes".into(),
         }
     }
@@ -3247,12 +3304,16 @@ mod sync_tests {
 
         /// A snapshot holding `save` in `format`, as RomM lists a cut card or a whole one.
         fn card_snap(id: i64, save: &[u8], format: &str) -> Value {
+            card_snap_as(PSX, id, save, format)
+        }
+
+        fn card_snap_as(emulator: &str, id: i64, save: &[u8], format: &str) -> Value {
             json!({
                 "id": id, "kind": "channel", "parent_snapshot_id": null,
                 "channel_id": "c1", "device": null, "is_hardcore": false, "is_pinned": false,
                 "created_at": AT,
                 "save": {"id": 50, "content_hash": h(save), "shape": "SINGLE",
-                    "format": format, "emulator": PSX, "core": PSX,
+                    "format": format, "emulator": emulator, "core": emulator,
                     "download_path": format!("/api/dl/{}", h(save))},
                 "states": {},
             })
@@ -3260,6 +3321,16 @@ mod sync_tests {
 
         fn held_card(
             store: &Mutex<Store>,
+            snapshot: i64,
+            held: Option<String>,
+            local: Option<String>,
+        ) {
+            held_as(store, PSX, snapshot, held, local);
+        }
+
+        fn held_as(
+            store: &Mutex<Store>,
+            emulator: &str,
             snapshot: i64,
             held: Option<String>,
             local: Option<String>,
@@ -3275,7 +3346,7 @@ mod sync_tests {
             store
                 .lock()
                 .unwrap()
-                .set_channel_record(5, "", PSX, &record);
+                .set_channel_record(5, "", emulator, &record);
         }
 
         fn card_record(store: &Mutex<Store>) -> Option<ChannelRecord> {
@@ -3298,10 +3369,14 @@ mod sync_tests {
         }
 
         async fn merge_answers(server: &MockServer, reply: ResponseTemplate) {
+            merge_answers_at(server, "Zelda.srm", reply).await;
+        }
+
+        async fn merge_answers_at(server: &MockServer, at: &str, reply: ResponseTemplate) {
             Mock::given(method("POST"))
                 .and(path("/api/saves/50/content"))
                 .and(query_param("core", PSX))
-                .and(query_param("container_path", "Zelda.srm"))
+                .and(query_param("container_path", at))
                 .and(query_param("device_id", "dev"))
                 .and(body_string_contains("name=\"container\""))
                 .respond_with(reply)
@@ -3602,6 +3677,169 @@ mod sync_tests {
             assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), here);
             assert!(backups(dir.path()).is_empty());
             assert_eq!(card_record(&store), before);
+        }
+
+        #[tokio::test]
+        async fn the_merge_names_the_card_after_the_channels_file() {
+            let server = MockServer::start().await;
+            let (here, merged) = (card(1), card(2));
+            listed(
+                &server,
+                json!([channel(
+                    "c1",
+                    "default",
+                    Some(card_snap(4, UNIT, "neutral"))
+                )]),
+            )
+            .await;
+            merge_answers_at(
+                &server,
+                "Crash Bandicoot (USA).srm",
+                ResponseTemplate::new(200).set_body_bytes(merged.clone()),
+            )
+            .await;
+            holds(&server, 4, 1).await;
+            no_push(&server).await;
+            let dir = tempfile::tempdir().unwrap();
+            put(dir.path(), SRAM_FILE, &here);
+            let store = store();
+            held_card(&store, 3, Some(h(&card(0))), Some(h(&here)));
+            let game = GameSaves {
+                channel_file_name: Some("Crash Bandicoot (USA).cue".into()),
+                ..psx_game(dir.path())
+            };
+            assert_eq!(
+                sync_channel(&client(&server), &store, "dev", &game, Session::default())
+                    .await
+                    .unwrap(),
+                Outcome::Downloaded
+            );
+            assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), merged);
+        }
+
+        /// An 8 MB PS2 card with ECC, as PCSX2 and ARMSX2 create one.
+        fn ps2_card(fill: u8) -> Vec<u8> {
+            let mut card = vec![fill; 8_650_752];
+            card[..28].copy_from_slice(b"Sony PS2 Memory Card Format ");
+            card[0x28..0x2A].copy_from_slice(&512u16.to_le_bytes());
+            card[0x2A..0x2C].copy_from_slice(&2u16.to_le_bytes());
+            card[0x30..0x34].copy_from_slice(&8192u32.to_le_bytes());
+            card
+        }
+
+        /// A PS2 game on `core` with no card here, whose RomM answers the conversion with `reply`.
+        async fn ps2_converted(
+            core: &str,
+            save_file: &str,
+            reply: Vec<u8>,
+        ) -> (Outcome, Option<Vec<u8>>) {
+            let server = MockServer::start().await;
+            listed(
+                &server,
+                json!([channel(
+                    "c1",
+                    "default",
+                    Some(card_snap_as("pcsx2", 4, UNIT, "neutral"))
+                )]),
+            )
+            .await;
+            Mock::given(method("GET"))
+                .and(path("/api/saves/50/content"))
+                .and(query_param("core", "pcsx2"))
+                .and(query_param("option", "pcsx2_shared_memory_cards:disabled"))
+                .and(query_param("device_id", "dev"))
+                .respond_with(
+                    ResponseTemplate::new(200)
+                        .set_body_bytes(reply.clone())
+                        .insert_header("X-Save-Path", "Crash%20Bandicoot.ps2"),
+                )
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("POST"))
+                .and(path("/api/saves/50/content"))
+                .respond_with(ResponseTemplate::new(500))
+                .expect(0)
+                .mount(&server)
+                .await;
+            serves(&server, UNIT, 0).await;
+            holds(&server, 4, u64::from(is_card("ps2", &reply))).await;
+            no_push(&server).await;
+            let dir = tempfile::tempdir().unwrap();
+            let store = store();
+            held_as(&store, "pcsx2", 3, None, None);
+            let game = GameSaves {
+                emulator: core.into(),
+                save_emulator: "pcsx2".into(),
+                save_file: save_file.into(),
+                platform_slug: "ps2".into(),
+                channel_file_name: Some("Crash Bandicoot.chd".into()),
+                ..game(dir.path())
+            };
+            let outcome = sync_channel(&client(&server), &store, "dev", &game, Session::default())
+                .await
+                .unwrap();
+            if outcome == Outcome::Unreadable {
+                assert!(backups(dir.path()).is_empty());
+                assert_eq!(
+                    store
+                        .lock()
+                        .unwrap()
+                        .channel_record(5, "", "pcsx2")
+                        .unwrap()
+                        .local_save_hash,
+                    None
+                );
+            }
+            (outcome, read(dir.path(), save_file))
+        }
+
+        #[tokio::test]
+        async fn a_ps2_save_with_no_card_here_is_asked_for_as_its_own_card() {
+            let converted = ps2_card(3);
+            for (core, save_file) in [
+                ("pcsx2", "Zelda.ps2"),
+                ("armsx2", "pcsx2/memcards/Mcd001.ps2"),
+            ] {
+                assert_eq!(
+                    ps2_converted(core, save_file, converted.clone()).await,
+                    (Outcome::Downloaded, Some(converted.clone())),
+                    "{core}"
+                );
+                let short = converted[..converted.len() - 528].to_vec();
+                assert_eq!(
+                    ps2_converted(core, save_file, short).await,
+                    (Outcome::Unreadable, None),
+                    "{core}"
+                );
+                assert_eq!(
+                    ps2_converted(core, save_file, UNIT.to_vec()).await,
+                    (Outcome::Unreadable, None),
+                    "{core}"
+                );
+            }
+        }
+
+        #[test]
+        fn the_channel_stem_is_sigils() {
+            let dir = Path::new("x");
+            let rows = [
+                (None, "Zelda"),
+                (Some("Crash (USA).cue"), "Crash (USA)"),
+                (Some("Crash.v1.1.chd"), "Crash.v1.1"),
+                (Some("disc/Game.m3u"), "Game"),
+                (Some("disc\\Game.m3u"), "Game"),
+                (Some("set.zip#Game.bin"), "Game"),
+                (Some(".hidden"), ".hidden"),
+                (Some("noext"), "noext"),
+            ];
+            for (name, want) in rows {
+                let game = GameSaves {
+                    channel_file_name: name.map(String::from),
+                    ..psx_game(dir)
+                };
+                assert_eq!(channel_stem(&game), want, "{name:?}");
+            }
         }
     }
 }

@@ -257,6 +257,40 @@ impl Client {
         self.fetch_bytes(path).await
     }
 
+    /// A save as the files `core` reads with `options` set, which pick among its layouts, with
+    /// the path RomM names a single converted file by.
+    pub async fn download_save_converted(
+        &self,
+        save_id: i64,
+        device_id: &str,
+        core: &str,
+        options: &[(&str, &str)],
+    ) -> Result<(Vec<u8>, Option<String>), Error> {
+        let mut query = vec![
+            ("device_id", device_id.to_string()),
+            ("optimistic", "true".to_string()),
+            ("core", core.to_string()),
+        ];
+        // `conversion_params` in RomM's `endpoints/saves.py` takes each as `option=key:value`.
+        query.extend(options.iter().map(|(k, v)| ("option", format!("{k}:{v}"))));
+        let resp = self
+            .send(
+                self.request(
+                    reqwest::Method::GET,
+                    &format!("/api/saves/{save_id}/content"),
+                )
+                .query(&query),
+            )
+            .await?;
+        let save_path = resp
+            .headers()
+            .get("X-Save-Path")
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string);
+        let bytes = resp.bytes().await.map_err(|_| Error::Unreachable)?.to_vec();
+        Ok((bytes, save_path))
+    }
+
     /// Merges one game's save into the card the device has, so the other games on it are kept.
     pub async fn merge_save_into_card(
         &self,

@@ -255,6 +255,8 @@ pub struct GameSaves {
     pub state_base: String,
     /// The file RomM 5.5 keys this game's channels to, from the game's detail.
     pub channel_file_id: Option<i64>,
+    /// The name of the file `channel_file_id` is, which RomM names the files it converts after.
+    pub channel_file_name: Option<String>,
     pub platform_slug: String,
 }
 
@@ -1397,6 +1399,7 @@ mod tests {
             state_base: "Zelda".into(),
             channel_file_id: None,
             platform_slug: String::new(),
+            channel_file_name: None,
         }
     }
 
@@ -1785,6 +1788,7 @@ mod tests {
             state_base: "Zelda".into(),
             channel_file_id: None,
             platform_slug: String::new(),
+            channel_file_name: None,
         };
         remember_synced(&store, &game);
         assert_eq!(store.lock().unwrap().in_game_save_record(5, ""), None);
@@ -2102,6 +2106,7 @@ mod tests {
             state_base: "Zelda".into(),
             channel_file_id: None,
             platform_slug: String::new(),
+            channel_file_name: None,
         }
     }
 
@@ -2184,6 +2189,7 @@ mod tests {
             state_base: "Zelda".into(),
             channel_file_id: None,
             platform_slug: String::new(),
+            channel_file_name: None,
         }
     }
 
@@ -2280,6 +2286,7 @@ mod tests {
             state_base: "Zelda".into(),
             channel_file_id: None,
             platform_slug: String::new(),
+            channel_file_name: None,
         };
         assert_eq!(game.remote_sram_name(), "Strike Commander (1993).zip");
     }
@@ -2307,6 +2314,7 @@ mod tests {
             state_base: "Zelda".into(),
             channel_file_id: None,
             platform_slug: String::new(),
+            channel_file_name: None,
         };
         make_save_folder(&card).unwrap();
         assert!(root.path().join("7/pcsx2/memcards").is_dir());
@@ -2347,6 +2355,7 @@ mod tests {
                 state_base: "Zelda".into(),
                 channel_file_id: None,
                 platform_slug: String::new(),
+                channel_file_name: None,
             }
         }
 
@@ -3017,6 +3026,7 @@ mod tests {
                 state_base: "Zelda".into(),
                 channel_file_id: None,
                 platform_slug: String::new(),
+                channel_file_name: None,
             }
         }
 
