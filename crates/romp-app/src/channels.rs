@@ -249,7 +249,17 @@ async fn find_channel(
     file_id: i64,
 ) -> Result<Target, Error> {
     let channels = client.channels(file_id, device_id).await?;
-    let label = channel_label(game.variant.as_deref());
+    let first = channel_label(game.variant.as_deref());
+    let own_line = own_line_label(&first, &game.save_emulator);
+    let first_current = pick_channel(&channels, &first).and_then(|c| c.current.as_ref());
+    // Once RomP has its own line it stays there, even if the first channel's save is ours again.
+    let label = if pick_channel(&channels, &own_line).is_some()
+        || another_emulators(first_current, &game.save_emulator, false)
+    {
+        own_line
+    } else {
+        first
+    };
     Ok(match pick_channel(&channels, &label) {
         Some(c) => Target {
             id: c.id.clone(),
@@ -1839,6 +1849,59 @@ mod sync_tests {
         let record = record(&store).unwrap();
         assert_eq!(record.channel_id, id);
         assert_eq!(record.held_snapshot_id, Some(9));
+    }
+
+    #[tokio::test]
+    async fn another_emulators_save_sends_romp_to_its_own_channel() {
+        let server = MockServer::start().await;
+        let mut current = snap(4, Some(b"F"), &[]);
+        current["save"]["emulator"] = json!("fceumm");
+        current["save"]["core"] = json!("fceumm");
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        serves(&server, b"F", 0).await;
+        push_answers(&server, 201, snap(6, Some(b"S"), &[])).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S");
+        let store = store();
+        held(&store, "c1", 3, Some(b"S"), &[]);
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::Uploaded
+        );
+        assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), b"S");
+        let pushes = pushes(&server).await;
+        let m = &pushes[0].manifest;
+        assert_eq!(m["label"], "default (RomP nestopia)");
+        assert_ne!(m["channel_id"], "c1");
+        assert!(m["expected_current_id"].is_null());
+        let record = record(&store).unwrap();
+        assert_eq!(record.channel_id, m["channel_id"].as_str().unwrap());
+        assert_eq!(record.held_snapshot_id, Some(6));
+    }
+
+    #[tokio::test]
+    async fn romp_stays_on_its_own_channel() {
+        let server = MockServer::start().await;
+        let first = snap(4, Some(b"F"), &[]);
+        let own = snap(6, Some(b"S"), &[]);
+        listed(
+            &server,
+            json!([
+                channel("c1", "default", Some(first)),
+                channel("c2", "default (RomP nestopia)", Some(own))
+            ]),
+        )
+        .await;
+        no_push(&server).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S");
+        let store = store();
+        held(&store, "c2", 6, Some(b"S"), &[]);
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::InSync
+        );
+        assert_eq!(record(&store).unwrap().channel_id, "c2");
     }
 
     #[tokio::test]
