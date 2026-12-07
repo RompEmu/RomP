@@ -1,9 +1,12 @@
 // Nothing calls these yet; the sync in the next task uses them.
 #![allow(dead_code)]
 
-use crate::romm::snapshots::{Channel, Snapshot};
-use crate::saves::{owns, STATE_SLOTS};
+use crate::romm::client::{Client, Error};
+use crate::romm::snapshots::{Channel, Manifest, ManifestSave, Part, Pushed, Snapshot};
+use crate::saves::{owns, GameSaves, STATE_SLOTS};
+use crate::store::{ChannelRecord, Store};
 use std::collections::BTreeMap;
+use std::sync::Mutex;
 
 /// `SAVE_SLOT_MAX_LENGTH` in RomM's `backend/models/assets.py`; the server refuses longer labels.
 const LABEL_MAX_CHARS: usize = 255;
@@ -174,6 +177,608 @@ pub fn content_of(snapshot: Option<&Snapshot>, core: &str) -> Content {
     Content {
         save: snapshot.save.as_ref().and_then(|s| s.content_hash.clone()),
         states,
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Session<'a> {
+    pub hardcore: bool,
+    pub core_version: Option<&'a str>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChannelConflict {
+    pub hardcore: bool,
+    pub server_at: Option<String>,
+    pub local_at: Option<String>,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Outcome {
+    InSync,
+    Uploaded,
+    Downloaded,
+    Conflict(ChannelConflict),
+    Unreadable,
+}
+
+/// RomM refuses a part whose bytes do not hash to the manifest's value (`_store_part` in
+/// `handler/snapshots/write.py`), and its `compute_content_hash` counts bytes as a zip only when
+/// the archive starts at the first byte. An emulator state can end with a zip after data of its
+/// own, which `saves::content_hash` would hash as a zip.
+fn romm_hash(bytes: &[u8]) -> String {
+    if is_zip(bytes) {
+        crate::saves::content_hash(bytes)
+    } else {
+        crate::saves::md5_hex(bytes)
+    }
+}
+
+fn is_zip(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"PK\x03\x04") || bytes.starts_with(b"PK\x05\x06")
+}
+
+/// A version 4 UUID, which RomM takes as the id of a channel the first push makes.
+fn new_channel_id() -> String {
+    let mut b = [0u8; 16];
+    getrandom::fill(&mut b).expect("system random numbers");
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    let hex: String = b.iter().map(|b| format!("{b:02x}")).collect();
+    format!(
+        "{}-{}-{}-{}-{}",
+        &hex[..8],
+        &hex[8..12],
+        &hex[12..16],
+        &hex[16..20],
+        &hex[20..]
+    )
+}
+
+/// The channel a game syncs through: one RomM lists, or a new one the first push makes.
+struct Target {
+    id: String,
+    label: String,
+    current: Option<Snapshot>,
+}
+
+async fn find_channel(
+    client: &Client,
+    device_id: &str,
+    game: &GameSaves,
+    file_id: i64,
+) -> Result<Target, Error> {
+    let channels = client.channels(file_id, device_id).await?;
+    let label = channel_label(game.variant.as_deref());
+    Ok(match pick_channel(&channels, &label) {
+        Some(c) => Target {
+            id: c.id.clone(),
+            label: c.label.clone(),
+            current: c.current.clone(),
+        },
+        None => Target {
+            id: new_channel_id(),
+            label,
+            current: None,
+        },
+    })
+}
+
+/// RomP's save and state files for a game as they are now.
+struct Local {
+    save: Option<Vec<u8>>,
+    states: BTreeMap<String, Vec<u8>>,
+}
+
+impl Local {
+    fn read(game: &GameSaves) -> Result<Local, Error> {
+        // A file that is there but can't be read must not look absent, or RomM's would replace it.
+        let present = |read: std::io::Result<Vec<u8>>| match read {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(Error::Decode(format!(
+                "could not read {}'s saves: {e}",
+                game.title
+            ))),
+        };
+        let save = present(crate::saves::read_save(game))?;
+        let dir = game.states_dir();
+        let mut states = BTreeMap::new();
+        for slot in STATE_SLOTS {
+            if let Some(bytes) = present(std::fs::read(dir.join(format!("{slot}.state"))))? {
+                states.insert(slot.to_string(), bytes);
+            }
+        }
+        Ok(Local { save, states })
+    }
+
+    fn content(&self) -> Content {
+        Content {
+            save: self.save.as_deref().map(romm_hash),
+            states: self
+                .states
+                .iter()
+                .map(|(slot, bytes)| (slot.clone(), romm_hash(bytes)))
+                .collect(),
+        }
+    }
+}
+
+fn load_record(store: &Mutex<Store>, game: &GameSaves, channel_id: &str) -> ChannelRecord {
+    let mut store = store.lock().unwrap();
+    let (rom_id, variant, emulator) = (game.rom_id, game.record_variant(), &game.save_emulator);
+    match store.channel_record(rom_id, variant, emulator) {
+        Some(record) if record.channel_id == channel_id => record,
+        found => {
+            // What was held on another channel says nothing about this one.
+            if found.is_some() {
+                store.delete_channel_record(rom_id, variant, emulator);
+            }
+            ChannelRecord {
+                channel_id: channel_id.to_string(),
+                ..ChannelRecord::default()
+            }
+        }
+    }
+}
+
+fn save_record(store: &Mutex<Store>, game: &GameSaves, record: &ChannelRecord) {
+    store.lock().unwrap().set_channel_record(
+        game.rom_id,
+        game.record_variant(),
+        &game.save_emulator,
+        record,
+    );
+}
+
+fn held_contents(record: &ChannelRecord, core: &str) -> (Content, Content) {
+    let states = record.states.get(core).cloned().unwrap_or_default();
+    let remote = Content {
+        save: record.held_save_hash.clone(),
+        states: states.clone(),
+    };
+    let local = Content {
+        save: record.local_save_hash.clone(),
+        states,
+    };
+    (remote, local)
+}
+
+fn set_slot(record: &mut ChannelRecord, core: &str, slot: &str, hash: Option<String>) {
+    let bank = record.states.entry(core.to_string()).or_default();
+    match hash {
+        Some(hash) => bank.insert(slot.to_string(), hash),
+        None => bank.remove(slot),
+    };
+    if bank.is_empty() {
+        record.states.remove(core);
+    }
+}
+
+fn conflict(
+    game: &GameSaves,
+    current: Option<&Snapshot>,
+    items: &[Item],
+    hardcore: bool,
+) -> Outcome {
+    let dir = game.states_dir();
+    let local_at = items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Save => crate::saves::file_iso_mtime(&game.sram_path()),
+            Item::State(slot) => crate::saves::file_iso_mtime(&dir.join(format!("{slot}.state"))),
+        })
+        .max();
+    Outcome::Conflict(ChannelConflict {
+        hardcore,
+        server_at: current.map(|c| c.created_at.clone()),
+        local_at,
+    })
+}
+
+enum Taken {
+    Done,
+    /// The save RomM has is not one RomP's emulator can use, so nothing more happens this sync.
+    Unreadable,
+}
+
+/// Each item is recorded as soon as it is in place, so a take cut short resumes where it
+/// stopped instead of reading what it already brought down as a change made here.
+async fn take(
+    client: &Client,
+    store: &Mutex<Store>,
+    game: &GameSaves,
+    current: &Snapshot,
+    items: &[Item],
+    record: &mut ChannelRecord,
+) -> Result<Taken, Error> {
+    let io_err = |e: std::io::Error| Error::Decode(format!("could not write a save state: {e}"));
+    let core = game.emulator.as_str();
+    let dir = game.states_dir();
+    for item in items {
+        match item {
+            Item::Save => {
+                let Some(save) = &current.save else { continue };
+                let bytes = client.download_path(&save.download_path).await?;
+                if !matches!(
+                    crate::saves::install_download(game, &bytes)?,
+                    crate::saves::SramOutcome::Downloaded { .. }
+                ) {
+                    return Ok(Taken::Unreadable);
+                }
+                record.held_save_hash = save.content_hash.clone();
+                record.local_save_hash = crate::saves::read_save(game)
+                    .ok()
+                    .map(|bytes| romm_hash(&bytes));
+            }
+            // A hardcore snapshot holds no states, which says nothing about the ones here.
+            Item::State(_) if current.is_hardcore => continue,
+            Item::State(slot) => {
+                let file = format!("{slot}.state");
+                let picture = dir.join(format!("{slot}.png"));
+                let remote = current.states.get(core).and_then(|bank| bank.get(slot));
+                let hash = match remote {
+                    Some(state) => {
+                        let bytes = client.download_path(&state.download_path).await?;
+                        let png = match &state.screenshot {
+                            Some(shot) => client.download_path(&shot.download_path).await.ok(),
+                            None => None,
+                        };
+                        crate::saves::backup(&dir, &file).map_err(io_err)?;
+                        crate::saves::replace_file(&dir.join(&file), &bytes).map_err(io_err)?;
+                        match png {
+                            Some(png) => {
+                                crate::saves::replace_file(&picture, &png).map_err(io_err)?;
+                            }
+                            None => remove(&picture).map_err(io_err)?,
+                        }
+                        Some(state.content_hash.clone().unwrap_or_default())
+                    }
+                    None => {
+                        crate::saves::backup(&dir, &file).map_err(io_err)?;
+                        remove(&dir.join(&file)).map_err(io_err)?;
+                        remove(&picture).map_err(io_err)?;
+                        None
+                    }
+                };
+                set_slot(record, core, slot, hash);
+            }
+        }
+        save_record(store, game, record);
+    }
+    Ok(Taken::Done)
+}
+
+fn remove(path: &std::path::Path) -> std::io::Result<()> {
+    match std::fs::remove_file(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+/// Brings the record to what RomM holds for every item not about to be pushed: an item equal on
+/// both sides, whatever the record said, is then held as it is.
+fn settle(
+    record: &mut ChannelRecord,
+    game: &GameSaves,
+    current: &Content,
+    here: &Content,
+    push: &[Item],
+    hardcore: bool,
+) {
+    let core = game.emulator.as_str();
+    if !push.contains(&Item::Save) {
+        record.held_save_hash = current.save.clone();
+        record.local_save_hash = here.save.clone();
+    }
+    if hardcore {
+        return;
+    }
+    for slot in STATE_SLOTS {
+        if !push.contains(&Item::State(slot.to_string())) {
+            set_slot(record, core, slot, current.states.get(slot).cloned());
+        }
+    }
+}
+
+fn state_part(core: &str, slot: &str) -> String {
+    format!("state:{core}:{slot}")
+}
+
+/// The parts that carry one item from here, or none for a slot removed here.
+fn parts_for(game: &GameSaves, local: &Local, item: &Item) -> Vec<Part> {
+    match item {
+        Item::Save => local
+            .save
+            .iter()
+            .map(|bytes| Part {
+                name: "save".into(),
+                file_name: game.remote_sram_name(),
+                bytes: bytes.clone(),
+            })
+            .collect(),
+        Item::State(slot) => {
+            let Some(bytes) = local.states.get(slot) else {
+                return Vec::new();
+            };
+            let dir = game.states_dir();
+            let name = state_part(&game.emulator, slot);
+            let written = crate::saves::written_ms(&dir.join(format!("{slot}.state")));
+            let mut parts = vec![Part {
+                name: name.clone(),
+                file_name: crate::state_names::state_name(
+                    &game.state_base,
+                    game.variant.as_deref(),
+                    slot,
+                    written,
+                ),
+                bytes: bytes.clone(),
+            }];
+            let picture = format!("{slot}.png");
+            if let Ok(png) = std::fs::read(dir.join(&picture)) {
+                parts.push(Part {
+                    name: format!("{name}:screenshot"),
+                    file_name: picture,
+                    bytes: png,
+                });
+            }
+            parts
+        }
+    }
+}
+
+/// The item a part RomM says it lacks stands for, when it is one of RomP's.
+fn item_of_part(game: &GameSaves, name: &str) -> Option<Item> {
+    if name == "save" {
+        return Some(Item::Save);
+    }
+    let slot = name.strip_prefix(&format!("state:{}:", game.emulator))?;
+    STATE_SLOTS
+        .contains(&slot)
+        .then(|| Item::State(slot.to_string()))
+}
+
+fn manifest(
+    game: &GameSaves,
+    session: Session<'_>,
+    file_id: i64,
+    target: &Target,
+    local: &Local,
+    push: &[Item],
+) -> Manifest {
+    let core = game.emulator.as_str();
+    // Left out, RomM carries the current's save, which keeps its copy when the save here differs
+    // only in a clock it saw as the same save.
+    let save = local
+        .save
+        .as_deref()
+        .filter(|_| push.contains(&Item::Save))
+        .map(|bytes| ManifestSave {
+            hash: romm_hash(bytes),
+            shape: if is_zip(bytes) { "MULTI" } else { "SINGLE" },
+            format: "native",
+        });
+    let mut states = BTreeMap::new();
+    if !session.hardcore {
+        let current_bank: BTreeMap<String, String> = target
+            .current
+            .as_ref()
+            .and_then(|c| c.states.get(core))
+            .map(|bank| {
+                bank.iter()
+                    .map(|(slot, s)| (slot.clone(), s.content_hash.clone().unwrap_or_default()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        // Only RomP's core is listed: RomM carries every other core as it is.
+        states.insert(
+            core.to_string(),
+            merged_bank(&current_bank, &local.content().states),
+        );
+    }
+    Manifest {
+        rom_file_id: file_id,
+        channel_id: target.id.clone(),
+        label: target.label.clone(),
+        expected_current_id: Some(target.current.as_ref().map(|c| c.id)),
+        parent_snapshot_id: None,
+        save,
+        states,
+        is_hardcore: session.hardcore,
+        approve_hardcore_downgrade: false,
+        emulator: Some(game.save_emulator.clone()),
+        core: Some(core.to_string()),
+        core_version: session.core_version.map(String::from),
+    }
+}
+
+enum Pushing {
+    /// What RomM holds now, and whether the push made it.
+    Done(Box<Snapshot>, bool),
+    Branched,
+    HardcoreRefused,
+}
+
+async fn push(
+    client: &Client,
+    device_id: &str,
+    game: &GameSaves,
+    manifest: &Manifest,
+    local: &Local,
+    items: &[Item],
+) -> Result<Pushing, Error> {
+    let mut parts: Vec<Part> = items
+        .iter()
+        .flat_map(|i| parts_for(game, local, i))
+        .collect();
+    let mut asked_again = false;
+    loop {
+        match client
+            .push_snapshot(device_id, manifest, parts.clone())
+            .await?
+        {
+            Pushed::Created(s) => return Ok(Pushing::Done(Box::new(s), true)),
+            Pushed::Unchanged(s) => return Ok(Pushing::Done(Box::new(s), false)),
+            Pushed::Branched { .. } => return Ok(Pushing::Branched),
+            Pushed::HardcoreRefused => return Ok(Pushing::HardcoreRefused),
+            Pushed::Missing(names) if !asked_again => {
+                asked_again = true;
+                for name in &names {
+                    if parts.iter().any(|p| &p.name == name) {
+                        continue;
+                    }
+                    let found = item_of_part(game, name)
+                        .map(|item| parts_for(game, local, &item))
+                        .unwrap_or_default();
+                    if found.is_empty() {
+                        return Err(Error::Decode(format!(
+                            "RomM lacks {name}, which is not here"
+                        )));
+                    }
+                    parts.extend(found);
+                }
+            }
+            Pushed::Missing(names) => {
+                return Err(Error::Decode(format!(
+                    "RomM still lacks {}",
+                    names.join(", ")
+                )));
+            }
+        }
+    }
+}
+
+/// What RomM now holds after a push; the save here is recorded as it is, which may differ from
+/// RomM's when RomM kept its own copy as the same save.
+fn record_pushed(record: &mut ChannelRecord, game: &GameSaves, snapshot: &Snapshot, local: &Local) {
+    record.held_snapshot_id = Some(snapshot.id);
+    record.held_save_hash = snapshot.save.as_ref().and_then(|s| s.content_hash.clone());
+    record.local_save_hash = local.content().save;
+    if !snapshot.is_hardcore {
+        let core = game.emulator.as_str();
+        record.states.remove(core);
+        let states = content_of(Some(snapshot), core).states;
+        if !states.is_empty() {
+            record.states.insert(core.to_string(), states);
+        }
+    }
+}
+
+pub async fn sync_channel(
+    client: &Client,
+    store: &Mutex<Store>,
+    device_id: &str,
+    game: &GameSaves,
+    session: Session<'_>,
+) -> Result<Outcome, Error> {
+    let file_id = game.channel_file_id.ok_or_else(|| {
+        Error::Decode(format!(
+            "RomM did not say which file of {} its saves sync with",
+            game.title
+        ))
+    })?;
+    let mut read_again = false;
+    loop {
+        let target = find_channel(client, device_id, game, file_id).await?;
+        match sync_target(client, store, device_id, game, session, file_id, &target).await? {
+            Some(outcome) => return Ok(outcome),
+            // The channel moved between reading and pushing; RomM kept the push as a branch.
+            None if !read_again => read_again = true,
+            None => return Err(Error::Conflict),
+        }
+    }
+}
+
+/// One sync against the channel as read; None when the push landed as a branch.
+async fn sync_target(
+    client: &Client,
+    store: &Mutex<Store>,
+    device_id: &str,
+    game: &GameSaves,
+    session: Session<'_>,
+    file_id: i64,
+    target: &Target,
+) -> Result<Option<Outcome>, Error> {
+    let core = game.emulator.as_str();
+    let current = target.current.as_ref();
+    let mut record = load_record(store, game, &target.id);
+    let (held_remote, held_local) = held_contents(&record, core);
+    let here = Local::read(game)?.content();
+    let hardcore_current = current.is_some_and(|c| c.is_hardcore);
+    let mut theirs = content_of(current, core);
+    if hardcore_current {
+        // RomM drops states from a hardcore snapshot; that is not RomP's slots changing there.
+        theirs.states = held_remote.states.clone();
+    }
+    let decision = decide(&held_remote, &held_local, &here, &theirs);
+    tracing::info!(
+        rom_id = game.rom_id,
+        channel = %target.id,
+        current = ?current.map(|c| c.id),
+        ?decision,
+        "channel sync"
+    );
+    if !decision.conflicts.is_empty() {
+        return Ok(Some(conflict(game, current, &decision.conflicts, false)));
+    }
+    // A hardcore snapshot holds no states, so a hardcore session sends only the save.
+    let push_items: Vec<Item> = decision
+        .push
+        .iter()
+        .filter(|item| !session.hardcore || **item == Item::Save)
+        .cloned()
+        .collect();
+    let took = !decision.take.is_empty();
+    if let Some(current) = current {
+        if took
+            && matches!(
+                take(client, store, game, current, &decision.take, &mut record).await?,
+                Taken::Unreadable
+            )
+        {
+            return Ok(Some(Outcome::Unreadable));
+        }
+    }
+    let local = Local::read(game)?;
+    if let Some(current) = current {
+        let before = record.clone();
+        settle(
+            &mut record,
+            game,
+            &theirs,
+            &local.content(),
+            &decision.push,
+            hardcore_current,
+        );
+        let moved = record.held_snapshot_id != Some(current.id);
+        if took || (moved && push_items.is_empty()) {
+            client.hold_snapshot(current.id, device_id).await?;
+            record.held_snapshot_id = Some(current.id);
+        }
+        if record != before {
+            save_record(store, game, &record);
+        }
+    }
+    if push_items.is_empty() {
+        return Ok(Some(if took {
+            Outcome::Downloaded
+        } else {
+            Outcome::InSync
+        }));
+    }
+    let manifest = manifest(game, session, file_id, target, &local, &push_items);
+    match push(client, device_id, game, &manifest, &local, &push_items).await? {
+        Pushing::Done(snapshot, created) => {
+            record_pushed(&mut record, game, &snapshot, &local);
+            save_record(store, game, &record);
+            Ok(Some(match (created, took) {
+                (true, _) => Outcome::Uploaded,
+                (false, true) => Outcome::Downloaded,
+                (false, false) => Outcome::InSync,
+            }))
+        }
+        Pushing::Branched => Ok(None),
+        Pushing::HardcoreRefused => Ok(Some(conflict(game, current, &push_items, true))),
     }
 }
 
@@ -581,5 +1186,814 @@ mod tests {
         let got = content_of(Some(&s), "mgba");
         assert_eq!(got, c(Some("h"), &[("auto", "a"), ("slot-1", "")]));
         assert_eq!(content_of(None, "mgba"), Content::default());
+    }
+}
+
+#[cfg(test)]
+mod sync_tests {
+    use super::*;
+    use crate::romm::client::tests::base_of;
+    use crate::saves::{md5_hex, SRAM_FILE};
+    use crate::store::ChannelRecord;
+    use serde_json::{json, Value};
+    use std::path::Path;
+    use wiremock::matchers::{method, path, query_param};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    const CORE: &str = "nestopia";
+    const AT: &str = "2026-12-07T10:00:00+00:00";
+
+    fn game(dir: &Path) -> GameSaves {
+        GameSaves {
+            rom_id: 5,
+            dir: dir.to_path_buf(),
+            title: "Zelda".into(),
+            emulator: CORE.into(),
+            save_file: SRAM_FILE.into(),
+            save_emulator: CORE.into(),
+            variant: None,
+            states_core: None,
+            state_base: "Zelda".into(),
+            channel_file_id: Some(7),
+        }
+    }
+
+    fn client(server: &MockServer) -> Client {
+        Client::new(base_of(server, "/")).with_token("t".into())
+    }
+
+    fn store() -> Mutex<Store> {
+        Mutex::new(Store::open_in_memory().unwrap())
+    }
+
+    fn h(bytes: &[u8]) -> String {
+        md5_hex(bytes)
+    }
+
+    fn put(dir: &Path, name: &str, bytes: &[u8]) {
+        std::fs::write(dir.join(name), bytes).unwrap();
+    }
+
+    fn read(dir: &Path, name: &str) -> Option<Vec<u8>> {
+        std::fs::read(dir.join(name)).ok()
+    }
+
+    /// Every file under the game's backup folder, by name, with its bytes.
+    fn backups(dir: &Path) -> Vec<(String, Vec<u8>)> {
+        let mut found = Vec::new();
+        for stamp in std::fs::read_dir(dir.join("backup"))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            for file in std::fs::read_dir(stamp.path()).unwrap().flatten() {
+                found.push((
+                    file.file_name().to_string_lossy().into_owned(),
+                    std::fs::read(file.path()).unwrap(),
+                ));
+            }
+        }
+        found.sort();
+        found
+    }
+
+    /// A snapshot whose save and states are fetched from `/api/dl/<hash>`.
+    fn snap(id: i64, save: Option<&[u8]>, states: &[(&str, &[u8])]) -> Value {
+        let state = |(i, (slot, bytes)): (usize, &(&str, &[u8]))| {
+            (
+                slot.to_string(),
+                json!({"id": 100 + i, "content_hash": h(bytes),
+                       "download_path": format!("/api/dl/{}", h(bytes)), "screenshot": null}),
+            )
+        };
+        let bank: serde_json::Map<String, Value> = states.iter().enumerate().map(state).collect();
+        json!({
+            "id": id, "kind": "channel", "parent_snapshot_id": null,
+            "channel_id": "c1", "device": null, "is_hardcore": false, "is_pinned": false,
+            "created_at": AT,
+            "save": save.map(|b| json!({"id": 50, "content_hash": h(b), "shape": "SINGLE",
+                "format": "native", "emulator": CORE, "core": CORE,
+                "download_path": format!("/api/dl/{}", h(b))})),
+            "states": if bank.is_empty() { json!({}) } else { json!({CORE: bank}) },
+        })
+    }
+
+    fn channel(id: &str, label: &str, current: Option<Value>) -> Value {
+        json!({"id": id, "label": label, "is_own": true, "is_hardcore": false,
+               "rom_file_id": 7, "created_at": AT, "current": current})
+    }
+
+    async fn listed(server: &MockServer, channels: Value) {
+        Mock::given(method("GET"))
+            .and(path("/api/channels"))
+            .and(query_param("rom_file_id", "7"))
+            .and(query_param("device_id", "dev"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(channels))
+            .mount(server)
+            .await;
+    }
+
+    async fn serves(server: &MockServer, bytes: &[u8], times: u64) {
+        Mock::given(method("GET"))
+            .and(path(format!("/api/dl/{}", h(bytes))))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(bytes.to_vec()))
+            .expect(times)
+            .mount(server)
+            .await;
+    }
+
+    async fn holds(server: &MockServer, id: i64, times: u64) {
+        Mock::given(method("GET"))
+            .and(path(format!("/api/snapshots/{id}")))
+            .and(query_param("hold", "true"))
+            .and(query_param("device_id", "dev"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(snap(id, None, &[])))
+            .expect(times)
+            .mount(server)
+            .await;
+    }
+
+    async fn push_answers(server: &MockServer, status: u16, body: Value) {
+        Mock::given(method("POST"))
+            .and(path("/api/snapshots"))
+            .and(query_param("device_id", "dev"))
+            .respond_with(ResponseTemplate::new(status).set_body_json(body))
+            .mount(server)
+            .await;
+    }
+
+    /// Answers the first push only, ahead of any other push mock.
+    async fn first_push_answers(server: &MockServer, status: u16, body: Value) {
+        Mock::given(method("POST"))
+            .and(path("/api/snapshots"))
+            .respond_with(ResponseTemplate::new(status).set_body_json(body))
+            .up_to_n_times(1)
+            .with_priority(1)
+            .mount(server)
+            .await;
+    }
+
+    async fn no_push(server: &MockServer) {
+        Mock::given(method("POST"))
+            .and(path("/api/snapshots"))
+            .respond_with(ResponseTemplate::new(500))
+            .expect(0)
+            .mount(server)
+            .await;
+    }
+
+    struct Push {
+        manifest: Value,
+        parts: Vec<String>,
+    }
+
+    async fn pushes(server: &MockServer) -> Vec<Push> {
+        server
+            .received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .filter(|r| r.method.as_str() == "POST" && r.url.path() == "/api/snapshots")
+            .map(|r| {
+                let body = String::from_utf8_lossy(&r.body).into_owned();
+                let start = body.find("name=\"manifest\"").unwrap();
+                let json_start = start + body[start..].find("\r\n\r\n").unwrap() + 4;
+                let json_end = json_start + body[json_start..].find("\r\n--").unwrap();
+                let parts = body
+                    .split("form-data; name=\"")
+                    .skip(1)
+                    .map(|rest| rest[..rest.find('"').unwrap()].to_string())
+                    .filter(|name| name != "manifest")
+                    .collect();
+                Push {
+                    manifest: serde_json::from_str(&body[json_start..json_end]).unwrap(),
+                    parts,
+                }
+            })
+            .collect()
+    }
+
+    fn record(store: &Mutex<Store>) -> Option<ChannelRecord> {
+        store.lock().unwrap().channel_record(5, "", CORE)
+    }
+
+    fn held(
+        store: &Mutex<Store>,
+        channel: &str,
+        snapshot: i64,
+        save: Option<&[u8]>,
+        states: &[(&str, &[u8])],
+    ) {
+        let record = ChannelRecord {
+            channel_id: channel.into(),
+            held_snapshot_id: Some(snapshot),
+            held_save_hash: save.map(h),
+            local_save_hash: save.map(h),
+            states: BTreeMap::from([(
+                CORE.to_string(),
+                states.iter().map(|(s, b)| (s.to_string(), h(b))).collect(),
+            )]),
+            adopted: false,
+        };
+        store
+            .lock()
+            .unwrap()
+            .set_channel_record(5, "", CORE, &record);
+    }
+
+    fn slots(record: &ChannelRecord) -> BTreeMap<String, String> {
+        record.states.get(CORE).cloned().unwrap_or_default()
+    }
+
+    fn is_uuid(id: &str) -> bool {
+        id.len() == 36
+            && id.char_indices().all(|(i, c)| {
+                if [8, 13, 18, 23].contains(&i) {
+                    c == '-'
+                } else {
+                    c.is_ascii_hexdigit()
+                }
+            })
+    }
+
+    async fn sync(server: &MockServer, store: &Mutex<Store>, dir: &Path) -> Result<Outcome, Error> {
+        sync_with(server, store, dir, Session::default()).await
+    }
+
+    async fn sync_with(
+        server: &MockServer,
+        store: &Mutex<Store>,
+        dir: &Path,
+        session: Session<'_>,
+    ) -> Result<Outcome, Error> {
+        sync_channel(&client(server), store, "dev", &game(dir), session).await
+    }
+
+    #[tokio::test]
+    async fn a_game_without_a_channel_file_does_not_sync() {
+        let server = MockServer::start().await;
+        let dir = tempfile::tempdir().unwrap();
+        let game = GameSaves {
+            channel_file_id: None,
+            ..game(dir.path())
+        };
+        let result =
+            sync_channel(&client(&server), &store(), "dev", &game, Session::default()).await;
+        assert!(matches!(result, Err(Error::Decode(_))), "{result:?}");
+        assert!(server.received_requests().await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_first_push_creates_the_channel() {
+        let server = MockServer::start().await;
+        listed(&server, json!([])).await;
+        push_answers(&server, 201, snap(10, Some(b"S"), &[("auto", b"A")])).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S");
+        put(dir.path(), "auto.state", b"A");
+        let store = store();
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::Uploaded
+        );
+        let pushes = pushes(&server).await;
+        assert_eq!(pushes.len(), 1);
+        let m = &pushes[0].manifest;
+        let id = m["channel_id"].as_str().unwrap();
+        assert!(is_uuid(id), "{id}");
+        assert_eq!(m["label"], "default");
+        assert_eq!(m["rom_file_id"], 7);
+        assert!(m.get("expected_current_id").is_some_and(Value::is_null));
+        assert_eq!(
+            m["save"],
+            json!({"hash": h(b"S"), "shape": "SINGLE", "format": "native"})
+        );
+        assert_eq!(m["states"], json!({CORE: {"auto": h(b"A")}}));
+        assert_eq!(m["emulator"], CORE);
+        assert_eq!(m["core"], CORE);
+        assert_eq!(m["is_hardcore"], false);
+        assert_eq!(pushes[0].parts, ["save", "state:nestopia:auto"]);
+        let record = record(&store).unwrap();
+        assert_eq!(record.channel_id, id);
+        assert_eq!(record.held_snapshot_id, Some(10));
+        assert_eq!(record.held_save_hash, Some(h(b"S")));
+        assert_eq!(record.local_save_hash, Some(h(b"S")));
+        assert_eq!(slots(&record), BTreeMap::from([("auto".into(), h(b"A"))]));
+    }
+
+    #[tokio::test]
+    async fn nothing_changed_makes_no_push() {
+        let server = MockServer::start().await;
+        let current = snap(3, Some(b"S"), &[("auto", b"A")]);
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S");
+        put(dir.path(), "auto.state", b"A");
+        let store = store();
+        held(&store, "c1", 3, Some(b"S"), &[("auto", b"A")]);
+        let before = record(&store);
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::InSync
+        );
+        let requests = server.received_requests().await.unwrap();
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].url.path(), "/api/channels");
+        assert_eq!(record(&store), before);
+    }
+
+    #[tokio::test]
+    async fn a_change_on_romm_comes_down_with_a_backup() {
+        let server = MockServer::start().await;
+        let mut current = snap(4, Some(b"S1"), &[("slot-2", b"B1")]);
+        current["states"][CORE]["slot-2"]["screenshot"] =
+            json!({"id": 9, "download_path": "/api/dl/shot"});
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        serves(&server, b"S1", 1).await;
+        serves(&server, b"B1", 1).await;
+        Mock::given(method("GET"))
+            .and(path("/api/dl/shot"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(b"P1".to_vec()))
+            .mount(&server)
+            .await;
+        holds(&server, 4, 1).await;
+        no_push(&server).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S0");
+        put(dir.path(), "slot-2.state", b"B0");
+        put(dir.path(), "slot-2.png", b"P0");
+        let store = store();
+        held(&store, "c1", 3, Some(b"S0"), &[("slot-2", b"B0")]);
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::Downloaded
+        );
+        assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), b"S1");
+        assert_eq!(read(dir.path(), "slot-2.state").unwrap(), b"B1");
+        assert_eq!(read(dir.path(), "slot-2.png").unwrap(), b"P1");
+        assert_eq!(
+            backups(dir.path()),
+            [
+                (SRAM_FILE.to_string(), b"S0".to_vec()),
+                ("slot-2.state".to_string(), b"B0".to_vec())
+            ]
+        );
+        let record = record(&store).unwrap();
+        assert_eq!(record.held_snapshot_id, Some(4));
+        assert_eq!(record.held_save_hash, Some(h(b"S1")));
+        assert_eq!(record.local_save_hash, Some(h(b"S1")));
+        assert_eq!(
+            slots(&record),
+            BTreeMap::from([("slot-2".into(), h(b"B1"))])
+        );
+    }
+
+    #[tokio::test]
+    async fn a_slot_gone_from_romm_is_removed_here_after_a_backup() {
+        let server = MockServer::start().await;
+        let current = snap(4, Some(b"S"), &[]);
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        holds(&server, 4, 1).await;
+        no_push(&server).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S");
+        put(dir.path(), "slot-3.state", b"C0");
+        put(dir.path(), "slot-3.png", b"P0");
+        let store = store();
+        held(&store, "c1", 3, Some(b"S"), &[("slot-3", b"C0")]);
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::Downloaded
+        );
+        assert_eq!(read(dir.path(), "slot-3.state"), None);
+        assert_eq!(read(dir.path(), "slot-3.png"), None);
+        assert_eq!(
+            backups(dir.path()),
+            [("slot-3.state".to_string(), b"C0".to_vec())]
+        );
+        let record = record(&store).unwrap();
+        assert_eq!(record.held_snapshot_id, Some(4));
+        assert!(slots(&record).is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_change_here_goes_up_on_the_current() {
+        let server = MockServer::start().await;
+        let current = snap(5, Some(b"S0"), &[("auto", b"A0")]);
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        push_answers(&server, 201, snap(6, Some(b"S1"), &[("auto", b"A0")])).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S1");
+        put(dir.path(), "auto.state", b"A0");
+        let store = store();
+        held(&store, "c1", 3, Some(b"S0"), &[("auto", b"A0")]);
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::Uploaded
+        );
+        let pushes = pushes(&server).await;
+        assert_eq!(pushes.len(), 1);
+        assert_eq!(pushes[0].manifest["expected_current_id"], 5);
+        assert_eq!(pushes[0].manifest["channel_id"], "c1");
+        assert_eq!(pushes[0].parts, ["save"]);
+        assert_eq!(record(&store).unwrap().held_snapshot_id, Some(6));
+    }
+
+    #[tokio::test]
+    async fn changes_to_different_items_merge() {
+        let server = MockServer::start().await;
+        let current = snap(4, Some(b"S0"), &[("auto", b"A1")]);
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        serves(&server, b"A1", 1).await;
+        holds(&server, 4, 1).await;
+        push_answers(&server, 201, snap(5, Some(b"S1"), &[("auto", b"A1")])).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S1");
+        put(dir.path(), "auto.state", b"A0");
+        let store = store();
+        held(&store, "c1", 3, Some(b"S0"), &[("auto", b"A0")]);
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::Uploaded
+        );
+        assert_eq!(read(dir.path(), "auto.state").unwrap(), b"A1");
+        assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), b"S1");
+        let pushes = pushes(&server).await;
+        assert_eq!(pushes.len(), 1);
+        assert_eq!(pushes[0].parts, ["save"]);
+        assert_eq!(pushes[0].manifest["expected_current_id"], 4);
+        assert_eq!(
+            pushes[0].manifest["states"],
+            json!({CORE: {"auto": h(b"A1")}})
+        );
+        let record = record(&store).unwrap();
+        assert_eq!(record.held_snapshot_id, Some(5));
+        assert_eq!(record.held_save_hash, Some(h(b"S1")));
+        assert_eq!(slots(&record), BTreeMap::from([("auto".into(), h(b"A1"))]));
+    }
+
+    #[tokio::test]
+    async fn the_same_item_changed_twice_asks_and_pushes_nothing() {
+        let server = MockServer::start().await;
+        let current = snap(4, Some(b"S2"), &[]);
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        serves(&server, b"S2", 0).await;
+        no_push(&server).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S1");
+        let store = store();
+        held(&store, "c1", 3, Some(b"S0"), &[]);
+        let before = record(&store);
+        let Outcome::Conflict(conflict) = sync(&server, &store, dir.path()).await.unwrap() else {
+            panic!("expected a conflict");
+        };
+        assert!(!conflict.hardcore);
+        assert_eq!(conflict.server_at.as_deref(), Some(AT));
+        assert!(conflict.local_at.is_some());
+        assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), b"S1");
+        assert_eq!(record(&store), before);
+    }
+
+    #[tokio::test]
+    async fn the_web_players_slot_survives_a_push() {
+        let server = MockServer::start().await;
+        let current = snap(4, Some(b"S"), &[("0", b"W"), ("auto", b"A")]);
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        push_answers(
+            &server,
+            201,
+            snap(
+                5,
+                Some(b"S"),
+                &[("0", b"W"), ("auto", b"A"), ("slot-1", b"N")],
+            ),
+        )
+        .await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S");
+        put(dir.path(), "auto.state", b"A");
+        put(dir.path(), "slot-1.state", b"N");
+        let store = store();
+        held(&store, "c1", 4, Some(b"S"), &[("auto", b"A")]);
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::Uploaded
+        );
+        let pushes = pushes(&server).await;
+        assert_eq!(
+            pushes[0].manifest["states"],
+            json!({CORE: {"0": h(b"W"), "auto": h(b"A"), "slot-1": h(b"N")}})
+        );
+        assert_eq!(pushes[0].parts, ["state:nestopia:slot-1"]);
+        assert!(pushes[0].manifest.get("save").is_none());
+    }
+
+    #[tokio::test]
+    async fn missing_content_is_sent_on_the_second_try() {
+        let server = MockServer::start().await;
+        let current = snap(4, Some(b"S"), &[("auto", b"A")]);
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        first_push_answers(&server, 400, json!({"missing": ["state:nestopia:auto"]})).await;
+        push_answers(
+            &server,
+            201,
+            snap(5, Some(b"S"), &[("auto", b"A"), ("slot-1", b"N")]),
+        )
+        .await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S");
+        put(dir.path(), "auto.state", b"A");
+        put(dir.path(), "auto.png", b"PA");
+        put(dir.path(), "slot-1.state", b"N");
+        let store = store();
+        held(&store, "c1", 4, Some(b"S"), &[("auto", b"A")]);
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::Uploaded
+        );
+        let pushes = pushes(&server).await;
+        assert_eq!(pushes.len(), 2);
+        assert_eq!(pushes[0].parts, ["state:nestopia:slot-1"]);
+        assert_eq!(
+            pushes[1].parts,
+            [
+                "state:nestopia:slot-1",
+                "state:nestopia:auto",
+                "state:nestopia:auto:screenshot"
+            ]
+        );
+        assert_eq!(pushes[1].manifest, pushes[0].manifest);
+        assert_eq!(record(&store).unwrap().held_snapshot_id, Some(5));
+    }
+
+    #[tokio::test]
+    async fn a_dropped_connection_after_a_take_does_not_look_like_a_local_change() {
+        let server = MockServer::start().await;
+        let current = snap(4, Some(b"S1"), &[("auto", b"A")]);
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        serves(&server, b"S1", 1).await;
+        holds(&server, 4, 1).await;
+        first_push_answers(&server, 503, json!({})).await;
+        push_answers(
+            &server,
+            201,
+            snap(5, Some(b"S1"), &[("auto", b"A"), ("slot-1", b"N")]),
+        )
+        .await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S0");
+        put(dir.path(), "auto.state", b"A");
+        put(dir.path(), "slot-1.state", b"N");
+        let store = store();
+        held(&store, "c1", 3, Some(b"S0"), &[("auto", b"A")]);
+        let first = sync(&server, &store, dir.path()).await;
+        assert!(matches!(first, Err(Error::Status(503))), "{first:?}");
+        assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), b"S1");
+        let after_take = record(&store).unwrap();
+        assert_eq!(after_take.held_snapshot_id, Some(4));
+        assert_eq!(after_take.held_save_hash, Some(h(b"S1")));
+        assert_eq!(after_take.local_save_hash, Some(h(b"S1")));
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::Uploaded
+        );
+        let pushes = pushes(&server).await;
+        assert_eq!(pushes.len(), 2);
+        assert_eq!(pushes[1].parts, ["state:nestopia:slot-1"]);
+        assert!(pushes[1].manifest.get("save").is_none());
+        assert_eq!(pushes[1].manifest["expected_current_id"], 4);
+        assert_eq!(record(&store).unwrap().held_snapshot_id, Some(5));
+    }
+
+    #[tokio::test]
+    async fn a_failed_state_download_leaves_the_record_behind() {
+        let server = MockServer::start().await;
+        let current = snap(4, None, &[("auto", b"A1"), ("slot-1", b"B1")]);
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        serves(&server, b"A1", 1).await;
+        Mock::given(method("GET"))
+            .and(path(format!("/api/dl/{}", h(b"B1"))))
+            .respond_with(ResponseTemplate::new(500))
+            .up_to_n_times(1)
+            .with_priority(1)
+            .mount(&server)
+            .await;
+        serves(&server, b"B1", 1).await;
+        holds(&server, 4, 1).await;
+        no_push(&server).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), "auto.state", b"A0");
+        put(dir.path(), "slot-1.state", b"B0");
+        let store = store();
+        held(&store, "c1", 3, None, &[("auto", b"A0"), ("slot-1", b"B0")]);
+        let first = sync(&server, &store, dir.path()).await;
+        assert!(matches!(first, Err(Error::Status(500))), "{first:?}");
+        assert_eq!(read(dir.path(), "auto.state").unwrap(), b"A1");
+        assert_eq!(read(dir.path(), "slot-1.state").unwrap(), b"B0");
+        assert_eq!(
+            backups(dir.path()),
+            [("auto.state".to_string(), b"A0".to_vec())]
+        );
+        let halfway = record(&store).unwrap();
+        assert_eq!(halfway.held_snapshot_id, Some(3));
+        assert_eq!(
+            slots(&halfway),
+            BTreeMap::from([("auto".into(), h(b"A1")), ("slot-1".into(), h(b"B0"))])
+        );
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::Downloaded
+        );
+        assert_eq!(read(dir.path(), "slot-1.state").unwrap(), b"B1");
+        let done = record(&store).unwrap();
+        assert_eq!(done.held_snapshot_id, Some(4));
+        assert_eq!(
+            slots(&done),
+            BTreeMap::from([("auto".into(), h(b"A1")), ("slot-1".into(), h(b"B1"))])
+        );
+    }
+
+    #[tokio::test]
+    async fn a_channel_deleted_on_romm_is_made_again() {
+        let server = MockServer::start().await;
+        listed(&server, json!([])).await;
+        push_answers(&server, 201, snap(9, Some(b"S"), &[("auto", b"A")])).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S");
+        put(dir.path(), "auto.state", b"A");
+        let store = store();
+        held(&store, "gone", 3, Some(b"S0"), &[("auto", b"A0")]);
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::Uploaded
+        );
+        assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), b"S");
+        assert_eq!(read(dir.path(), "auto.state").unwrap(), b"A");
+        assert!(backups(dir.path()).is_empty());
+        let pushes = pushes(&server).await;
+        let m = &pushes[0].manifest;
+        let id = m["channel_id"].as_str().unwrap();
+        assert!(is_uuid(id) && id != "gone", "{id}");
+        assert!(m["expected_current_id"].is_null());
+        assert_eq!(pushes[0].parts, ["save", "state:nestopia:auto"]);
+        let record = record(&store).unwrap();
+        assert_eq!(record.channel_id, id);
+        assert_eq!(record.held_snapshot_id, Some(9));
+    }
+
+    #[tokio::test]
+    async fn a_clock_only_difference_is_not_uploaded_again() {
+        let server = MockServer::start().await;
+        let current = snap(3, Some(b"S0"), &[]);
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        push_answers(&server, 200, snap(3, Some(b"S0"), &[])).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S1");
+        let store = store();
+        held(&store, "c1", 3, Some(b"S0"), &[]);
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::InSync
+        );
+        let record_now = record(&store).unwrap();
+        assert_eq!(record_now.held_save_hash, Some(h(b"S0")));
+        assert_eq!(record_now.local_save_hash, Some(h(b"S1")));
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::InSync
+        );
+        assert_eq!(pushes(&server).await.len(), 1);
+        assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), b"S1");
+    }
+
+    #[tokio::test]
+    async fn a_moved_channel_is_read_again_once() {
+        let server = MockServer::start().await;
+        let current = snap(4, Some(b"S0"), &[]);
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        first_push_answers(
+            &server,
+            409,
+            json!({"branch": snap(7, Some(b"S1"), &[]), "current": snap(4, Some(b"S0"), &[]), "reason": "moved"}),
+        )
+        .await;
+        push_answers(&server, 201, snap(8, Some(b"S1"), &[])).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S1");
+        let store = store();
+        held(&store, "c1", 4, Some(b"S0"), &[]);
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::Uploaded
+        );
+        let listings = server
+            .received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .filter(|r| r.url.path() == "/api/channels")
+            .count();
+        assert_eq!(listings, 2);
+        assert_eq!(pushes(&server).await.len(), 2);
+        assert_eq!(record(&store).unwrap().held_snapshot_id, Some(8));
+    }
+
+    #[tokio::test]
+    async fn a_hardcore_push_carries_no_states() {
+        let server = MockServer::start().await;
+        let current = snap(3, Some(b"S0"), &[("auto", b"A0")]);
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        let mut answer = snap(4, Some(b"S1"), &[]);
+        answer["is_hardcore"] = json!(true);
+        push_answers(&server, 201, answer).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S1");
+        put(dir.path(), "auto.state", b"A1");
+        let store = store();
+        held(&store, "c1", 3, Some(b"S0"), &[("auto", b"A0")]);
+        let session = Session {
+            hardcore: true,
+            core_version: Some("1.2"),
+        };
+        assert_eq!(
+            sync_with(&server, &store, dir.path(), session)
+                .await
+                .unwrap(),
+            Outcome::Uploaded
+        );
+        let pushes = pushes(&server).await;
+        let m = &pushes[0].manifest;
+        assert_eq!(m["is_hardcore"], true);
+        assert_eq!(m["core_version"], "1.2");
+        assert!(m.get("states").is_none());
+        assert_eq!(pushes[0].parts, ["save"]);
+        assert_eq!(read(dir.path(), "auto.state").unwrap(), b"A1");
+        let record = record(&store).unwrap();
+        assert_eq!(record.held_snapshot_id, Some(4));
+        assert_eq!(slots(&record), BTreeMap::from([("auto".into(), h(b"A0"))]));
+    }
+
+    #[tokio::test]
+    async fn a_hardcore_current_replaces_the_save_only() {
+        let server = MockServer::start().await;
+        let mut current = snap(4, Some(b"S1"), &[]);
+        current["is_hardcore"] = json!(true);
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        serves(&server, b"S1", 1).await;
+        holds(&server, 4, 1).await;
+        no_push(&server).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S0");
+        put(dir.path(), "auto.state", b"A0");
+        let store = store();
+        held(&store, "c1", 3, Some(b"S0"), &[("auto", b"A0")]);
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::Downloaded
+        );
+        assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), b"S1");
+        assert_eq!(read(dir.path(), "auto.state").unwrap(), b"A0");
+        let record = record(&store).unwrap();
+        assert_eq!(record.held_snapshot_id, Some(4));
+        assert_eq!(slots(&record), BTreeMap::from([("auto".into(), h(b"A0"))]));
+    }
+
+    #[tokio::test]
+    async fn a_refused_hardcore_downgrade_asks() {
+        let server = MockServer::start().await;
+        let mut current = snap(3, Some(b"S0"), &[]);
+        current["is_hardcore"] = json!(true);
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        push_answers(&server, 409, json!({"hardcore_downgrade": true})).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S1");
+        let store = store();
+        held(&store, "c1", 3, Some(b"S0"), &[]);
+        let before = record(&store);
+        let Outcome::Conflict(conflict) = sync(&server, &store, dir.path()).await.unwrap() else {
+            panic!("expected a conflict");
+        };
+        assert!(conflict.hardcore);
+        assert_eq!(conflict.server_at.as_deref(), Some(AT));
+        assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), b"S1");
+        assert_eq!(record(&store), before);
+    }
+
+    #[test]
+    fn a_zip_counts_only_when_it_starts_the_bytes() {
+        let mut zip = Vec::new();
+        {
+            let mut w = zip::ZipWriter::new(std::io::Cursor::new(&mut zip));
+            w.start_file("a.srm", zip::write::SimpleFileOptions::default())
+                .unwrap();
+            std::io::Write::write_all(&mut w, b"x").unwrap();
+            w.finish().unwrap();
+        }
+        assert_eq!(romm_hash(&zip), crate::saves::content_hash(&zip));
+        assert_ne!(romm_hash(&zip), h(&zip));
+        let mut tail = b"emulator state".to_vec();
+        tail.extend_from_slice(&zip);
+        assert_eq!(romm_hash(&tail), h(&tail));
+        assert_eq!(romm_hash(b"plain"), h(b"plain"));
     }
 }

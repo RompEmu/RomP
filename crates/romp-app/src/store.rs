@@ -64,6 +64,9 @@ pub struct GameDetail {
     pub screenshots: Vec<String>,
     /// The file name, when the game has other versions to tell it from.
     pub version_file: Option<String>,
+    /// The file RomM 5.5 keys the game's channels to. Only RomM's game detail says, and the
+    /// library does not keep it, so it is unknown until that detail is read.
+    pub channel_file_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1095,6 +1098,7 @@ impl Store {
                         meta: json_column(r.get(11)?),
                         screenshots: json_column(r.get(12)?),
                         version_file: r.get(13)?,
+                        channel_file_id: None,
                     })
                 },
             )

@@ -168,6 +168,7 @@ fn saves_for(
         states_core: (!is_default_core(&detail.platform_slug, core.id))
             .then(|| core.id.to_string()),
         state_base: crate::saves::state_base(detail.local_path.as_deref(), &detail.title),
+        channel_file_id: detail.channel_file_id,
     }
 }
 
@@ -568,6 +569,7 @@ mod tests {
             variant: None,
             states_core: states_core.map(Into::into),
             state_base: "Zelda".into(),
+            channel_file_id: None,
         }
     }
 
@@ -596,6 +598,7 @@ mod tests {
             meta: Default::default(),
             screenshots: Vec::new(),
             version_file: None,
+            channel_file_id: None,
         }
     }
 

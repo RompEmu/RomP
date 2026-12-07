@@ -261,6 +261,7 @@ mod tests {
             meta,
             screenshots: Vec::new(),
             version_file: None,
+            channel_file_id: None,
         }
     }
 

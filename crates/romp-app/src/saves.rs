@@ -253,6 +253,8 @@ pub struct GameSaves {
     pub states_core: Option<String>,
     /// What its states are named after on RomM (`state_base`).
     pub state_base: String,
+    /// The file RomM 5.5 keys this game's channels to, from the game's detail.
+    pub channel_file_id: Option<i64>,
 }
 
 /// The name a file a game was started with gives its saves: the file name without extension,
@@ -330,7 +332,7 @@ pub fn in_game_save(core_id: &str, dir: &Path, rom: Option<&Path>) -> (String, S
 
 /// The in-game save as it is now. Azahar's and Vita3K's are packed from their folders
 /// first, so a game played since the last sync is seen.
-fn read_save(game: &GameSaves) -> io::Result<Vec<u8>> {
+pub(crate) fn read_save(game: &GameSaves) -> io::Result<Vec<u8>> {
     if game.save_emulator == "azahar" {
         crate::azahar_saves::pack_into(
             &game.dir.join(crate::azahar_saves::FOLDER),
@@ -480,11 +482,11 @@ impl GameSaves {
         }
     }
 
-    fn sram_path(&self) -> PathBuf {
+    pub(crate) fn sram_path(&self) -> PathBuf {
         self.dir.join(&self.save_file)
     }
 
-    fn remote_sram_name(&self) -> String {
+    pub(crate) fn remote_sram_name(&self) -> String {
         // Argosy tells its DOS save apart from others by the game file's name.
         if let Some(stem) = self.save_file.strip_suffix(DOS_SAVE) {
             return format!("{stem}.zip");
@@ -1003,7 +1005,7 @@ pub struct StateReport {
     pub downloaded: usize,
 }
 
-fn written_ms(path: &Path) -> i64 {
+pub(crate) fn written_ms(path: &Path) -> i64 {
     file_iso_mtime(path)
         .and_then(|t| crate::sync::parse_iso(&t))
         .unwrap_or_else(|| {
@@ -1320,6 +1322,7 @@ mod tests {
             variant: variant.map(Into::into),
             states_core: states_core.map(Into::into),
             state_base: "Zelda".into(),
+            channel_file_id: None,
         }
     }
 
@@ -1576,6 +1579,7 @@ mod tests {
             variant: None,
             states_core: None,
             state_base: "Zelda".into(),
+            channel_file_id: None,
         };
         remember_synced(&store, &game);
         assert_eq!(store.lock().unwrap().in_game_save_record(5, ""), None);
@@ -1891,6 +1895,7 @@ mod tests {
             variant: None,
             states_core: None,
             state_base: "Zelda".into(),
+            channel_file_id: None,
         }
     }
 
@@ -1971,6 +1976,7 @@ mod tests {
             variant: None,
             states_core: None,
             state_base: "Zelda".into(),
+            channel_file_id: None,
         }
     }
 
@@ -2065,6 +2071,7 @@ mod tests {
             variant: None,
             states_core: None,
             state_base: "Zelda".into(),
+            channel_file_id: None,
         };
         assert_eq!(game.remote_sram_name(), "Strike Commander (1993).zip");
     }
@@ -2090,6 +2097,7 @@ mod tests {
             variant: None,
             states_core: None,
             state_base: "Zelda".into(),
+            channel_file_id: None,
         };
         make_save_folder(&card).unwrap();
         assert!(root.path().join("7/pcsx2/memcards").is_dir());
@@ -2128,6 +2136,7 @@ mod tests {
                 variant: None,
                 states_core: None,
                 state_base: "Zelda".into(),
+                channel_file_id: None,
             }
         }
 
@@ -2796,6 +2805,7 @@ mod tests {
                 variant: None,
                 states_core: None,
                 state_base: "Zelda".into(),
+                channel_file_id: None,
             }
         }
 
