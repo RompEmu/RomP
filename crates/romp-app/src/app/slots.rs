@@ -1,3 +1,4 @@
+use super::save_sync::{delete_sync, DeleteSync};
 use super::{on_ui, Controller};
 use crate::romm::client::Error;
 use crate::saves::{self, InGameSaveStatus, ServerSaves};
@@ -225,6 +226,19 @@ impl Controller {
             return;
         }
         let device = self.sync_device();
+        let syncing = self.syncs.borrow().syncing(detail.id);
+        let token = match delete_sync(known, device.is_some(), syncing) {
+            DeleteSync::Free => None,
+            DeleteSync::Guarded => Some(
+                self.syncs
+                    .borrow_mut()
+                    .begin(detail.id, detail.title.clone()),
+            ),
+            DeleteSync::Queued => {
+                store.lock().unwrap().add_pending(detail.id);
+                return;
+            }
+        };
         self.shared.rt.spawn(async move {
             let (channels, result) = super::save_sync::sync_after_delete(
                 &client,
@@ -244,6 +258,9 @@ impl Controller {
                 c.heard_channels(&base, channels);
                 if let Some(detail) = c.current_game().filter(|d| d.id == rom_id) {
                     c.show_history(&detail);
+                }
+                if let Some(token) = token {
+                    c.sync_ended(token);
                 }
             });
         });

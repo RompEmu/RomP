@@ -466,6 +466,26 @@ pub(super) async fn sync_after_play(
     (channels, result)
 }
 
+/// How the sync after deleting a state runs beside the game's other syncs.
+#[derive(Debug, PartialEq)]
+pub(super) enum DeleteSync {
+    /// The older server's, which sends only the deletion, or none at all without a device.
+    Free,
+    /// RomM 5.5's, a whole sync of the game, which launches, restores and quitting wait for.
+    Guarded,
+    /// Left to the queue, as the game is syncing already and two syncs of it must not overlap.
+    Queued,
+}
+
+/// `known` is whether RomM takes channels; unknown counts as yes, as the sync may learn it.
+pub(super) fn delete_sync(known: Option<bool>, has_device: bool, syncing: bool) -> DeleteSync {
+    match (known, has_device) {
+        (Some(false), _) | (_, false) => DeleteSync::Free,
+        _ if syncing => DeleteSync::Queued,
+        _ => DeleteSync::Guarded,
+    }
+}
+
 /// Sends a state deleted here to RomM: on 5.5 as a snapshot whose bank lacks it, before that
 /// as the states sync, which needs the emulator's version.
 pub(super) async fn sync_after_delete(
@@ -943,6 +963,27 @@ mod tests {
         syncs.end(b);
         syncs.end(b);
         assert!(syncs.is_empty());
+    }
+
+    #[test]
+    fn only_a_channel_sync_after_a_delete_waits_for_the_games_other_syncs() {
+        use DeleteSync::*;
+        for (known, device, syncing, expected) in [
+            (Some(true), true, false, Guarded),
+            (Some(true), true, true, Queued),
+            (None, true, false, Guarded),
+            (None, true, true, Queued),
+            (Some(false), true, false, Free),
+            (Some(false), true, true, Free),
+            (Some(true), false, true, Free),
+            (None, false, true, Free),
+        ] {
+            assert_eq!(
+                delete_sync(known, device, syncing),
+                expected,
+                "{known:?} {device} {syncing}"
+            );
+        }
     }
 
     #[test]
