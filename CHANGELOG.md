@@ -24,6 +24,7 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 ### Changed
 
 - Save states use the same names as RomM's own clients, so states made in RomP, Argosy and RomM's web player follow you between them. A state from a different version of the same core now loads.
+- A disc game kept in a zip or .7z says "Unpacking the disc…" and how far along it is while it starts, in place of a bare "Starting…". A large disc can take a minute or more to unpack.
 
 ### Fixed
 
