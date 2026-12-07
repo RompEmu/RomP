@@ -632,19 +632,20 @@ mod tests {
     fn every_refusal_is_said_in_a_sentence() {
         use crate::channels::{Refusal, RestoreError};
         let said = |refusal| restore_status(&Err(RestoreError::Refused(refusal)));
-        assert_eq!(
-            said(Refusal::HardcoreCurrent),
-            "The save on RomM was made in hardcore mode, so earlier saves can't be brought back here."
-        );
-        for refusal in [
-            Refusal::HardcoreSession,
-            Refusal::Moved,
-            Refusal::OtherChannel,
-            Refusal::Incomplete,
+        for (refusal, sentence) in [
+            (Refusal::HardcoreSession, "Close the running game first."),
+            (Refusal::Moved, "The save on RomM changed. Try again."),
+            (
+                Refusal::OtherChannel,
+                "This game's history on RomM has changed. Choose the save again.",
+            ),
+            (
+                Refusal::HardcoreCurrent,
+                "The save on RomM was made in hardcore mode, so earlier saves can't be brought back here.",
+            ),
+            (Refusal::Incomplete, "RomM no longer has all of that save."),
         ] {
-            let text = said(refusal);
-            assert!(!text.contains("Couldn't go back"), "{text}");
-            assert!(!text.contains("Try again") || text.starts_with("The save on RomM changed"));
+            assert_eq!(said(refusal), sentence, "{refusal:?}");
         }
     }
 }
