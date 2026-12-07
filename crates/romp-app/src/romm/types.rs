@@ -369,6 +369,10 @@ pub struct RomDetail {
     pub ra_id: Option<i64>,
     #[serde(default)]
     pub merged_ra_metadata: Option<RaMetadata>,
+    /// The file RomM keys this game's channels to, which is not always the first.
+    #[allow(dead_code)]
+    #[serde(default)]
+    pub channel_file_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -464,6 +468,19 @@ pub(crate) fn rom(id: i64, platform_id: i64, name: &str, updated_at: &str) -> Ro
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rom_detail_reads_the_channel_file() {
+        let mut json = serde_json::json!({
+            "id": 1, "platform_slug": "psx", "fs_name": "A", "fs_path": "roms/psx",
+            "has_multiple_files": false, "files": [], "channel_file_id": 12
+        });
+        let with: RomDetail = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(with.channel_file_id, Some(12));
+        json.as_object_mut().unwrap().remove("channel_file_id");
+        let without: RomDetail = serde_json::from_value(json).unwrap();
+        assert_eq!(without.channel_file_id, None);
+    }
 
     #[test]
     fn a_state_reads_its_channel_and_hash_from_romm_5_5_and_does_without_before() {
