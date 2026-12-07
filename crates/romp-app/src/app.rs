@@ -740,6 +740,7 @@ impl Controller {
         }
         *self.client.borrow_mut() = Some(client.clone());
         self.channels.set(None);
+        self.forget_history();
         self.set_offline(false);
         let restore = self.restore_view.borrow_mut().take();
         let selected = restore
@@ -958,6 +959,7 @@ impl Controller {
         self.stop_sync();
         self.set_offline(false);
         self.channels.set(None);
+        self.forget_history();
         let server = self
             .client
             .borrow_mut()

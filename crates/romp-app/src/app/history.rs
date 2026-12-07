@@ -212,6 +212,14 @@ impl Controller {
         });
     }
 
+    /// Another server's rows name its snapshots, so neither they nor a load still on its way may
+    /// be shown or pinned against the next one.
+    pub(super) fn forget_history(&self) {
+        self.history.borrow_mut().take();
+        self.history_generation
+            .set(self.history_generation.get() + 1);
+    }
+
     fn render_history(&self, id: i64, history: History) {
         self.show_history_rows(id, history.rows().to_vec(), history.note());
     }
