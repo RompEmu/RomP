@@ -1,6 +1,3 @@
-// Nothing calls these yet; the sync in the next task uses them.
-#![allow(dead_code)]
-
 use crate::romm::client::{Client, Error};
 use crate::romm::snapshots::{
     Channel, Manifest, ManifestSave, Part, Pushed, Snapshot, SnapshotSave,

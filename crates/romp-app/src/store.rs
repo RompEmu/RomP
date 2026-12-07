@@ -64,9 +64,6 @@ pub struct GameDetail {
     pub screenshots: Vec<String>,
     /// The file name, when the game has other versions to tell it from.
     pub version_file: Option<String>,
-    /// The file RomM 5.5 keys the game's channels to. Only RomM's game detail says, and the
-    /// library does not keep it, so it is unknown until that detail is read.
-    pub channel_file_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,8 +81,6 @@ pub struct InGameSaveRecord {
 }
 
 /// What this device holds of a game's RomM channel, so the next sync can tell which side moved.
-// The channel sync uses this; it lands in a later change.
-#[allow(dead_code)]
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ChannelRecord {
     pub channel_id: String,
@@ -1098,7 +1093,6 @@ impl Store {
                         meta: json_column(r.get(11)?),
                         screenshots: json_column(r.get(12)?),
                         version_file: r.get(13)?,
-                        channel_file_id: None,
                     })
                 },
             )
@@ -1193,8 +1187,6 @@ impl Store {
             .expect("write in-game save record");
     }
 
-    // The channel sync uses these; they land in a later change.
-    #[allow(dead_code)]
     pub fn channel_record(
         &self,
         rom_id: i64,
@@ -1221,7 +1213,6 @@ impl Store {
             .ok()
     }
 
-    #[allow(dead_code)]
     pub fn set_channel_record(
         &mut self,
         rom_id: i64,
@@ -1256,7 +1247,6 @@ impl Store {
             .expect("write channel record");
     }
 
-    #[allow(dead_code)]
     pub fn delete_channel_record(&mut self, rom_id: i64, variant: &str, emulator: &str) {
         self.conn
             .execute(

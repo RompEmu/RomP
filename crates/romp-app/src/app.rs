@@ -155,6 +155,9 @@ struct Controller {
     requested_slot: Cell<Option<u8>>,
     offline: Cell<bool>,
     offline_retry: RefCell<Option<Timer>>,
+    /// Whether the server syncs saves by channel (RomM 5.5), once its heartbeat has said.
+    channels: Cell<Option<bool>>,
+    asking_channels: Cell<bool>,
     selected: RefCell<String>,
     surprise_last: Cell<Option<i64>>,
     expanded: RefCell<HashSet<String>>,
@@ -294,6 +297,8 @@ pub fn run() -> anyhow::Result<Option<std::path::PathBuf>> {
         requested_slot: Cell::new(None),
         offline: Cell::new(false),
         offline_retry: RefCell::new(None),
+        channels: Cell::new(None),
+        asking_channels: Cell::new(false),
         selected: RefCell::new("all".into()),
         surprise_last: Cell::new(None),
         platform_filter: RefCell::default(),
@@ -726,6 +731,7 @@ impl Controller {
             ui.set_server_label(client.base().host_str().unwrap_or_default().into());
         }
         *self.client.borrow_mut() = Some(client.clone());
+        self.channels.set(None);
         self.set_offline(false);
         let restore = self.restore_view.borrow_mut().take();
         let selected = restore
@@ -943,6 +949,7 @@ impl Controller {
         self.clear_conflict();
         self.stop_sync();
         self.set_offline(false);
+        self.channels.set(None);
         let server = self
             .client
             .borrow_mut()

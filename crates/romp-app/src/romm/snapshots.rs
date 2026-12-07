@@ -1,6 +1,3 @@
-// Nothing calls these yet; the sync built on them lands in the following tasks.
-#![allow(dead_code)]
-
 use crate::romm::client::{refusal, Client, Error};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -148,6 +145,8 @@ impl Client {
     }
 
     /// The newest `limit` snapshots of a channel; RomM serves at most 100 a page.
+    // The History section on a game's page calls this (plan Task 9).
+    #[allow(dead_code)]
     pub async fn snapshots(&self, channel_id: &str, limit: u32) -> Result<Vec<Snapshot>, Error> {
         self.get_json(
             "/api/snapshots",
@@ -241,6 +240,8 @@ impl Client {
         }
     }
 
+    // The History section on a game's page calls this (plan Task 9).
+    #[allow(dead_code)]
     pub async fn pin_snapshot(&self, id: i64, pinned: bool) -> Result<Snapshot, Error> {
         let resp = self
             .send(

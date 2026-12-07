@@ -1,10 +1,13 @@
 use super::{on_ui, Controller};
+use crate::channels::{self, ChannelConflict, Outcome, Session};
 use crate::cores::{is_default_core, CoreInfo};
 use crate::paths;
 use crate::play::CoreIdentity;
 use crate::romm::client::{Client, Error};
+use crate::romm::types::RomDetail;
 use crate::saves::{self, GameSaves, Keep, SramConflict, SramOutcome};
 use crate::store::{GameDetail, Store};
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tr::tr;
@@ -27,7 +30,49 @@ pub(super) struct PendingLaunch {
     pub rom: PathBuf,
     pub core: &'static CoreInfo,
     pub core_path: PathBuf,
-    pub conflict: SramConflict,
+    pub conflict: Conflict,
+}
+
+/// What the player is asked about before a game starts.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum Conflict {
+    /// From the sync servers before RomM 5.5 take, and from a 5.5 channel's first sync.
+    Sram(SramConflict),
+    Channel(ChannelConflict),
+}
+
+/// What a sync came to, whichever sync RomM takes.
+#[derive(Debug, PartialEq)]
+pub(super) enum Synced {
+    Sram(SramOutcome),
+    Channel(ChannelConflict),
+    /// RomM's save is one this emulator can't use; trying again would find the same.
+    Unreadable,
+}
+
+impl Synced {
+    pub(super) fn conflict(self) -> Option<Conflict> {
+        match self {
+            Synced::Sram(SramOutcome::Conflict(c)) => Some(Conflict::Sram(c)),
+            Synced::Channel(c) => Some(Conflict::Channel(c)),
+            _ => None,
+        }
+    }
+}
+
+pub(super) fn from_channel(outcome: Outcome) -> Synced {
+    match outcome {
+        Outcome::InSync => Synced::Sram(SramOutcome::InSync),
+        Outcome::Uploaded => Synced::Sram(SramOutcome::Uploaded),
+        Outcome::Downloaded => Synced::Sram(SramOutcome::Downloaded { backup: None }),
+        Outcome::OldConflict(c) => Synced::Sram(SramOutcome::Conflict(c)),
+        Outcome::Conflict(c) => Synced::Channel(c),
+        Outcome::Unreadable => Synced::Unreadable,
+    }
+}
+
+pub(super) fn unreadable_text() -> String {
+    tr!("This save can't be read by this emulator")
 }
 
 /// Whether a failed sync may work when tried again: RomM away, busy or briefly failing, or
@@ -42,12 +87,12 @@ pub(super) fn retry_later(e: &Error) -> bool {
 
 /// Whether the queue goes on to the next game: not once RomM can't be reached, so quitting
 /// doesn't wait for one timeout per game.
-pub(super) fn keeps_retrying(result: &Result<SramOutcome, Error>) -> bool {
+pub(super) fn keeps_retrying(result: &Result<Synced, Error>) -> bool {
     !matches!(result, Err(Error::Unreachable))
 }
 
 /// Whether a game stays queued after a sync: a conflict is asked about at the next play.
-pub(super) fn stays_queued(result: &Result<SramOutcome, Error>) -> bool {
+pub(super) fn stays_queued(result: &Result<Synced, Error>) -> bool {
     result.as_ref().err().is_some_and(retry_later)
 }
 
@@ -93,24 +138,156 @@ pub(super) fn syncing_label(titles: &[String]) -> String {
     }
 }
 
+fn when(t: &Option<String>) -> String {
+    t.as_deref()
+        .and_then(crate::sync::parse_iso)
+        .map(|ms| {
+            let time = std::time::UNIX_EPOCH + std::time::Duration::from_millis(ms.max(0) as u64);
+            crate::sync::iso_utc(time)
+                .replace('T', " ")
+                .replace("+00:00", " UTC")
+        })
+        .unwrap_or_else(|| tr!("unknown"))
+}
+
 pub(super) fn conflict_text(conflict: &SramConflict) -> String {
-    let when = |t: &Option<String>| {
-        t.as_deref()
-            .and_then(crate::sync::parse_iso)
-            .map(|ms| {
-                let time =
-                    std::time::UNIX_EPOCH + std::time::Duration::from_millis(ms.max(0) as u64);
-                crate::sync::iso_utc(time)
-                    .replace('T', " ")
-                    .replace("+00:00", " UTC")
-            })
-            .unwrap_or_else(|| tr!("unknown"))
-    };
     tr!(
         "This computer: {0}. Server: {1}. The one you don't choose is kept as a backup.",
         when(&conflict.local_updated_at),
         when(&conflict.server_updated_at)
     )
+}
+
+pub(super) fn channel_conflict_text(conflict: &ChannelConflict) -> String {
+    let text = tr!(
+        "This computer: {0}. Server: {1}. The one you don't choose stays in this game's history.",
+        when(&conflict.local_at),
+        when(&conflict.server_at)
+    );
+    if conflict.hardcore {
+        tr!(
+            "The save on the server was made in hardcore mode. {0}",
+            text
+        )
+    } else {
+        text
+    }
+}
+
+fn prompt_text(conflict: &Conflict) -> String {
+    match conflict {
+        Conflict::Sram(c) => conflict_text(c),
+        Conflict::Channel(c) => channel_conflict_text(c),
+    }
+}
+
+/// What a game's page says once the sync after playing it is done.
+pub(super) fn after_play_status(id: i64, result: Result<Synced, Error>) -> String {
+    match result {
+        Ok(Synced::Sram(SramOutcome::Conflict(_)) | Synced::Channel(_)) => {
+            tr!("The save here and the one on RomM differ. You'll be asked which to keep next time you play.")
+        }
+        Ok(Synced::Unreadable) => unreadable_text(),
+        Ok(Synced::Sram(_)) => tr!("In-game save and save states synced."),
+        Err(e) if retry_later(&e) => {
+            tracing::info!("syncing saves for {id} again later: {e}");
+            tr!("Saves will sync when the server is reachable.")
+        }
+        Err(e) => {
+            tracing::warn!("syncing saves for {id}: {e}");
+            tr!("Couldn't sync saves: {e}.", e)
+        }
+    }
+}
+
+/// Whether RomM syncs saves by channel, from its heartbeat; None when it can't be asked.
+pub(super) async fn channels_on(client: &Client) -> Option<bool> {
+    match client.heartbeat().await {
+        Ok(heartbeat) => Some(heartbeat.save_sync.is_some()),
+        Err(e) => {
+            tracing::info!("asking RomM which save sync it takes: {e}");
+            None
+        }
+    }
+}
+
+/// The file of a game RomM keys its channels to, as its detail last said.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(super) struct ChannelFile {
+    pub id: i64,
+    pub name: Option<String>,
+}
+
+fn channel_file_key(rom_id: i64) -> String {
+    format!("channel_file:{rom_id}")
+}
+
+pub(super) fn channel_file(store: &Store, rom_id: i64) -> Option<ChannelFile> {
+    serde_json::from_str(&store.get(&channel_file_key(rom_id))?).ok()
+}
+
+/// Kept from every read of a game's detail, as nothing else RomM sends names the file.
+pub(super) fn remember_channel_file(store: &Mutex<Store>, rom: &RomDetail) {
+    let key = channel_file_key(rom.id);
+    let store = store.lock().unwrap();
+    let Some(id) = rom.channel_file_id else {
+        return store.remove(&key);
+    };
+    let file = ChannelFile {
+        id,
+        name: rom
+            .files
+            .iter()
+            .find(|f| f.id == id)
+            .map(|f| f.file_name.clone()),
+    };
+    if let Ok(json) = serde_json::to_string(&file) {
+        store.set(&key, &json);
+    }
+}
+
+/// `game` with its channel file, read from RomM when no page of the game was ever opened.
+async fn with_channel_file(
+    client: &Client,
+    store: &Mutex<Store>,
+    game: &GameSaves,
+) -> Result<GameSaves, Error> {
+    let mut game = game.clone();
+    if game.channel_file_id.is_none() {
+        remember_channel_file(store, &client.rom_detail(game.rom_id).await?);
+        if let Some(file) = channel_file(&store.lock().unwrap(), game.rom_id) {
+            game.channel_file_id = Some(file.id);
+            game.channel_file_name = file.name;
+        }
+    }
+    Ok(game)
+}
+
+async fn channel_sync(
+    client: &Client,
+    store: &Mutex<Store>,
+    device_id: &str,
+    game: &GameSaves,
+    session: Session<'_>,
+) -> Result<Synced, Error> {
+    let game = with_channel_file(client, store, game).await?;
+    let outcome = channels::sync_channel(client, store, device_id, &game, session).await?;
+    Ok(from_channel(outcome))
+}
+
+async fn channel_answer(
+    client: &Client,
+    store: &Mutex<Store>,
+    device_id: &str,
+    game: &GameSaves,
+    session: Session<'_>,
+    conflict: &ChannelConflict,
+    keep: Keep,
+) -> Result<Synced, Error> {
+    let game = with_channel_file(client, store, game).await?;
+    let outcome =
+        channels::resolve_channel(client, store, device_id, &game, session, conflict, keep).await?;
+    Ok(from_channel(outcome))
 }
 
 /// The default emulator's key is the one RomP used before a platform had a second emulator.
@@ -121,7 +298,25 @@ pub(super) fn version_key(game: &GameSaves) -> String {
     }
 }
 
-async fn sync_game(
+/// `channels` is whether RomM takes channels, None until its heartbeat says.
+pub(super) async fn sync_game(
+    client: &Client,
+    store: &Mutex<Store>,
+    device_id: &str,
+    game: &GameSaves,
+    channels: Option<bool>,
+    session: Session<'_>,
+) -> Result<Synced, Error> {
+    match channels {
+        None => Err(Error::Unreachable),
+        Some(true) => channel_sync(client, store, device_id, game, session).await,
+        Some(false) => old_sync(client, store, device_id, game, session.core_version)
+            .await
+            .map(Synced::Sram),
+    }
+}
+
+async fn old_sync(
     client: &Client,
     store: &Mutex<Store>,
     device_id: &str,
@@ -140,11 +335,86 @@ async fn sync_game(
     Ok(sram)
 }
 
+/// One game of the queue: synced, and off the queue unless trying again may help. A queued
+/// sync has no play session behind it.
+pub(super) async fn sync_queued(
+    client: &Client,
+    store: &Mutex<Store>,
+    device_id: &str,
+    game: &GameSaves,
+    channels: Option<bool>,
+    core_version: Option<&str>,
+) -> Result<Synced, Error> {
+    let session = Session {
+        hardcore: false,
+        core_version,
+    };
+    let result = sync_game(client, store, device_id, game, channels, session).await;
+    if !stays_queued(&result) {
+        store.lock().unwrap().remove_pending(game.rom_id);
+    }
+    result
+}
+
+/// The sync before a game starts. Before RomM 5.5 it is the in-game save's alone.
+pub(super) async fn sync_before_play(
+    client: &Client,
+    store: &Mutex<Store>,
+    device_id: &str,
+    game: &GameSaves,
+    channels: bool,
+    core_version: Option<&str>,
+) -> Result<Synced, Error> {
+    if channels {
+        let session = Session {
+            hardcore: false,
+            core_version,
+        };
+        return channel_sync(client, store, device_id, game, session).await;
+    }
+    let last = store
+        .lock()
+        .unwrap()
+        .in_game_save_record(game.rom_id, game.record_variant());
+    let result = saves::sync_sram(client, device_id, game, last.as_ref()).await;
+    if let Ok(outcome) = &result {
+        saves::remember_outcome(store, game, outcome);
+    }
+    result.map(Synced::Sram)
+}
+
+/// Sends a state deleted here to RomM: on 5.5 as a snapshot whose bank lacks it.
+pub(super) async fn sync_after_delete(
+    client: &Client,
+    store: &Mutex<Store>,
+    device_id: Option<&str>,
+    game: &GameSaves,
+    channels: Option<bool>,
+    core_version: Option<&str>,
+) -> Result<(), Error> {
+    match (channels, device_id) {
+        (Some(true), Some(device_id)) => {
+            let session = Session {
+                hardcore: false,
+                core_version,
+            };
+            channel_sync(client, store, device_id, game, session)
+                .await
+                .map(|_| ())
+        }
+        (Some(false), _) => saves::sync_states(client, store, game, device_id)
+            .await
+            .map(|_| ()),
+        _ => Ok(()),
+    }
+}
+
 fn saves_for(
     detail: &GameDetail,
     core: &'static CoreInfo,
     base: PathBuf,
     variant: Option<String>,
+    channel_file: Option<ChannelFile>,
 ) -> GameSaves {
     let dir = match &variant {
         Some(variant) => base.join(crate::saves::VARIANTS).join(variant),
@@ -168,8 +438,8 @@ fn saves_for(
         states_core: (!is_default_core(&detail.platform_slug, core.id))
             .then(|| core.id.to_string()),
         state_base: crate::saves::state_base(detail.local_path.as_deref(), &detail.title),
-        channel_file_id: detail.channel_file_id,
-        channel_file_name: None,
+        channel_file_id: channel_file.as_ref().map(|f| f.id),
+        channel_file_name: channel_file.and_then(|f| f.name),
         platform_slug: detail.platform_slug.clone(),
     }
 }
@@ -226,15 +496,45 @@ impl Controller {
 
     /// A game's saves as `core` keeps them, whichever emulator is chosen now.
     pub(super) fn game_saves_for(&self, detail: &GameDetail, core: &'static CoreInfo) -> GameSaves {
-        let variant = self
-            .shared
-            .store
-            .lock()
-            .unwrap()
-            .chosen_file(detail.id)
-            .map(|file| crate::saves::variant_of(&file));
+        let (variant, channel_file) = {
+            let store = self.shared.store.lock().unwrap();
+            let variant = store
+                .chosen_file(detail.id)
+                .map(|file| crate::saves::variant_of(&file));
+            (variant, channel_file(&store, detail.id))
+        };
         let base = paths::game_save_dir(&paths::data_dir(), &self.server(), detail.id);
-        saves_for(detail, core, base, variant)
+        saves_for(detail, core, base, variant, channel_file)
+    }
+
+    /// Asks RomM which save sync it takes, once a session, then syncs what waits for that.
+    pub(super) fn learn_channels(&self) {
+        if self.channels.get().is_some() || self.asking_channels.replace(true) {
+            return;
+        }
+        let client = self.client.borrow().clone();
+        let Some(client) = client.filter(|_| !self.offline.get()) else {
+            return self.asking_channels.set(false);
+        };
+        self.shared.rt.spawn(async move {
+            let known = channels_on(&client).await;
+            on_ui(move |c| {
+                c.asking_channels.set(false);
+                // The answer is about the server asked, which may no longer be this one.
+                let same = c
+                    .client
+                    .borrow()
+                    .as_ref()
+                    .is_some_and(|now| now.base() == client.base());
+                if !same {
+                    return c.learn_channels();
+                }
+                if known.is_some() {
+                    c.channels.set(known);
+                    c.sync_pending();
+                }
+            });
+        });
     }
 
     pub(super) fn clear_conflict(&self) {
@@ -249,7 +549,7 @@ impl Controller {
 
     pub(super) fn show_conflict(&self, pending: PendingLaunch) {
         if let Some(ui) = self.ui() {
-            ui.set_conflict_text(conflict_text(&pending.conflict).into());
+            ui.set_conflict_text(prompt_text(&pending.conflict).into());
             ui.set_save_conflict(true);
             ui.set_game_status("".into());
         }
@@ -274,8 +574,38 @@ impl Controller {
             ui.set_save_conflict(false);
             ui.set_game_status(tr!("Syncing your save…").into());
         }
-        let conflict = pending.conflict.clone();
         let store = self.shared.store.clone();
+        let conflict = match pending.conflict.clone() {
+            Conflict::Sram(conflict) => conflict,
+            Conflict::Channel(conflict) => {
+                let version = store.lock().unwrap().get(&version_key(&game));
+                self.shared.rt.spawn(async move {
+                    let session = Session {
+                        hardcore: false,
+                        core_version: version.as_deref(),
+                    };
+                    let result =
+                        channel_answer(&client, &store, &device, &game, session, &conflict, keep)
+                            .await;
+                    on_ui(move |c| {
+                        // RomM moved again, or refused the answer: asked again at the next sync.
+                        match result {
+                            Err(e) => tracing::warn!("resolving save conflict: {e}"),
+                            Ok(Synced::Unreadable) => {
+                                c.game_status(pending.detail.id, unreadable_text());
+                            }
+                            Ok(other) => {
+                                if other.conflict().is_some() {
+                                    tracing::warn!("RomM refused the answer to a save conflict");
+                                }
+                            }
+                        }
+                        c.start_game(pending.detail, pending.rom, pending.core, pending.core_path);
+                    });
+                });
+                return;
+            }
+        };
         self.shared.rt.spawn(async move {
             let result = saves::resolve_sram(&client, &device, &game, &conflict, keep).await;
             if let Ok(outcome) = &result {
@@ -325,13 +655,23 @@ impl Controller {
             );
         };
         let store = self.shared.store.clone();
-        let version = identity.map(|(_, v)| v);
+        let channels = self.channels.get();
+        let version = match (identity, channels) {
+            (Some((_, version)), _) => Some(version),
+            // A channel sync goes ahead with the version this emulator last reported.
+            (None, Some(true)) => store.lock().unwrap().get(&version_key(&game)),
+            (None, _) => None,
+        };
         let id = detail.id;
         store.lock().unwrap().add_pending(id);
         self.syncing_game.set(Some(id));
         let token = self.syncs.borrow_mut().begin(id, detail.title.clone());
         self.shared.rt.spawn(async move {
-            let result = sync_game(&client, &store, &device, &game, version.as_deref()).await;
+            let session = Session {
+                hardcore: false,
+                core_version: version.as_deref(),
+            };
+            let result = sync_game(&client, &store, &device, &game, channels, session).await;
             on_ui(move |c| {
                 c.after_play_synced(id, result);
                 c.sync_ended(token);
@@ -365,26 +705,12 @@ impl Controller {
         false
     }
 
-    fn after_play_synced(&self, id: i64, result: Result<SramOutcome, Error>) {
+    fn after_play_synced(&self, id: i64, result: Result<Synced, Error>) {
         self.syncing_game.set(None);
         if !stays_queued(&result) {
             self.shared.store.lock().unwrap().remove_pending(id);
         }
-        let status = match result {
-            Ok(SramOutcome::Conflict(_)) => {
-                tr!("The save here and the one on RomM differ. You'll be asked which to keep next time you play.")
-            }
-            Ok(_) => tr!("In-game save and save states synced."),
-            Err(e) if retry_later(&e) => {
-                tracing::info!("syncing saves for {id} again later: {e}");
-                tr!("Saves will sync when the server is reachable.")
-            }
-            Err(e) => {
-                tracing::warn!("syncing saves for {id}: {e}");
-                tr!("Couldn't sync saves: {e}.", e)
-            }
-        };
-        self.game_status(id, status);
+        self.game_status(id, after_play_status(id, result));
         if let Some(detail) = self.current_game().filter(|d| d.id == id) {
             self.show_save_slots(&detail);
         }
@@ -399,6 +725,9 @@ impl Controller {
         let (Some(client), Some(device)) = (self.client.borrow().clone(), self.sync_device())
         else {
             return;
+        };
+        let Some(channels) = self.channels.get() else {
+            return self.learn_channels();
         };
         if busy {
             return;
@@ -430,15 +759,21 @@ impl Controller {
         self.shared.rt.spawn(async move {
             let mut jobs = jobs.into_iter();
             for (game, version, token) in jobs.by_ref() {
-                let result = sync_game(&client, &store, &device, &game, version.as_deref()).await;
+                let result = sync_queued(
+                    &client,
+                    &store,
+                    &device,
+                    &game,
+                    Some(channels),
+                    version.as_deref(),
+                )
+                .await;
                 let id = game.rom_id;
                 if let Err(e) = &result {
                     tracing::warn!("pending save sync for {id}: {e}");
                 }
-                if !stays_queued(&result) {
-                    store.lock().unwrap().remove_pending(id);
-                }
                 let go_on = keeps_retrying(&result);
+                let unreadable = matches!(result, Ok(Synced::Unreadable));
                 let failed = result
                     .as_ref()
                     .err()
@@ -447,6 +782,9 @@ impl Controller {
                 on_ui(move |c| {
                     if let Some(e) = failed {
                         c.game_status(id, tr!("Couldn't sync saves: {e}.", e));
+                    }
+                    if unreadable {
+                        c.game_status(id, unreadable_text());
                     }
                     c.sync_ended(token);
                 });
@@ -488,7 +826,7 @@ mod tests {
 
     #[test]
     fn queued_retries_stop_once_romm_is_out_of_reach() {
-        assert!(keeps_retrying(&Ok(SramOutcome::Uploaded)));
+        assert!(keeps_retrying(&Ok(Synced::Sram(SramOutcome::Uploaded))));
         assert!(keeps_retrying(&Err(Error::Status(500))));
         assert!(keeps_retrying(&Err(Error::Decode("x".into()))));
         assert!(!keeps_retrying(&Err(Error::Unreachable)));
@@ -537,8 +875,11 @@ mod tests {
             server_updated_at: None,
             local_updated_at: None,
         };
-        assert!(!stays_queued(&Ok(SramOutcome::Uploaded)));
-        assert!(!stays_queued(&Ok(SramOutcome::Conflict(conflict))));
+        assert!(!stays_queued(&Ok(Synced::Sram(SramOutcome::Uploaded))));
+        assert!(!stays_queued(&Ok(Synced::Sram(SramOutcome::Conflict(
+            conflict
+        )))));
+        assert!(!stays_queued(&Ok(Synced::Unreadable)));
         assert!(stays_queued(&Err(Error::Status(502))));
         assert!(!stays_queued(&Err(Error::Status(403))));
     }
@@ -602,7 +943,6 @@ mod tests {
             meta: Default::default(),
             screenshots: Vec::new(),
             version_file: None,
-            channel_file_id: None,
         }
     }
 
@@ -614,11 +954,17 @@ mod tests {
                 .find(|c| c.id == id)
                 .unwrap()
         };
-        let beetle = saves_for(&psx_detail(), core("mednafen_psx_hw"), base.into(), None);
+        let beetle = saves_for(
+            &psx_detail(),
+            core("mednafen_psx_hw"),
+            base.into(),
+            None,
+            None,
+        );
         assert_eq!(beetle.emulator, "mednafen_psx_hw");
         assert_eq!(beetle.states_dir(), base);
         assert_eq!(version_key(&beetle), "core_version:7");
-        let swan = saves_for(&psx_detail(), core("swanstation"), base.into(), None);
+        let swan = saves_for(&psx_detail(), core("swanstation"), base.into(), None, None);
         assert_eq!(swan.emulator, "swanstation");
         assert_eq!(swan.states_dir(), base.join("swanstation"));
         assert_eq!(version_key(&swan), "core_version:7:swanstation");
@@ -627,6 +973,7 @@ mod tests {
             core("swanstation"),
             base.into(),
             Some("Disc 2".into()),
+            None,
         );
         assert_eq!(
             disc.states_dir(),
@@ -634,5 +981,398 @@ mod tests {
                 .join("Disc 2")
                 .join("swanstation")
         );
+    }
+
+    #[test]
+    fn the_conflict_text_says_the_other_stays_in_history() {
+        let text = channel_conflict_text(&ChannelConflict {
+            hardcore: false,
+            server_at: Some("2026-09-26T10:00:00+00:00".into()),
+            local_at: None,
+        });
+        assert_eq!(
+            text,
+            "This computer: unknown. Server: 2026-09-26 10:00:00 UTC. The one you don't choose stays in this game's history."
+        );
+        let old = conflict_text(&SramConflict {
+            save_id: Some(1),
+            server_updated_at: None,
+            local_updated_at: None,
+        });
+        assert!(old.ends_with("The one you don't choose is kept as a backup."));
+    }
+
+    #[test]
+    fn a_hardcore_conflict_says_so() {
+        let text = channel_conflict_text(&ChannelConflict {
+            hardcore: true,
+            server_at: None,
+            local_at: Some("2026-09-26T10:00:00+00:00".into()),
+        });
+        assert_eq!(
+            text,
+            "The save on the server was made in hardcore mode. This computer: 2026-09-26 10:00:00 UTC. Server: unknown. The one you don't choose stays in this game's history."
+        );
+    }
+
+    mod with_romm {
+        use super::*;
+        use crate::channels::Session;
+        use crate::romm::client::tests::base_of;
+        use crate::saves::{md5_hex, SRAM_FILE};
+        use crate::store::ChannelRecord;
+        use serde_json::{json, Value};
+        use std::collections::BTreeMap;
+        use std::path::Path;
+        use wiremock::matchers::{method, path, query_param};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        const AT: &str = "2026-12-07T10:00:00+00:00";
+
+        fn game(dir: &Path, core: &str, channel_file_id: Option<i64>) -> GameSaves {
+            GameSaves {
+                rom_id: 5,
+                dir: dir.to_path_buf(),
+                title: "Zelda".into(),
+                emulator: core.into(),
+                save_file: SRAM_FILE.into(),
+                save_emulator: core.into(),
+                variant: None,
+                states_core: None,
+                state_base: "Zelda".into(),
+                channel_file_id,
+                channel_file_name: None,
+                platform_slug: "nes".into(),
+            }
+        }
+
+        fn client(server: &MockServer) -> Client {
+            Client::new(base_of(server, "/")).with_token("t".into())
+        }
+
+        fn store() -> Mutex<Store> {
+            Mutex::new(Store::open_in_memory().unwrap())
+        }
+
+        fn h(bytes: &[u8]) -> String {
+            md5_hex(bytes)
+        }
+
+        fn put(dir: &Path, name: &str, bytes: &[u8]) {
+            std::fs::write(dir.join(name), bytes).unwrap();
+        }
+
+        async fn heartbeat(server: &MockServer, save_sync: bool) {
+            let mut body = json!({"SYSTEM": {"VERSION": "5.5.0"}});
+            if save_sync {
+                body["SAVE_SYNC"] = json!({"SNAPSHOT_RETENTION": 10});
+            } else {
+                body["SYSTEM"]["VERSION"] = json!("5.4.0");
+            }
+            Mock::given(method("GET"))
+                .and(path("/api/heartbeat"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(body))
+                .mount(server)
+                .await;
+        }
+
+        fn snap(id: i64, core: &str, save: &[u8], states: &[(&str, &[u8])]) -> Value {
+            let bank: serde_json::Map<String, Value> = states
+                .iter()
+                .enumerate()
+                .map(|(i, (slot, bytes))| {
+                    (
+                        slot.to_string(),
+                        json!({"id": 100 + i, "content_hash": h(bytes),
+                               "download_path": format!("/api/dl/{}", h(bytes)),
+                               "screenshot": null}),
+                    )
+                })
+                .collect();
+            json!({
+                "id": id, "kind": "channel", "parent_snapshot_id": null,
+                "channel_id": "c1", "device": null, "is_hardcore": false, "is_pinned": false,
+                "created_at": AT,
+                "save": {"id": 50, "content_hash": h(save), "shape": "SINGLE",
+                    "format": "native", "emulator": core, "core": core,
+                    "download_path": format!("/api/dl/{}", h(save))},
+                "states": if bank.is_empty() { json!({}) } else { json!({core: bank}) },
+            })
+        }
+
+        async fn listed(server: &MockServer, current: Value) {
+            Mock::given(method("GET"))
+                .and(path("/api/channels"))
+                .and(query_param("rom_file_id", "7"))
+                .and(query_param("device_id", "dev"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!([{
+                    "id": "c1", "label": "default", "is_own": true, "is_hardcore": false,
+                    "rom_file_id": 7, "created_at": AT, "current": current
+                }])))
+                .mount(server)
+                .await;
+        }
+
+        fn held(store: &Mutex<Store>, core: &str, save: &[u8], states: &[(&str, &[u8])]) {
+            let record = ChannelRecord {
+                channel_id: "c1".into(),
+                held_snapshot_id: Some(3),
+                held_save_hash: Some(h(save)),
+                local_save_hash: Some(h(save)),
+                states: BTreeMap::from([(
+                    core.to_string(),
+                    states.iter().map(|(s, b)| (s.to_string(), h(b))).collect(),
+                )]),
+                adopted: true,
+            };
+            store
+                .lock()
+                .unwrap()
+                .set_channel_record(5, "", core, &record);
+        }
+
+        async fn paths(server: &MockServer) -> Vec<String> {
+            server
+                .received_requests()
+                .await
+                .unwrap()
+                .iter()
+                .map(|r| r.url.path().to_string())
+                .collect()
+        }
+
+        fn rom_detail(channel_file_id: Option<i64>) -> RomDetail {
+            serde_json::from_value(json!({
+                "id": 5, "platform_slug": "nes", "fs_name": "Zelda", "fs_path": "roms/nes",
+                "has_multiple_files": true,
+                "files": [
+                    {"id": 6, "file_name": "Zelda (Hack).nes", "file_path": "roms/nes/Zelda",
+                     "file_size_bytes": 1, "sha1_hash": null},
+                    {"id": 7, "file_name": "Zelda.nes", "file_path": "roms/nes/Zelda",
+                     "file_size_bytes": 1, "sha1_hash": null}
+                ],
+                "channel_file_id": channel_file_id
+            }))
+            .unwrap()
+        }
+
+        fn session(core_version: Option<&str>) -> Session<'_> {
+            Session {
+                hardcore: false,
+                core_version,
+            }
+        }
+
+        #[tokio::test]
+        async fn an_older_server_never_sees_a_channel_request() {
+            let server = MockServer::start().await;
+            heartbeat(&server, false).await;
+            Mock::given(method("GET"))
+                .and(path("/api/saves"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+                .mount(&server)
+                .await;
+            Mock::given(method("GET"))
+                .and(path("/api/states"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+                .mount(&server)
+                .await;
+            let client = client(&server);
+            let channels = channels_on(&client).await;
+            assert_eq!(channels, Some(false));
+            let dir = tempfile::tempdir().unwrap();
+            let store = store();
+            store.lock().unwrap().add_pending(5);
+            let game = game(dir.path(), "nestopia", None);
+            let result =
+                sync_game(&client, &store, "dev", &game, channels, session(Some("1"))).await;
+            assert_eq!(result.unwrap(), Synced::Sram(SramOutcome::InSync));
+            let result = sync_queued(&client, &store, "dev", &game, channels, Some("1")).await;
+            assert_eq!(result.unwrap(), Synced::Sram(SramOutcome::InSync));
+            assert!(store.lock().unwrap().pending().is_empty());
+            let mut wrong = paths(&server).await.into_iter().filter(|p| {
+                p.starts_with("/api/channels")
+                    || p.starts_with("/api/snapshots")
+                    || p.starts_with("/api/roms")
+            });
+            assert_eq!(wrong.next(), None);
+            assert!(paths(&server).await.contains(&"/api/states".to_string()));
+        }
+
+        #[tokio::test]
+        async fn a_5_5_server_syncs_by_channel() {
+            let server = MockServer::start().await;
+            heartbeat(&server, true).await;
+            listed(&server, snap(3, "nestopia", b"S", &[("auto", b"A")])).await;
+            let client = client(&server);
+            let channels = channels_on(&client).await;
+            assert_eq!(channels, Some(true));
+            let dir = tempfile::tempdir().unwrap();
+            put(dir.path(), SRAM_FILE, b"S");
+            put(dir.path(), "auto.state", b"A");
+            let store = store();
+            held(&store, "nestopia", b"S", &[("auto", b"A")]);
+            let game = game(dir.path(), "nestopia", Some(7));
+            let result = sync_game(&client, &store, "dev", &game, channels, session(None)).await;
+            assert_eq!(result.unwrap(), Synced::Sram(SramOutcome::InSync));
+            assert_eq!(paths(&server).await, ["/api/heartbeat", "/api/channels"]);
+        }
+
+        #[tokio::test]
+        async fn an_unknown_server_keeps_the_game_queued() {
+            let server = MockServer::start().await;
+            let client = client(&server);
+            let dir = tempfile::tempdir().unwrap();
+            let store = store();
+            store.lock().unwrap().add_pending(5);
+            let game = game(dir.path(), "nestopia", Some(7));
+            let result = sync_queued(&client, &store, "dev", &game, None, Some("1")).await;
+            assert!(matches!(result, Err(Error::Unreachable)), "{result:?}");
+            assert!(stays_queued(&result));
+            assert_eq!(store.lock().unwrap().pending(), [5]);
+            assert!(server.received_requests().await.unwrap().is_empty());
+        }
+
+        #[tokio::test]
+        async fn a_game_never_opened_fetches_its_detail_before_syncing() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path("/api/roms/5"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(rom_detail_json()))
+                .expect(1)
+                .mount(&server)
+                .await;
+            listed(&server, snap(3, "nestopia", b"S", &[])).await;
+            let dir = tempfile::tempdir().unwrap();
+            put(dir.path(), SRAM_FILE, b"S");
+            let store = store();
+            held(&store, "nestopia", b"S", &[]);
+            let game = game(dir.path(), "nestopia", None);
+            let client = client(&server);
+            let result = sync_game(&client, &store, "dev", &game, Some(true), session(None)).await;
+            assert_eq!(result.unwrap(), Synced::Sram(SramOutcome::InSync));
+            assert_eq!(
+                channel_file(&store.lock().unwrap(), 5),
+                Some(ChannelFile {
+                    id: 7,
+                    name: Some("Zelda.nes".into())
+                })
+            );
+        }
+
+        fn rom_detail_json() -> Value {
+            json!({
+                "id": 5, "platform_slug": "nes", "fs_name": "Zelda", "fs_path": "roms/nes",
+                "has_multiple_files": false,
+                "files": [{"id": 7, "file_name": "Zelda.nes", "file_path": "roms/nes",
+                           "file_size_bytes": 1, "sha1_hash": null}],
+                "channel_file_id": 7
+            })
+        }
+
+        #[tokio::test]
+        async fn an_unreadable_save_leaves_the_queue() {
+            // A card core outside a card platform takes RomM's save as it is, and a card of
+            // the wrong size is one it can't read.
+            const CORE: &str = "mednafen_psx_hw";
+            let server = MockServer::start().await;
+            listed(&server, snap(4, CORE, b"S1", &[])).await;
+            Mock::given(method("GET"))
+                .and(path(format!("/api/dl/{}", h(b"S1"))))
+                .respond_with(ResponseTemplate::new(200).set_body_bytes(b"S1".to_vec()))
+                .mount(&server)
+                .await;
+            let dir = tempfile::tempdir().unwrap();
+            put(dir.path(), SRAM_FILE, b"S0");
+            let store = store();
+            held(&store, CORE, b"S0", &[]);
+            store.lock().unwrap().add_pending(5);
+            let game = game(dir.path(), CORE, Some(7));
+            let result =
+                sync_queued(&client(&server), &store, "dev", &game, Some(true), None).await;
+            assert_eq!(result.as_ref().unwrap(), &Synced::Unreadable);
+            assert!(store.lock().unwrap().pending().is_empty());
+            assert_eq!(
+                after_play_status(5, result),
+                "This save can't be read by this emulator"
+            );
+            assert_eq!(std::fs::read(dir.path().join(SRAM_FILE)).unwrap(), b"S0");
+        }
+
+        #[tokio::test]
+        async fn deleting_a_state_on_5_5_pushes_a_bank_without_it() {
+            let server = MockServer::start().await;
+            listed(
+                &server,
+                snap(3, "nestopia", b"S", &[("auto", b"A"), ("slot-1", b"B")]),
+            )
+            .await;
+            Mock::given(method("POST"))
+                .and(path("/api/snapshots"))
+                .respond_with(ResponseTemplate::new(201).set_body_json(snap(
+                    4,
+                    "nestopia",
+                    b"S",
+                    &[("auto", b"A")],
+                )))
+                .expect(1)
+                .mount(&server)
+                .await;
+            let dir = tempfile::tempdir().unwrap();
+            put(dir.path(), SRAM_FILE, b"S");
+            put(dir.path(), "auto.state", b"A");
+            put(dir.path(), "slot-1.state", b"B");
+            let store = store();
+            held(
+                &store,
+                "nestopia",
+                b"S",
+                &[("auto", b"A"), ("slot-1", b"B")],
+            );
+            let game = game(dir.path(), "nestopia", Some(7));
+            saves::delete_state(&store, &game, "slot-1").unwrap();
+            sync_after_delete(
+                &client(&server),
+                &store,
+                Some("dev"),
+                &game,
+                Some(true),
+                None,
+            )
+            .await
+            .unwrap();
+            let requests = server.received_requests().await.unwrap();
+            let push = requests
+                .iter()
+                .find(|r| r.method.as_str() == "POST")
+                .unwrap();
+            let body = String::from_utf8_lossy(&push.body);
+            assert!(
+                body.contains(&format!("\"auto\":\"{}\"", h(b"A"))),
+                "{body}"
+            );
+            assert!(!body.contains("slot-1"), "{body}");
+            assert!(!paths(&server).await.iter().any(|p| p == "/api/states"));
+        }
+
+        #[test]
+        fn the_channel_file_is_remembered_from_a_games_detail() {
+            let store = store();
+            remember_channel_file(&store, &rom_detail(Some(7)));
+            let file = channel_file(&store.lock().unwrap(), 5);
+            assert_eq!(
+                file,
+                Some(ChannelFile {
+                    id: 7,
+                    name: Some("Zelda.nes".into())
+                })
+            );
+            let core = crate::cores::choices_for_platform("nes").next().unwrap();
+            let saves = saves_for(&psx_detail(), core, "games/5".into(), None, file);
+            assert_eq!(saves.channel_file_id, Some(7));
+            assert_eq!(saves.channel_file_name.as_deref(), Some("Zelda.nes"));
+            remember_channel_file(&store, &rom_detail(None));
+            assert_eq!(channel_file(&store.lock().unwrap(), 5), None);
+        }
     }
 }

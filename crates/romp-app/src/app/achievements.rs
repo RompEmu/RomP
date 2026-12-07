@@ -228,10 +228,12 @@ impl Controller {
         };
         let account = self.ra_account();
         let http = self.shared.http.clone();
+        let store = self.shared.store.clone();
         self.shared.rt.spawn(async move {
             let Ok(rom) = client.rom_detail(id).await else {
                 return;
             };
+            super::save_sync::remember_channel_file(&store, &rom);
             let game_id = rom.ra_id.and_then(|g| u32::try_from(g).ok()).unwrap_or(0);
             let hash = rom.ra_hash.clone().filter(|h| !h.is_empty());
             let from_ra = match &account {

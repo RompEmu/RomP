@@ -1,4 +1,4 @@
-use super::save_sync::PendingLaunch;
+use super::save_sync::{PendingLaunch, Synced};
 use super::{on_ui, with_controller, Controller, SCREEN_GAME, SCREEN_LIBRARY, SCREEN_SETTINGS};
 use crate::bios;
 use crate::cores::{core_for_platform, CoreInfo};
@@ -10,7 +10,6 @@ use crate::play::{self, CoreIdentity, GameOptions};
 use crate::restore::{game_window_key, Placement};
 use crate::romm::client::Error;
 use crate::rpcs3;
-use crate::saves::{self, SramOutcome};
 use crate::store::GameDetail;
 use crate::xemu::{self, Xemu};
 use crate::{GameCard, Shot};
@@ -343,6 +342,7 @@ impl Controller {
                 Ok(rom) => rom,
                 Err(e) => return tracing::warn!("files of {id}: {e}"),
             };
+            super::save_sync::remember_channel_file(&store, &rom);
             let Ok(files) = crate::layout::plan(&rom) else {
                 return;
             };
@@ -845,10 +845,13 @@ impl Controller {
         let offline = self.offline.get();
         let achievements = self.ra_account().is_some();
         let id = detail.id;
+        // Until RomM has said which sync it takes, the game starts as it would offline.
+        let channels = self.channels.get();
         let sync = self
             .sync_device()
             .map(|device| (device, self.game_saves_for(&detail, core)))
-            .filter(|_| !offline);
+            .filter(|_| !offline)
+            .zip(channels);
         let store = self.shared.store.clone();
         self.shared.rt.spawn(async move {
             let base = crate::cores::download_base(core);
@@ -902,23 +905,30 @@ impl Controller {
             }
             if let (Some(client), true) = (&client, achievements && !offline) {
                 if let Ok(rom) = client.rom_detail(id).await {
+                    super::save_sync::remember_channel_file(&store, &rom);
                     if let Some(hash) = rom.ra_hash.filter(|h| !h.is_empty()) {
                         on_ui(move |c| *c.ra_hash.borrow_mut() = Some((id, hash)));
                     }
                 }
             }
             let sram = match (&client, sync) {
-                (Some(client), Some((device, game))) => {
+                (Some(client), Some(((device, game), channels))) => {
                     on_ui(move |c| c.game_status(id, tr!("Syncing your save…")));
-                    let last = store
+                    let version = store
                         .lock()
                         .unwrap()
-                        .in_game_save_record(game.rom_id, game.record_variant());
-                    let result = saves::sync_sram(client, &device, &game, last.as_ref()).await;
-                    if let Ok(outcome) = &result {
-                        saves::remember_outcome(&store, &game, outcome);
-                    }
-                    Some(result)
+                        .get(&super::save_sync::version_key(&game));
+                    Some(
+                        super::save_sync::sync_before_play(
+                            client,
+                            &store,
+                            &device,
+                            &game,
+                            channels,
+                            version.as_deref(),
+                        )
+                        .await,
+                    )
                 }
                 _ => None,
             };
@@ -1355,7 +1365,7 @@ impl Controller {
         core: &'static CoreInfo,
         core_path: Result<PathBuf, String>,
         missing: Vec<String>,
-        sram: Option<Result<SramOutcome, Error>>,
+        sram: Option<Result<Synced, Error>>,
     ) {
         let core_path = match core_path {
             Ok(path) => path,
@@ -1371,14 +1381,21 @@ impl Controller {
             return self.game_status(detail.id, bios::missing_message(&missing));
         }
         match sram {
-            Some(Ok(SramOutcome::Conflict(conflict))) => {
-                return self.show_conflict(PendingLaunch {
-                    detail,
-                    rom,
-                    core,
-                    core_path,
-                    conflict,
-                });
+            Some(Ok(Synced::Unreadable)) => {
+                // Asking again would find the same, and the save here still plays.
+                self.shared.store.lock().unwrap().remove_pending(detail.id);
+                self.game_status(detail.id, super::save_sync::unreadable_text());
+            }
+            Some(Ok(synced)) => {
+                if let Some(conflict) = synced.conflict() {
+                    return self.show_conflict(PendingLaunch {
+                        detail,
+                        rom,
+                        core,
+                        core_path,
+                        conflict,
+                    });
+                }
             }
             Some(Err(e)) if super::save_sync::asks_before_playing(&e) => {
                 tracing::warn!("save sync before launch: {e}");

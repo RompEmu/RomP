@@ -370,7 +370,6 @@ pub struct RomDetail {
     #[serde(default)]
     pub merged_ra_metadata: Option<RaMetadata>,
     /// The file RomM keys this game's channels to, which is not always the first.
-    #[allow(dead_code)]
     #[serde(default)]
     pub channel_file_id: Option<i64>,
 }

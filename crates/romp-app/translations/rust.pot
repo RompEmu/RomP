@@ -347,6 +347,10 @@ msgid "Couldn't update the game's status: {e}."
 msgstr ""
 
 #: crates/romp-app/src/app/save_sync.rs
+msgid "This save can't be read by this emulator"
+msgstr ""
+
+#: crates/romp-app/src/app/save_sync.rs
 msgid "{} games"
 msgstr ""
 
@@ -356,6 +360,30 @@ msgstr ""
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "This computer: {0}. Server: {1}. The one you don't choose is kept as a backup."
+msgstr ""
+
+#: crates/romp-app/src/app/save_sync.rs
+msgid "This computer: {0}. Server: {1}. The one you don't choose stays in this game's history."
+msgstr ""
+
+#: crates/romp-app/src/app/save_sync.rs
+msgid "The save on the server was made in hardcore mode. {0}"
+msgstr ""
+
+#: crates/romp-app/src/app/save_sync.rs
+msgid "The save here and the one on RomM differ. You'll be asked which to keep next time you play."
+msgstr ""
+
+#: crates/romp-app/src/app/save_sync.rs
+msgid "In-game save and save states synced."
+msgstr ""
+
+#: crates/romp-app/src/app/save_sync.rs
+msgid "Saves will sync when the server is reachable."
+msgstr ""
+
+#: crates/romp-app/src/app/save_sync.rs
+msgid "Couldn't sync saves: {e}."
 msgstr ""
 
 #: crates/romp-app/src/app/save_sync.rs
@@ -380,22 +408,6 @@ msgstr ""
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "Save sync is off. Choose \"{}\" in the library."
-msgstr ""
-
-#: crates/romp-app/src/app/save_sync.rs
-msgid "Saves will sync when the server is reachable."
-msgstr ""
-
-#: crates/romp-app/src/app/save_sync.rs
-msgid "The save here and the one on RomM differ. You'll be asked which to keep next time you play."
-msgstr ""
-
-#: crates/romp-app/src/app/save_sync.rs
-msgid "In-game save and save states synced."
-msgstr ""
-
-#: crates/romp-app/src/app/save_sync.rs
-msgid "Couldn't sync saves: {e}."
 msgstr ""
 
 #: crates/romp-app/src/app/settings.rs

@@ -212,6 +212,10 @@ impl Controller {
             .lock()
             .unwrap()
             .get(&super::save_sync::version_key(&game));
+        let channels = self.channels.get();
+        if channels != Some(false) {
+            return self.delete_state_on_channel(detail.id, game, channels, version);
+        }
         let (Some(client), Some(_)) = (self.client.borrow().clone(), version) else {
             return;
         };
@@ -221,6 +225,40 @@ impl Controller {
         let device = self.sync_device();
         self.shared.rt.spawn(async move {
             if let Err(e) = saves::sync_states(&client, &store, &game, device.as_deref()).await {
+                tracing::warn!("deleting {}'s save state on RomM: {e}", game.title);
+            }
+        });
+    }
+
+    /// On RomM 5.5 the state goes as a snapshot without it; before RomM has said which sync
+    /// it takes, the queue sends it once it has.
+    fn delete_state_on_channel(
+        &self,
+        id: i64,
+        game: saves::GameSaves,
+        channels: Option<bool>,
+        version: Option<String>,
+    ) {
+        let client = self.client.borrow().clone();
+        let (Some(client), Some(device)) = (client, self.sync_device()) else {
+            return;
+        };
+        if self.offline.get() || channels.is_none() {
+            self.shared.store.lock().unwrap().add_pending(id);
+            return;
+        }
+        let store = self.shared.store.clone();
+        self.shared.rt.spawn(async move {
+            let result = super::save_sync::sync_after_delete(
+                &client,
+                &store,
+                Some(&device),
+                &game,
+                channels,
+                version.as_deref(),
+            )
+            .await;
+            if let Err(e) = result {
                 tracing::warn!("deleting {}'s save state on RomM: {e}", game.title);
             }
         });
