@@ -112,7 +112,8 @@ fn value<'a>(content: &'a Content, item: &Item) -> Option<&'a str> {
     }
 }
 
-/// Spec section 4. `held_remote` and `held_local` differ only in the save (clock-only saves).
+/// Three-way, so an item moves only from the side that changed it since the held snapshot.
+/// `held_remote` and `held_local` differ only in the save (clock-only saves).
 pub fn decide(
     held_remote: &Content,
     held_local: &Content,
@@ -151,7 +152,8 @@ pub fn decide(
     out
 }
 
-/// Spec section 7 step 3: with no held record, a differing save is a conflict, a differing state is pushed.
+/// With no held record, a differing save is a conflict; a differing state is pushed, as RomM's
+/// stays in the history.
 pub fn decide_adoption(here: &Content, current: &Content) -> Decision {
     let mut out = Decision::default();
     for item in all_items() {
@@ -213,7 +215,7 @@ pub fn pick_channel<'a>(channels: &'a [Channel], label: &str) -> Option<&'a Chan
         })
 }
 
-/// Spec section 2, "Another emulator's line".
+/// RomP syncs only its own emulator's saves, so a channel whose current is another's is left.
 pub fn another_emulators(current: Option<&Snapshot>, save_emulator: &str, card_game: bool) -> bool {
     let Some(save) = current.and_then(|s| s.save.as_ref()) else {
         return false;
@@ -980,8 +982,8 @@ fn adopted(store: &Mutex<Store>, game: &GameSaves) -> bool {
         .is_some_and(|r| r.adopted)
 }
 
-/// Spec section 7 step 1, as `sync_game` runs it on a server without channels. The save
-/// conflict it finds, if any, is asked with the old prompt before anything else happens.
+/// The old routes' sync, once, so what an older RomP put on RomM is here before adoption. The
+/// save conflict it finds, if any, is asked with the old prompt before anything else happens.
 async fn old_sync(run: &Run<'_>) -> Result<Option<crate::saves::SramConflict>, Error> {
     let Run {
         client,
@@ -1137,8 +1139,8 @@ async fn carry_out(
     }
 }
 
-/// Spec section 5: whichever side the player keeps for the items both sides changed, the other
-/// stays on RomM; items only one side changed merge as in a sync.
+/// Whichever side the player keeps for the items both sides changed, the other stays on RomM;
+/// items only one side changed merge as in a sync.
 pub async fn resolve_channel(
     client: &Client,
     store: &Mutex<Store>,
@@ -1301,10 +1303,10 @@ pub struct HistoryRow {
     pub restorable: bool,
 }
 
-/// Spec section 8, in RomM's order, which is newest first. A restore is never a hardcore push and
-/// never approves a downgrade, so a hardcore snapshot is not offered (it holds no states, and
-/// brought back without hardcore it would clear every state here), nor is anything while the
-/// current is hardcore (RomM refuses the downgrade).
+/// A game's save history, in RomM's order, which is newest first. A restore is never a hardcore
+/// push and never approves a downgrade, so a hardcore snapshot is not offered (it holds no
+/// states, and brought back without hardcore it would clear every state here), nor is anything
+/// while the current is hardcore (RomM refuses the downgrade).
 pub fn history_rows(
     snapshots: &[Snapshot],
     current: Option<&Snapshot>,
@@ -1358,10 +1360,10 @@ impl From<Error> for RestoreError {
     }
 }
 
-/// Spec section 8: makes `snapshot_id` the channel's current, then takes it as a sync takes a
-/// change made on RomM, so every file it replaces is backed up first. Only a device that a sync
-/// leaves in step with RomM goes back: anything else comes back as that sync's outcome or error,
-/// with nothing here replaced. `channel_id` is the channel the snapshot was listed from.
+/// Makes `snapshot_id` the channel's current, then takes it as a sync takes a change made on
+/// RomM, so every file it replaces is backed up first. Only a device that a sync leaves in step
+/// with RomM goes back: anything else comes back as that sync's outcome or error, with nothing
+/// here replaced. `channel_id` is the channel the snapshot was listed from.
 pub async fn restore(
     client: &Client,
     store: &Mutex<Store>,

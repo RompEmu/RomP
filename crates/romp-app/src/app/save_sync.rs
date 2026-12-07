@@ -227,7 +227,9 @@ pub(super) fn channel_file(store: &Store, rom_id: i64) -> Option<ChannelFile> {
     serde_json::from_str(&store.get(&channel_file_key(rom_id))?).ok()
 }
 
-/// Kept from every read of a game's detail, as nothing else RomM sends names the file.
+/// Written on each read of the game's detail: a page's achievements or first file list, a play
+/// with achievements, a sync with no entry or whose file RomM no longer knows. Nothing else
+/// RomM sends names the file.
 pub(super) fn remember_channel_file(store: &Mutex<Store>, rom: &RomDetail) {
     let key = channel_file_key(rom.id);
     let store = store.lock().unwrap();
@@ -642,8 +644,8 @@ impl Controller {
         });
     }
 
-    /// Keeps what `base` said of channels, unless the server has changed since it was asked.
-    /// Whether it is still the server RomP talks to.
+    /// Keeps whether `base` takes channels, unless RomP moved to another server while it was
+    /// asked, as the answer would be the old server's. Returns whether `base` is still current.
     pub(super) fn heard_channels(&self, base: &url::Url, known: Option<bool>) -> bool {
         let same = self
             .client

@@ -633,7 +633,7 @@ pub fn adapt_other_save(platform_slug: &str, bytes: Vec<u8>) -> Option<Vec<u8>> 
     }
 }
 
-/// Whether a PlayStation, PS2 or GameCube save file is a memory card RomM may cut (spec 4a).
+/// Whether a PlayStation, PS2 or GameCube save file is a memory card RomM may cut to this game's.
 pub fn card_game(platform_slug: &str, save_file: &str) -> bool {
     let file = save_file.to_ascii_lowercase();
     match platform_slug {
