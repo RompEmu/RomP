@@ -326,6 +326,7 @@ struct Target {
 
 async fn find_channel(
     client: &Client,
+    store: &Mutex<Store>,
     device_id: &str,
     game: &GameSaves,
     file_id: i64,
@@ -349,11 +350,23 @@ async fn find_channel(
             current: c.current.clone(),
         },
         None => Target {
-            id: new_channel_id(),
+            id: unpushed_channel(store, game, &channels).unwrap_or_else(new_channel_id),
             label,
             current: None,
         },
     })
+}
+
+/// The id a sync that had nothing to push recorded, so the next sync does not take the channel
+/// for another and adopt it again. One RomM lists is never taken: it may be another emulator's.
+fn unpushed_channel(store: &Mutex<Store>, game: &GameSaves, listed: &[Channel]) -> Option<String> {
+    let record = store.lock().unwrap().channel_record(
+        game.rom_id,
+        game.record_variant(),
+        &game.save_emulator,
+    )?;
+    (record.held_snapshot_id.is_none() && !listed.iter().any(|c| c.id == record.channel_id))
+        .then_some(record.channel_id)
 }
 
 /// RomP's save and state files for a game as they are now.
@@ -937,7 +950,7 @@ pub async fn sync_channel(
     }
     let mut read_again = false;
     loop {
-        let target = match find_channel(client, device_id, game, run.file_id).await {
+        let target = match find_channel(client, store, device_id, game, run.file_id).await {
             Err(e) if unknown_file(&e) => return Ok(Outcome::UnknownFile),
             found => found?,
         };
@@ -1143,7 +1156,7 @@ pub async fn resolve_channel(
         session,
         file_id: channel_file_id(game)?,
     };
-    let target = match find_channel(client, device_id, game, run.file_id).await {
+    let target = match find_channel(client, store, device_id, game, run.file_id).await {
         Err(e) if unknown_file(&e) => return Ok(Outcome::UnknownFile),
         found => found?,
     };
@@ -1366,7 +1379,7 @@ pub async fn restore(
         outcome => return Ok(outcome),
     }
     let file_id = channel_file_id(game)?;
-    let target = find_channel(client, device_id, game, file_id).await?;
+    let target = find_channel(client, store, device_id, game, file_id).await?;
     let mut record = load_record(store, game, &target.id);
     // RomM moved on since the sync, so going back now would pass over a save this device never saw.
     let Some(current) = target
@@ -3357,6 +3370,61 @@ mod sync_tests {
         assert_eq!(requests_to(&server, "/api/saves").await, 1);
         assert_eq!(requests_to(&server, "/api/states").await, 1);
         assert_eq!(requests_to(&server, "/api/channels").await, 2);
+    }
+
+    #[tokio::test]
+    async fn a_game_with_nothing_anywhere_keeps_its_channel_id() {
+        let server = MockServer::start().await;
+        old_routes(&server, json!([])).await;
+        listed(&server, json!([])).await;
+        no_push(&server).await;
+        let dir = tempfile::tempdir().unwrap();
+        let store = store();
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::InSync
+        );
+        let first = record(&store).unwrap();
+        assert!(first.adopted);
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::InSync
+        );
+        assert_eq!(record(&store).unwrap().channel_id, first.channel_id);
+        assert_eq!(requests_to(&server, "/api/saves").await, 1);
+        assert_eq!(requests_to(&server, "/api/channels").await, 2);
+    }
+
+    #[tokio::test]
+    async fn an_unheld_channel_id_another_emulator_now_uses_is_not_reused() {
+        let server = MockServer::start().await;
+        let theirs = json!({
+            "id": 9, "kind": "channel", "parent_snapshot_id": null, "channel_id": "c1",
+            "device": null, "is_hardcore": false, "is_pinned": false, "created_at": AT,
+            "save": {"id": 50, "content_hash": h(b"T"), "shape": "SINGLE", "format": "native",
+                     "emulator": "fceumm", "core": "fceumm",
+                     "download_path": format!("/api/dl/{}", h(b"T"))},
+            "states": {},
+        });
+        listed(&server, json!([channel("c1", "default", Some(theirs))])).await;
+        no_push(&server).await;
+        let dir = tempfile::tempdir().unwrap();
+        let store = store();
+        store.lock().unwrap().set_channel_record(
+            5,
+            "",
+            CORE,
+            &ChannelRecord {
+                channel_id: "c1".into(),
+                adopted: true,
+                ..ChannelRecord::default()
+            },
+        );
+        let target = find_channel(&client(&server), &store, "dev", &game(dir.path()), 7)
+            .await
+            .unwrap();
+        assert_ne!(target.id, "c1");
+        assert!(is_uuid(&target.id), "{}", target.id);
     }
 
     #[tokio::test]
