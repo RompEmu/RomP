@@ -356,8 +356,34 @@ pub(super) async fn sync_queued(
     result
 }
 
-/// The sync before a game starts. Before RomM 5.5 it is the in-game save's alone.
+/// Whether RomM takes channels: as already known, or asked now. None only when RomM could not
+/// say, which the sync that needed it treats as RomM out of reach.
+pub(super) async fn known_or_ask(client: &Client, known: Option<bool>) -> Option<bool> {
+    match known {
+        Some(known) => Some(known),
+        None => channels_on(client).await,
+    }
+}
+
+/// The sync before a game starts, with what RomM said of channels if it was asked. Before
+/// RomM 5.5 it is the in-game save's alone.
 pub(super) async fn sync_before_play(
+    client: &Client,
+    store: &Mutex<Store>,
+    device_id: &str,
+    game: &GameSaves,
+    known: Option<bool>,
+    core_version: Option<&str>,
+) -> (Option<bool>, Result<Synced, Error>) {
+    let channels = known_or_ask(client, known).await;
+    let result = match channels {
+        None => Err(Error::Unreachable),
+        Some(channels) => before_play(client, store, device_id, game, channels, core_version).await,
+    };
+    (channels, result)
+}
+
+async fn before_play(
     client: &Client,
     store: &Mutex<Store>,
     device_id: &str,
@@ -383,17 +409,49 @@ pub(super) async fn sync_before_play(
     result.map(Synced::Sram)
 }
 
-/// Sends a state deleted here to RomM: on 5.5 as a snapshot whose bank lacks it.
+/// The sync after a game closes. `version` is the one the emulator reported this session.
+pub(super) async fn sync_after_play(
+    client: &Client,
+    store: &Mutex<Store>,
+    device_id: &str,
+    game: &GameSaves,
+    known: Option<bool>,
+    hardcore: bool,
+    version: Option<String>,
+) -> (Option<bool>, Result<Synced, Error>) {
+    let channels = known_or_ask(client, known).await;
+    let version = match (version, channels) {
+        (Some(version), _) => Some(version),
+        // A channel sync goes ahead with the version this emulator last reported.
+        (None, Some(true)) => store.lock().unwrap().get(&version_key(game)),
+        (None, _) => None,
+    };
+    let session = Session {
+        hardcore,
+        core_version: version.as_deref(),
+    };
+    let result = sync_game(client, store, device_id, game, channels, session).await;
+    (channels, result)
+}
+
+/// Sends a state deleted here to RomM: on 5.5 as a snapshot whose bank lacks it, before that
+/// as the states sync, which needs the emulator's version.
 pub(super) async fn sync_after_delete(
     client: &Client,
     store: &Mutex<Store>,
     device_id: Option<&str>,
     game: &GameSaves,
-    channels: Option<bool>,
+    known: Option<bool>,
     core_version: Option<&str>,
-) -> Result<(), Error> {
-    match (channels, device_id) {
-        (Some(true), Some(device_id)) => {
+) -> (Option<bool>, Result<(), Error>) {
+    if known.is_none() && device_id.is_none() && core_version.is_none() {
+        // Neither sync could run, so RomM is not asked.
+        return (None, Ok(()));
+    }
+    let channels = known_or_ask(client, known).await;
+    let result = match (channels, device_id, core_version) {
+        (None, _, _) => Err(Error::Unreachable),
+        (Some(true), Some(device_id), _) => {
             let session = Session {
                 hardcore: false,
                 core_version,
@@ -402,11 +460,12 @@ pub(super) async fn sync_after_delete(
                 .await
                 .map(|_| ())
         }
-        (Some(false), _) => saves::sync_states(client, store, game, device_id)
+        (Some(false), _, Some(_)) => saves::sync_states(client, store, game, device_id)
             .await
             .map(|_| ()),
         _ => Ok(()),
-    }
+    };
+    (channels, result)
 }
 
 fn saves_for(
@@ -518,23 +577,31 @@ impl Controller {
         };
         self.shared.rt.spawn(async move {
             let known = channels_on(&client).await;
+            let base = client.base().clone();
             on_ui(move |c| {
                 c.asking_channels.set(false);
-                // The answer is about the server asked, which may no longer be this one.
-                let same = c
-                    .client
-                    .borrow()
-                    .as_ref()
-                    .is_some_and(|now| now.base() == client.base());
-                if !same {
+                if !c.heard_channels(&base, known) {
                     return c.learn_channels();
                 }
                 if known.is_some() {
-                    c.channels.set(known);
                     c.sync_pending();
                 }
             });
         });
+    }
+
+    /// Keeps what `base` said of channels, unless the server has changed since it was asked.
+    /// Whether it is still the server RomP talks to.
+    pub(super) fn heard_channels(&self, base: &url::Url, known: Option<bool>) -> bool {
+        let same = self
+            .client
+            .borrow()
+            .as_ref()
+            .is_some_and(|now| now.base() == base);
+        if same && known.is_some() {
+            self.channels.set(known);
+        }
+        same
     }
 
     pub(super) fn clear_conflict(&self) {
@@ -656,24 +723,18 @@ impl Controller {
             );
         };
         let store = self.shared.store.clone();
-        let channels = self.channels.get();
-        let version = match (identity, channels) {
-            (Some((_, version)), _) => Some(version),
-            // A channel sync goes ahead with the version this emulator last reported.
-            (None, Some(true)) => store.lock().unwrap().get(&version_key(&game)),
-            (None, _) => None,
-        };
+        let known = self.channels.get();
+        let version = identity.map(|(_, v)| v);
         let id = detail.id;
         store.lock().unwrap().add_pending(id);
         self.syncing_game.set(Some(id));
         let token = self.syncs.borrow_mut().begin(id, detail.title.clone());
         self.shared.rt.spawn(async move {
-            let session = Session {
-                hardcore,
-                core_version: version.as_deref(),
-            };
-            let result = sync_game(&client, &store, &device, &game, channels, session).await;
+            let (channels, result) =
+                sync_after_play(&client, &store, &device, &game, known, hardcore, version).await;
+            let base = client.base().clone();
             on_ui(move |c| {
+                c.heard_channels(&base, channels);
                 c.after_play_synced(id, result);
                 c.sync_ended(token);
             });
@@ -1191,6 +1252,16 @@ mod tests {
             let result = sync_queued(&client, &store, "dev", &game, channels, Some("1")).await;
             assert_eq!(result.unwrap(), Synced::Sram(SramOutcome::InSync));
             assert!(store.lock().unwrap().pending().is_empty());
+            for known in [None, Some(false)] {
+                let (asked, result) =
+                    sync_before_play(&client, &store, "dev", &game, known, Some("1")).await;
+                assert_eq!(asked, Some(false));
+                assert_eq!(result.unwrap(), Synced::Sram(SramOutcome::InSync));
+                let (asked, result) =
+                    sync_after_delete(&client, &store, Some("dev"), &game, known, Some("1")).await;
+                assert_eq!(asked, Some(false));
+                result.unwrap();
+            }
             let mut wrong = paths(&server).await.into_iter().filter(|p| {
                 p.starts_with("/api/channels")
                     || p.starts_with("/api/snapshots")
@@ -1217,6 +1288,65 @@ mod tests {
             let result = sync_game(&client, &store, "dev", &game, channels, session(None)).await;
             assert_eq!(result.unwrap(), Synced::Sram(SramOutcome::InSync));
             assert_eq!(paths(&server).await, ["/api/heartbeat", "/api/channels"]);
+        }
+
+        #[tokio::test]
+        async fn an_unknown_flag_is_asked_for_before_the_sync_before_play() {
+            let older = MockServer::start().await;
+            heartbeat(&older, false).await;
+            Mock::given(method("GET"))
+                .and(path("/api/saves"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+                .mount(&older)
+                .await;
+            let dir = tempfile::tempdir().unwrap();
+            let store = store();
+            let game = game(dir.path(), "nestopia", Some(7));
+            let (asked, result) =
+                sync_before_play(&client(&older), &store, "dev", &game, None, None).await;
+            assert_eq!(asked, Some(false));
+            assert_eq!(result.unwrap(), Synced::Sram(SramOutcome::InSync));
+            assert_eq!(paths(&older).await, ["/api/heartbeat", "/api/saves"]);
+
+            let newer = MockServer::start().await;
+            heartbeat(&newer, true).await;
+            listed(&newer, snap(3, "nestopia", b"S", &[])).await;
+            put(dir.path(), SRAM_FILE, b"S");
+            held(&store, "nestopia", b"S", &[]);
+            let (asked, result) =
+                sync_before_play(&client(&newer), &store, "dev", &game, None, None).await;
+            assert_eq!(asked, Some(true));
+            assert_eq!(result.unwrap(), Synced::Sram(SramOutcome::InSync));
+            assert_eq!(paths(&newer).await, ["/api/heartbeat", "/api/channels"]);
+        }
+
+        #[tokio::test]
+        async fn a_failed_heartbeat_syncs_nothing_and_keeps_the_game_queued() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path("/api/heartbeat"))
+                .respond_with(ResponseTemplate::new(503))
+                .mount(&server)
+                .await;
+            let client = client(&server);
+            let dir = tempfile::tempdir().unwrap();
+            put(dir.path(), SRAM_FILE, b"S");
+            let store = store();
+            store.lock().unwrap().add_pending(5);
+            let game = game(dir.path(), "nestopia", Some(7));
+            let (asked, result) = sync_before_play(&client, &store, "dev", &game, None, None).await;
+            assert_eq!(asked, None);
+            assert!(!asks_before_playing(&result.unwrap_err()));
+            let (asked, result) =
+                sync_after_play(&client, &store, "dev", &game, None, false, None).await;
+            assert_eq!(asked, None);
+            assert!(stays_queued(&result), "{result:?}");
+            let (asked, result) =
+                sync_after_delete(&client, &store, Some("dev"), &game, None, Some("1")).await;
+            assert_eq!(asked, None);
+            assert!(result.is_err());
+            assert_eq!(store.lock().unwrap().pending(), [5]);
+            assert!(paths(&server).await.iter().all(|p| p == "/api/heartbeat"));
         }
 
         #[tokio::test]
@@ -1332,7 +1462,7 @@ mod tests {
             );
             let game = game(dir.path(), "nestopia", Some(7));
             saves::delete_state(&store, &game, "slot-1").unwrap();
-            sync_after_delete(
+            let (_, result) = sync_after_delete(
                 &client(&server),
                 &store,
                 Some("dev"),
@@ -1340,8 +1470,8 @@ mod tests {
                 Some(true),
                 None,
             )
-            .await
-            .unwrap();
+            .await;
+            result.unwrap();
             let requests = server.received_requests().await.unwrap();
             let push = requests
                 .iter()
@@ -1391,6 +1521,8 @@ mod tests {
                 .unwrap();
             let body = String::from_utf8_lossy(&push.body);
             assert!(body.contains("\"is_hardcore\":true"), "{body}");
+            assert!(!body.contains("\"auto\""), "{body}");
+            assert!(!body.contains(&h(b"A")), "{body}");
         }
 
         #[test]

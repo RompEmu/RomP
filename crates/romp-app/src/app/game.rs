@@ -845,13 +845,11 @@ impl Controller {
         let offline = self.offline.get();
         let achievements = self.ra_account().is_some();
         let id = detail.id;
-        // Until RomM has said which sync it takes, the game starts as it would offline.
-        let channels = self.channels.get();
+        let known = self.channels.get();
         let sync = self
             .sync_device()
             .map(|device| (device, self.game_saves_for(&detail, core)))
-            .filter(|_| !offline)
-            .zip(channels);
+            .filter(|_| !offline);
         let store = self.shared.store.clone();
         self.shared.rt.spawn(async move {
             let base = crate::cores::download_base(core);
@@ -912,23 +910,26 @@ impl Controller {
                 }
             }
             let sram = match (&client, sync) {
-                (Some(client), Some(((device, game), channels))) => {
+                (Some(client), Some((device, game))) => {
                     on_ui(move |c| c.game_status(id, tr!("Syncing your save…")));
                     let version = store
                         .lock()
                         .unwrap()
                         .get(&super::save_sync::version_key(&game));
-                    Some(
-                        super::save_sync::sync_before_play(
-                            client,
-                            &store,
-                            &device,
-                            &game,
-                            channels,
-                            version.as_deref(),
-                        )
-                        .await,
+                    let (channels, result) = super::save_sync::sync_before_play(
+                        client,
+                        &store,
+                        &device,
+                        &game,
+                        known,
+                        version.as_deref(),
                     )
+                    .await;
+                    let base = client.base().clone();
+                    on_ui(move |c| {
+                        c.heard_channels(&base, channels);
+                    });
+                    Some(result)
                 }
                 _ => None,
             };
