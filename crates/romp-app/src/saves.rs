@@ -1145,8 +1145,9 @@ pub async fn sync_states(
             }
         }
         let local_md5 = local.as_deref().map(md5_hex);
+        let local_hash = local.as_deref().map(content_hash);
         if let Some(srv) =
-            server.filter(|s| s.content_hash.is_some() && s.content_hash == local_md5)
+            server.filter(|s| s.content_hash.is_some() && s.content_hash == local_hash)
         {
             let same = crate::store::StateRecord {
                 local_md5: local_md5.clone().unwrap_or_default(),
@@ -3826,6 +3827,33 @@ mod tests {
                 store.lock().unwrap().state_record(5, "slot-1"),
                 Some(StateRecord {
                     local_md5: md5_hex(b"S1"),
+                    remote_id: Some(3),
+                    remote_updated_at: Some(LATER.into()),
+                })
+            );
+        }
+
+        #[tokio::test]
+        async fn a_zipped_state_equal_to_romms_is_left_alone() {
+            let local = super::zipped(&[("a.sav", b"A"), ("b.sav", b"B")]);
+            let repacked = super::zipped(&[("b.sav", b"B"), ("a.sav", b"A")]);
+            assert_ne!(md5_hex(&local), md5_hex(&repacked));
+            let server = MockServer::start().await;
+            a_state_also_here(&server, Some(&content_hash(&repacked))).await;
+            no_downloads().mount(&server).await;
+            expect(&server, "POST", "/api/states", 200, 0).await;
+            expect(&server, "PUT", "/api/states/3", 200, 0).await;
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("slot-1.state"), &local).unwrap();
+            let store = store();
+            let report = sync_states(&client(&server), &store, &game(dir.path()), None)
+                .await
+                .unwrap();
+            assert_eq!(report, StateReport::default());
+            assert_eq!(
+                store.lock().unwrap().state_record(5, "slot-1"),
+                Some(StateRecord {
+                    local_md5: md5_hex(&local),
                     remote_id: Some(3),
                     remote_updated_at: Some(LATER.into()),
                 })
