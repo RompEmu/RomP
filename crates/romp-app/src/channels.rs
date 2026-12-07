@@ -50,13 +50,30 @@ pub fn decide(
 ) -> Decision {
     let mut out = Decision::default();
     for item in all_items() {
-        let changed_here = value(here, &item) != value(held_local, &item);
-        let changed_there = value(current, &item) != value(held_remote, &item);
+        let (mine, theirs) = (value(here, &item), value(current, &item));
+        if mine == theirs {
+            continue;
+        }
+        // A save is never sent or taken as a removal: a missing one comes back, a new one goes up.
+        if item == Item::Save {
+            match (mine, theirs) {
+                (None, _) => {
+                    out.take.push(item);
+                    continue;
+                }
+                (_, None) => {
+                    out.push.push(item);
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        let changed_here = mine != value(held_local, &item);
+        let changed_there = theirs != value(held_remote, &item);
         match (changed_here, changed_there) {
             (false, false) => {}
             (false, true) => out.take.push(item),
             (true, false) => out.push.push(item),
-            (true, true) if value(here, &item) == value(current, &item) => {}
             (true, true) => out.conflicts.push(item),
         }
     }
@@ -67,12 +84,12 @@ pub fn decide(
 pub fn decide_adoption(here: &Content, current: &Content) -> Decision {
     let mut out = Decision::default();
     for item in all_items() {
-        if value(here, &item) == value(current, &item) {
-            continue;
-        }
-        match item {
-            Item::Save => out.conflicts.push(item),
-            Item::State(_) => out.push.push(item),
+        match (&item, value(here, &item), value(current, &item)) {
+            (_, mine, theirs) if mine == theirs => {}
+            (_, None, Some(_)) => out.take.push(item),
+            (_, Some(_), None) => out.push.push(item),
+            (Item::Save, _, _) => out.conflicts.push(item),
+            _ => out.push.push(item),
         }
     }
     out
@@ -271,6 +288,94 @@ mod tests {
                 c(Some("s0"), &[]),
                 d(vec![], vec![Item::Save, st("auto"), st("slot-2")], vec![]),
             ),
+            (
+                "save missing here comes back",
+                c(Some("s0"), &[]),
+                c(Some("s0"), &[]),
+                c(None, &[]),
+                c(Some("s0"), &[]),
+                d(vec![Item::Save], vec![], vec![]),
+            ),
+            (
+                "save missing here and changed on romm comes back",
+                c(Some("s0"), &[]),
+                c(Some("s0"), &[]),
+                c(None, &[]),
+                c(Some("s1"), &[]),
+                d(vec![Item::Save], vec![], vec![]),
+            ),
+            (
+                "save missing on both is nothing",
+                c(Some("s0"), &[]),
+                c(Some("s0"), &[]),
+                c(None, &[]),
+                c(None, &[]),
+                d(vec![], vec![], vec![]),
+            ),
+            (
+                "save missing on romm is pushed, not a conflict",
+                c(Some("s0"), &[]),
+                c(Some("s0"), &[]),
+                c(Some("s1"), &[]),
+                c(None, &[]),
+                d(vec![], vec![Item::Save], vec![]),
+            ),
+            (
+                "save missing on romm and unchanged here is pushed",
+                c(Some("s0"), &[]),
+                c(Some("s0"), &[]),
+                c(Some("s0"), &[]),
+                c(None, &[]),
+                d(vec![], vec![Item::Save], vec![]),
+            ),
+            (
+                "equal content with a stale held remote is nothing",
+                c(Some("s0"), &[("auto", "a0")]),
+                c(Some("s0"), &[("auto", "a0")]),
+                c(Some("s0"), &[("auto", "a1")]),
+                c(Some("s0"), &[("auto", "a1")]),
+                d(vec![], vec![], vec![]),
+            ),
+            (
+                "equal content when only romm moved is nothing",
+                c(Some("s0"), &[("auto", "a0")]),
+                c(Some("s0"), &[("auto", "a1")]),
+                c(Some("s0"), &[("auto", "a1")]),
+                c(Some("s0"), &[("auto", "a1")]),
+                d(vec![], vec![], vec![]),
+            ),
+            (
+                "state conflict",
+                c(None, &[("auto", "a0")]),
+                c(None, &[("auto", "a0")]),
+                c(None, &[("auto", "a1")]),
+                c(None, &[("auto", "a2")]),
+                d(vec![], vec![], vec![st("auto")]),
+            ),
+            (
+                "slot removed here and changed on romm conflicts",
+                c(None, &[("auto", "a0")]),
+                c(None, &[("auto", "a0")]),
+                c(None, &[]),
+                c(None, &[("auto", "a1")]),
+                d(vec![], vec![], vec![st("auto")]),
+            ),
+            (
+                "slot new and equal on both sides is nothing",
+                c(None, &[]),
+                c(None, &[]),
+                c(None, &[("auto", "a1")]),
+                c(None, &[("auto", "a1")]),
+                d(vec![], vec![], vec![]),
+            ),
+            (
+                "held remote save differs from held local and save changed here pushes",
+                c(Some("r"), &[]),
+                c(Some("l"), &[]),
+                c(Some("l2"), &[]),
+                c(Some("r"), &[]),
+                d(vec![], vec![Item::Save], vec![]),
+            ),
         ];
         for (name, hr, hl, here, cur, want) in rows {
             assert_eq!(decide(&hr, &hl, &here, &cur), want, "{name}");
@@ -302,7 +407,25 @@ mod tests {
                 "current empty pushes everything here",
                 c(Some("a"), &[("auto", "x")]),
                 c(None, &[]),
-                d(vec![], vec![st("auto")], vec![Item::Save]),
+                d(vec![], vec![Item::Save, st("auto")], vec![]),
+            ),
+            (
+                "save only on romm takes",
+                c(None, &[]),
+                c(Some("a"), &[]),
+                d(vec![Item::Save], vec![], vec![]),
+            ),
+            (
+                "slot only on romm takes",
+                c(None, &[]),
+                c(None, &[("slot-2", "q")]),
+                d(vec![st("slot-2")], vec![], vec![]),
+            ),
+            (
+                "slot only here pushes",
+                c(None, &[("slot-3", "q")]),
+                c(None, &[]),
+                d(vec![], vec![st("slot-3")], vec![]),
             ),
         ];
         for (name, here, cur, want) in rows {
