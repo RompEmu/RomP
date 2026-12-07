@@ -1149,12 +1149,11 @@ pub async fn sync_states(
             let picture = std::fs::read(dir.join(&picture_name))
                 .ok()
                 .map(|png| (picture_name, png));
-            let name = crate::state_names::state_name(
-                &game.state_base,
-                game.variant.as_deref(),
-                slot,
-                written_ms(&path),
-            );
+            let written = written_ms(&path);
+            let name_at = |ms| {
+                crate::state_names::state_name(&game.state_base, game.variant.as_deref(), slot, ms)
+            };
+            let name = name_at(written);
             let linked = record
                 .as_ref()
                 .and_then(|r| r.remote_id)
@@ -1183,8 +1182,21 @@ pub async fn sync_states(
                     .await
                     {
                         // RomM 5.5 lets only a new snapshot change a state its web player
-                        // holds, so this one goes up beside it.
-                        Err(Error::Conflict) => upload().await?,
+                        // holds, so this one goes up beside it. RomM ranks the held one by its
+                        // own clock, which may be ahead of this one's.
+                        Err(Error::Conflict) => {
+                            let after_held = crate::sync::parse_iso(&old.updated_at)
+                                .map_or(written, |held| written.max(held + 1));
+                            upload_state_from(
+                                client,
+                                game,
+                                &name_at(after_held),
+                                bytes.clone(),
+                                picture.clone(),
+                                device_id,
+                            )
+                            .await?
+                        }
                         updated => {
                             updated?;
                             match client.rename_state(old.id, &name).await {
@@ -3523,6 +3535,58 @@ mod tests {
             assert_eq!(report.uploaded, 1);
             let record = store.lock().unwrap().state_record(5, "slot-1").unwrap();
             assert_eq!(record.remote_id, Some(9));
+        }
+
+        fn written_at(file: &Path, iso: &str) {
+            let ms = crate::sync::parse_iso(iso).unwrap();
+            let at = UNIX_EPOCH + std::time::Duration::from_millis(u64::try_from(ms).unwrap());
+            std::fs::File::options()
+                .write(true)
+                .open(file)
+                .unwrap()
+                .set_modified(at)
+                .unwrap();
+        }
+
+        #[tokio::test]
+        async fn a_state_saved_over_romms_stays_ahead_of_it_when_this_clock_is_behind() {
+            use wiremock::matchers::body_string_contains;
+            const UPLOADED: &str = "Zelda [2026-12-06_12-00-05-001].state0";
+            let server = MockServer::start().await;
+            let held = in_channel(state_json(
+                3,
+                "Zelda [2026-12-06_13-00-00-000].state",
+                "2026-12-06T12:00:05+00:00",
+            ));
+            remote(&server, json!([held])).await;
+            expect(&server, "PUT", "/api/states/3", 409, 1).await;
+            Mock::given(method("POST"))
+                .and(path("/api/states"))
+                .and(body_string_contains(format!("filename=\"{UPLOADED}\"")))
+                .respond_with(ResponseTemplate::new(200).set_body_json(state_json(
+                    9,
+                    UPLOADED,
+                    "2026-12-06T12:00:06+00:00",
+                )))
+                .expect(1)
+                .mount(&server)
+                .await;
+            let dir = tempfile::tempdir().unwrap();
+            let file = dir.path().join("slot-1.state");
+            std::fs::write(&file, b"AFTER").unwrap();
+            written_at(&file, "2026-12-06T12:00:00+00:00");
+            let store = store();
+            linked(&store, "2026-12-06T12:00:05+00:00");
+            let game = game(dir.path());
+            sync_states(&client(&server), &store, &game, None)
+                .await
+                .unwrap();
+            let after: Vec<crate::romm::types::RemoteState> = serde_json::from_value(json!([
+                held,
+                state_json(9, UPLOADED, "2026-12-06T12:00:06+00:00")
+            ]))
+            .unwrap();
+            assert_eq!(game.server_state(&after, "slot-1").map(|s| s.id), Some(9));
         }
 
         #[tokio::test]
