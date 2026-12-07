@@ -1018,6 +1018,7 @@ msgid "Current"
 msgstr ""
 
 #: crates/romp-app/ui/slots.slint
+#: crates/romp-app/ui/slots.slint
 msgid "Pinned"
 msgstr ""
 

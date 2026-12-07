@@ -273,6 +273,10 @@ msgid "The save here and the one on RomM differ. You'll be asked which to keep n
 msgstr ""
 
 #: crates/romp-app/src/app/history.rs
+msgid "Couldn't go back to that save: {e}."
+msgstr ""
+
+#: crates/romp-app/src/app/history.rs
 msgid "The save on RomM changed. Try again."
 msgstr ""
 
@@ -289,7 +293,7 @@ msgid "Connect to your server to go back to an earlier save."
 msgstr ""
 
 #: crates/romp-app/src/app/history.rs
-msgid "Couldn't go back to that save: {e}."
+msgid "RomM went back to that save, but it couldn't be brought here: {e}. The next sync tries again."
 msgstr ""
 
 #: crates/romp-app/src/app/history.rs
