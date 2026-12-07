@@ -834,6 +834,16 @@ async fn carry_out(
     if session.hardcore {
         decision.push.retain(|item| *item == Item::Save);
     }
+    // RomM refuses a push that is not hardcore onto a hardcore current even with no save in it,
+    // which would ask the player about states alone. They stay here unrecorded until the save
+    // goes up with them; a hardcore current holds no states to lose them to.
+    if current.is_some_and(|c| c.is_hardcore)
+        && !session.hardcore
+        && !approve_hardcore_downgrade
+        && !decision.push.contains(&Item::Save)
+    {
+        decision.push.clear();
+    }
     let push_items = &decision.push;
     let took = !decision.take.is_empty();
     let local = match current {
@@ -919,8 +929,19 @@ pub async fn resolve_channel(
                 .collect();
             let mut manifest = manifest(game, session, run.file_id, &target, &local, &everything);
             let held = record.held_snapshot_id;
-            if let Some(snapshot) =
-                push_branch(client, device_id, game, &mut manifest, &local, held).await
+            // A refused downgrade means this device held the current, so expecting the held one
+            // would be refused again; expecting none makes RomM keep the push as a branch.
+            let expected = if conflict.hardcore { None } else { held };
+            if let Some(snapshot) = push_branch(
+                client,
+                device_id,
+                game,
+                &mut manifest,
+                &local,
+                expected,
+                held,
+            )
+            .await
             {
                 record_pushed(&mut record, game, &snapshot, &local);
                 save_record(store, game, &record);
@@ -930,14 +951,23 @@ pub async fn resolve_channel(
             if target.current.is_none() {
                 return Ok(Outcome::InSync);
             }
-            let keep_theirs = Decision {
+            let mut keep_theirs = Decision {
                 take: joined(decision.take, decision.conflicts),
                 push: decision.push,
                 conflicts: Vec::new(),
             };
+            if conflict.hardcore {
+                // The refused push was of what changed here, so the save in it is the one the
+                // player chose RomM's over; anything else in it would be refused again.
+                if keep_theirs.push.contains(&Item::Save) {
+                    keep_theirs.take = joined(keep_theirs.take, vec![Item::Save]);
+                }
+                keep_theirs.push.clear();
+            }
             let took = !keep_theirs.take.is_empty();
             match carry_out(&run, &target, keep_theirs, &mut record, false).await? {
-                Some(Outcome::Uploaded | Outcome::InSync) | None if took => Ok(Outcome::Downloaded),
+                Some(Outcome::Uploaded | Outcome::InSync) if took => Ok(Outcome::Downloaded),
+                None if took => Ok(Outcome::Downloaded),
                 Some(outcome) => Ok(outcome),
                 // The channel moved again; the change made only here stays here for the next sync.
                 None => Err(Error::Conflict),
@@ -955,12 +985,13 @@ async fn push_branch(
     game: &GameSaves,
     manifest: &mut Manifest,
     local: &Local,
-    held: Option<i64>,
+    expected: Option<i64>,
+    parent: Option<i64>,
 ) -> Option<Box<Snapshot>> {
-    manifest.expected_current_id = Some(held);
-    manifest.parent_snapshot_id = Some(held);
+    manifest.expected_current_id = Some(expected);
+    manifest.parent_snapshot_id = Some(parent);
     let mut pushed = push(client, device_id, game, manifest, local, &[]).await;
-    if held.is_some() && matches!(pushed, Err(Error::Status(404))) {
+    if (expected, parent) != (None, None) && matches!(pushed, Err(Error::Status(404))) {
         // RomM pruned the held snapshot; a branch with no parent still keeps what is here.
         manifest.expected_current_id = Some(None);
         manifest.parent_snapshot_id = Some(None);
@@ -2627,6 +2658,88 @@ mod sync_tests {
             slots(&record),
             BTreeMap::from([("slot-3".into(), h(b"C1"))])
         );
+    }
+
+    #[tokio::test]
+    async fn keeping_the_servers_over_a_hardcore_refusal_takes_it() {
+        let server = MockServer::start().await;
+        let mut current = snap(4, Some(b"S0"), &[]);
+        current["is_hardcore"] = json!(true);
+        listed(
+            &server,
+            json!([channel("c1", "default", Some(current.clone()))]),
+        )
+        .await;
+        first_push_answers(&server, 409, json!({"hardcore_downgrade": true})).await;
+        push_answers(
+            &server,
+            409,
+            json!({"branch": snap(7, Some(b"S1"), &[]), "current": current, "reason": "moved"}),
+        )
+        .await;
+        serves(&server, b"S0", 1).await;
+        holds(&server, 4, 1).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S1");
+        let store = store();
+        held(&store, "c1", 4, Some(b"S0"), &[]);
+        let Outcome::Conflict(conflict) = sync(&server, &store, dir.path()).await.unwrap() else {
+            panic!("expected a conflict");
+        };
+        assert!(conflict.hardcore);
+        assert_eq!(
+            resolve_channel(
+                &client(&server),
+                &store,
+                "dev",
+                &game(dir.path()),
+                Session::default(),
+                &conflict,
+                crate::saves::Keep::Server,
+            )
+            .await
+            .unwrap(),
+            Outcome::Downloaded
+        );
+        let sent = pushes(&server).await;
+        assert_eq!(sent.len(), 2);
+        let m = &sent[1].manifest;
+        assert!(m.get("expected_current_id").is_some_and(Value::is_null));
+        assert_eq!(m["parent_snapshot_id"], 4);
+        assert_eq!(m["save"]["hash"], h(b"S1"));
+        assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), b"S0");
+        assert_eq!(
+            backups(dir.path()),
+            [(SRAM_FILE.to_string(), b"S1".to_vec())]
+        );
+        assert_eq!(record(&store).unwrap().held_snapshot_id, Some(4));
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::InSync
+        );
+        assert_eq!(pushes(&server).await.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_state_changed_under_a_hardcore_current_is_not_pushed() {
+        let server = MockServer::start().await;
+        let mut current = snap(4, Some(b"S0"), &[]);
+        current["is_hardcore"] = json!(true);
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        no_push(&server).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S0");
+        put(dir.path(), "slot-1.state", b"B1");
+        let store = store();
+        held(&store, "c1", 4, Some(b"S0"), &[("slot-1", b"B0")]);
+        let before = record(&store);
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::InSync
+        );
+        assert_eq!(read(dir.path(), "slot-1.state").unwrap(), b"B1");
+        assert!(backups(dir.path()).is_empty());
+        assert_eq!(record(&store), before);
     }
 
     #[test]
