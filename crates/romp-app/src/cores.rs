@@ -89,11 +89,11 @@ static CORES: &[(&[&str], CoreInfo)] = &[
         ),
     ),
     (
-        &["gb", "gbc", "gba"],
+        &["gb", "gbc", "gba", "sgb"],
         core("mgba", "mGBA", "mgba_libretro", false),
     ),
     (
-        &["dc"],
+        &["dc", "naomi", "naomi2", "naomigd", "atomiswave"],
         core("flycast", "Flycast", "flycast_libretro", true),
     ),
     (
@@ -1081,6 +1081,22 @@ mod tests {
         for slug in ["arcade", "neogeoaes", "cps2"] {
             assert_eq!(core_for_platform(slug).unwrap().id, "fbneo");
         }
+    }
+
+    #[test]
+    fn romm_5_5_arcade_folders_have_cores() {
+        for slug in ["fbneo", "fba", "mame", "mame-advmame", "cps2", "arcade"] {
+            assert_eq!(core_for_platform(slug).unwrap().id, "fbneo", "{slug}");
+        }
+        for slug in ["naomi", "naomi2", "naomigd", "atomiswave"] {
+            assert_eq!(core_for_platform(slug).unwrap().id, "flycast", "{slug}");
+        }
+        assert_eq!(
+            core_for_platform("sgb").map(|c| c.id),
+            core_for_platform("gb").map(|c| c.id)
+        );
+        assert!(core_for_platform("sgb-msu1").is_none());
+        assert!(core_for_platform("triforce").is_none());
     }
 
     #[test]

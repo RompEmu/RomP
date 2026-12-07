@@ -13,7 +13,21 @@ const VITA: &str = "psvita";
 pub const VITA_FIRMWARE: &str = "the PS Vita system software (PSP2UPDAT.PUP)";
 const PCSX2_BIOS_DIR: &str = "pcsx2/bios";
 const PS2_BIOS_SIZE: std::ops::RangeInclusive<u64> = 4 << 20..=8 << 20;
-pub const ARCADE: [&str; 6] = ["arcade", "neogeoaes", "neogeomvs", "cps1", "cps2", "cps3"];
+/// Folders FinalBurn Neo plays. The cps ones stay for servers before RomM 5.5, which still report them.
+pub const ARCADE: [&str; 10] = [
+    "arcade",
+    "neogeoaes",
+    "neogeomvs",
+    "cps1",
+    "cps2",
+    "cps3",
+    "fbneo",
+    "fba",
+    "mame",
+    "mame-advmame",
+];
+/// Arcade folders Flycast plays, whose firmware lives in its dc folder.
+pub const FLYCAST_ARCADE: [&str; 4] = ["naomi", "naomi2", "naomigd", "atomiswave"];
 
 static REQUIRED: &[(&str, &[&[&str]])] = &[
     ("psx", &[&["scph5500.bin", "scph5501.bin", "scph5502.bin"]]),
@@ -590,6 +604,18 @@ mod tests {
         std::fs::write(dir.path().join("sl31254.bin"), b"x").unwrap();
         assert!(missing("fairchild-channel-f", dir.path()).is_empty());
         assert!(missing("pokemon-mini", dir.path()).is_empty());
+    }
+
+    #[test]
+    fn naomi_and_atomiswave_bios_go_under_dc() {
+        assert_eq!(
+            placement("naomi", "naomi.zip"),
+            PathBuf::from("dc/naomi.zip")
+        );
+        assert_eq!(
+            placement("atomiswave", "awbios.zip"),
+            PathBuf::from("dc/awbios.zip")
+        );
     }
 
     #[test]

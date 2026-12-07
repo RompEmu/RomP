@@ -35,10 +35,6 @@ const CONSOLES: &[(&[&str], u32)] = &[
     (&["pokemon-mini"], 24),
     (&["atari2600"], 25),
     (&["dos"], 26),
-    (
-        &["arcade", "neogeoaes", "neogeomvs", "cps1", "cps2", "cps3"],
-        27,
-    ),
     (&["virtualboy"], 28),
     (&["msx", "msx2", "msx2plus"], 29),
     (&["c64"], 30),
@@ -260,6 +256,11 @@ pub async fn from_retroachievements(
 }
 
 pub fn console_id(platform_slug: &str) -> u32 {
+    if crate::bios::ARCADE.contains(&platform_slug)
+        || crate::bios::FLYCAST_ARCADE.contains(&platform_slug)
+    {
+        return 27;
+    }
     CONSOLES
         .iter()
         .find(|(slugs, _)| slugs.contains(&platform_slug))
@@ -519,6 +520,22 @@ mod tests {
         let list = without_notices(vec![entry(39673), entry(101_000_001)]);
         assert_eq!(list.len(), 1);
         assert_eq!(summary(&list), "1 of 1 earned");
+    }
+
+    #[test]
+    fn romm_5_5_arcade_folders_are_retroachievements_arcade() {
+        for slug in [
+            "fbneo",
+            "fba",
+            "mame",
+            "mame-advmame",
+            "naomi",
+            "naomi2",
+            "naomigd",
+            "atomiswave",
+        ] {
+            assert_eq!(console_id(slug), 27, "{slug}");
+        }
     }
 
     #[test]

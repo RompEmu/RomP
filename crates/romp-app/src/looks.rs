@@ -138,12 +138,20 @@ const TELEVISION: [&str; 28] = [
 /// Consoles whose games drew transparency as a checkerboard a TV blurred together.
 const DITHERED: [&str; 4] = ["genesis", "segacd", "sega32", "saturn"];
 
-const MONITOR: [&str; 20] = [
+const MONITOR: [&str; 28] = [
     "arcade",
     "neogeomvs",
     "cps1",
     "cps2",
     "cps3",
+    "fbneo",
+    "fba",
+    "mame",
+    "mame-advmame",
+    "naomi",
+    "naomi2",
+    "naomigd",
+    "atomiswave",
     "amiga",
     "c64",
     "vic-20",
