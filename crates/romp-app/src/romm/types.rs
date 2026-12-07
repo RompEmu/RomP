@@ -428,6 +428,9 @@ pub struct RemoteState {
     #[serde(default)]
     /// RomM 5.5's MD5 of the state's bytes; absent on older servers.
     pub content_hash: Option<String>,
+    /// The device that put it on RomM 5.5; absent on older servers.
+    #[serde(default)]
+    pub origin_device_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -476,11 +479,15 @@ mod tests {
             Some("0193a1c2-0000-7000-8000-000000000001")
         );
         assert_eq!(new.content_hash.as_deref(), Some("abc"));
+        assert_eq!(new.origin_device_id.as_deref(), Some("dev"));
         let old: RemoteState = serde_json::from_value(serde_json::json!({
             "id": 3, "rom_id": 5, "file_name": "Z.state", "updated_at": "t"
         }))
         .unwrap();
-        assert_eq!((old.channel_id, old.content_hash), (None, None));
+        assert_eq!(
+            (old.channel_id, old.content_hash, old.origin_device_id),
+            (None, None, None)
+        );
     }
 
     #[test]
