@@ -211,8 +211,9 @@ impl Controller {
         if self.offline.get() {
             return;
         }
+        let device = self.sync_device();
         self.shared.rt.spawn(async move {
-            if let Err(e) = saves::sync_states(&client, &store, &game).await {
+            if let Err(e) = saves::sync_states(&client, &store, &game, device.as_deref()).await {
                 tracing::warn!("deleting {}'s save state on RomM: {e}", game.title);
             }
         });

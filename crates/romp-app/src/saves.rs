@@ -444,6 +444,9 @@ impl GameSaves {
                             .then_some(name.written_ms)?
                     }
                 };
+                // RomM names a state its web player saved with the server's local time, which
+                // says nothing in UTC.
+                let written = written.filter(|_| s.channel_id.is_none());
                 let time = written
                     .or_else(|| crate::sync::parse_iso(&s.updated_at))
                     .unwrap_or(i64::MIN);
@@ -968,10 +971,61 @@ fn written_ms(path: &Path) -> i64 {
         })
 }
 
+/// RomM answers 404 for a device it no longer knows, which shouldn't keep a state from going up.
+async fn upload_state_from(
+    client: &Client,
+    game: &GameSaves,
+    name: &str,
+    bytes: Vec<u8>,
+    picture: Option<(String, Vec<u8>)>,
+    device_id: Option<&str>,
+) -> Result<crate::romm::types::RemoteState, Error> {
+    let (rom_id, emulator) = (game.rom_id, &game.emulator);
+    match client
+        .upload_state(
+            rom_id,
+            emulator,
+            name,
+            bytes.clone(),
+            picture.clone(),
+            device_id,
+        )
+        .await
+    {
+        Err(Error::Status(404)) if device_id.is_some() => {
+            client
+                .upload_state(rom_id, emulator, name, bytes, picture, None)
+                .await
+        }
+        result => result,
+    }
+}
+
+/// As `upload_state_from`, for a state RomM already has.
+async fn update_state_from(
+    client: &Client,
+    id: i64,
+    name: &str,
+    bytes: Vec<u8>,
+    picture: Option<(String, Vec<u8>)>,
+    device_id: Option<&str>,
+) -> Result<crate::romm::types::RemoteState, Error> {
+    match client
+        .update_state(id, name, bytes.clone(), picture.clone(), device_id)
+        .await
+    {
+        Err(Error::Status(404)) if device_id.is_some() => {
+            client.update_state(id, name, bytes, picture, None).await
+        }
+        result => result,
+    }
+}
+
 pub async fn sync_states(
     client: &Client,
     store: &std::sync::Mutex<crate::store::Store>,
     game: &GameSaves,
+    device_id: Option<&str>,
 ) -> Result<StateReport, Error> {
     let remote = client.states(game.rom_id).await?;
     let io_err = |e: io::Error| Error::Decode(format!("could not write a save state: {e}"));
@@ -1007,6 +1061,22 @@ pub async fn sync_states(
             }
         }
         let local_md5 = local.as_deref().map(md5_hex);
+        if let Some(srv) =
+            server.filter(|s| s.content_hash.is_some() && s.content_hash == local_md5)
+        {
+            let same = crate::store::StateRecord {
+                local_md5: srv.content_hash.clone().unwrap_or_default(),
+                remote_id: Some(srv.id),
+                remote_updated_at: Some(srv.updated_at.clone()),
+            };
+            if record.as_ref() != Some(&same) {
+                store
+                    .lock()
+                    .unwrap()
+                    .set_state_record(game.rom_id, &key, &same);
+            }
+            continue;
+        }
         let local_changed =
             local_md5.is_some() && record.as_ref().map(|r| &r.local_md5) != local_md5.as_ref();
         let remote_changed = server.is_some_and(|srv| {
@@ -1046,37 +1116,50 @@ pub async fn sync_states(
                 .and_then(|r| r.remote_id)
                 .and_then(|id| game.slot_states(&remote, slot).find(|(_, s)| s.id == id))
                 .map(|(_, s)| s);
+            let upload = || {
+                upload_state_from(
+                    client,
+                    game,
+                    &name,
+                    bytes.clone(),
+                    picture.clone(),
+                    device_id,
+                )
+            };
             let saved = match linked {
                 Some(old) => {
-                    client
-                        .update_state(old.id, &name, bytes.clone(), picture.clone(), None)
-                        .await?;
-                    match client.rename_state(old.id, &name).await {
-                        Ok(renamed) => renamed,
-                        // Before RomM 5.4: the time in the old name would no longer say when
-                        // it was written, so it is replaced.
-                        Err(e) => {
-                            tracing::info!("renaming a save state on RomM: {e}; replacing it");
-                            let new = client
-                                .upload_state(
-                                    game.rom_id,
-                                    &game.emulator,
-                                    &name,
-                                    bytes,
-                                    picture,
-                                    None,
-                                )
-                                .await?;
-                            client.delete_states(&[old.id]).await?;
-                            new
+                    match update_state_from(
+                        client,
+                        old.id,
+                        &name,
+                        bytes.clone(),
+                        picture.clone(),
+                        device_id,
+                    )
+                    .await
+                    {
+                        // RomM 5.5 lets only a new snapshot change a state its web player
+                        // holds, so this one goes up beside it.
+                        Err(Error::Conflict) => upload().await?,
+                        updated => {
+                            updated?;
+                            match client.rename_state(old.id, &name).await {
+                                Ok(renamed) => renamed,
+                                // Before RomM 5.4: the time in the old name would no longer say
+                                // when it was written, so it is replaced.
+                                Err(e) => {
+                                    tracing::info!(
+                                        "renaming a save state on RomM: {e}; replacing it"
+                                    );
+                                    let new = upload().await?;
+                                    client.delete_states(&[old.id]).await?;
+                                    new
+                                }
+                            }
                         }
                     }
                 }
-                None => {
-                    client
-                        .upload_state(game.rom_id, &game.emulator, &name, bytes, picture, None)
-                        .await?
-                }
+                None => upload().await?,
             };
             report.uploaded += 1;
             crate::store::StateRecord {
@@ -2432,7 +2515,7 @@ mod tests {
             let dir = tempfile::tempdir().unwrap();
             std::fs::write(dir.path().join("slot-1.state"), b"S1").unwrap();
             let store = store();
-            let report = sync_states(&client(&server), &store, &game(dir.path()))
+            let report = sync_states(&client(&server), &store, &game(dir.path()), None)
                 .await
                 .unwrap();
             assert_eq!(
@@ -2473,7 +2556,7 @@ mod tests {
                     remote_updated_at: Some("t1".into()),
                 },
             );
-            let report = sync_states(&client(&server), &store, &game(dir.path()))
+            let report = sync_states(&client(&server), &store, &game(dir.path()), None)
                 .await
                 .unwrap();
             assert_eq!(report, StateReport::default());
@@ -2494,7 +2577,7 @@ mod tests {
                 .await;
             let dir = tempfile::tempdir().unwrap();
             let store = store();
-            let report = sync_states(&client(&server), &store, &game(dir.path()))
+            let report = sync_states(&client(&server), &store, &game(dir.path()), None)
                 .await
                 .unwrap();
             assert_eq!(report.downloaded, 1);
@@ -2528,7 +2611,7 @@ mod tests {
                 states_core: Some("swanstation".into()),
                 ..game(dir.path())
             };
-            let report = sync_states(&client(&server), &store(), &other)
+            let report = sync_states(&client(&server), &store(), &other, None)
                 .await
                 .unwrap();
             assert_eq!(report.downloaded, 1);
@@ -2561,7 +2644,7 @@ mod tests {
             let dir = tempfile::tempdir().unwrap();
             std::fs::write(dir.path().join("slot-1.state"), b"S1").unwrap();
             std::fs::write(dir.path().join("slot-1.png"), b"PICTURE").unwrap();
-            sync_states(&client(&server), &store(), &game(dir.path()))
+            sync_states(&client(&server), &store(), &game(dir.path()), None)
                 .await
                 .unwrap();
         }
@@ -2595,7 +2678,7 @@ mod tests {
                 .await;
             let dir = tempfile::tempdir().unwrap();
             std::fs::write(dir.path().join("slot-3.png"), b"OLD").unwrap();
-            sync_states(&client(&server), &store(), &game(dir.path()))
+            sync_states(&client(&server), &store(), &game(dir.path()), None)
                 .await
                 .unwrap();
             assert_eq!(
@@ -2638,7 +2721,7 @@ mod tests {
                 .lock()
                 .unwrap()
                 .set_state_record(5, "slot-1", &deleted_here("t1"));
-            let report = sync_states(&client(&server), &store, &game(dir.path()))
+            let report = sync_states(&client(&server), &store, &game(dir.path()), None)
                 .await
                 .unwrap();
             assert_eq!(report, StateReport::default());
@@ -2671,7 +2754,7 @@ mod tests {
                 .lock()
                 .unwrap()
                 .set_state_record(5, "slot-1", &deleted_here("t1"));
-            let report = sync_states(&client(&server), &store, &game(dir.path()))
+            let report = sync_states(&client(&server), &store, &game(dir.path()), None)
                 .await
                 .unwrap();
             assert_eq!(report.downloaded, 1);
@@ -2691,7 +2774,7 @@ mod tests {
                 .lock()
                 .unwrap()
                 .set_state_record(5, "slot-1", &deleted_here("t1"));
-            sync_states(&client(&server), &store, &game(dir.path()))
+            sync_states(&client(&server), &store, &game(dir.path()), None)
                 .await
                 .unwrap();
             assert!(store.lock().unwrap().state_record(5, "slot-1").is_none());
@@ -2753,7 +2836,7 @@ mod tests {
             let dir = tempfile::tempdir().unwrap();
             std::fs::write(dir.path().join("slot-1.state"), b"S1").unwrap();
             std::fs::write(dir.path().join("auto.state"), b"A").unwrap();
-            let report = sync_states(&client(&server), &store(), &game(dir.path()))
+            let report = sync_states(&client(&server), &store(), &game(dir.path()), None)
                 .await
                 .unwrap();
             assert_eq!(report.uploaded, 2);
@@ -2776,7 +2859,7 @@ mod tests {
                 content(&server, id, bytes).await;
             }
             let dir = tempfile::tempdir().unwrap();
-            let report = sync_states(&client(&server), &store(), &game(dir.path()))
+            let report = sync_states(&client(&server), &store(), &game(dir.path()), None)
                 .await
                 .unwrap();
             assert_eq!(report.downloaded, 3);
@@ -2802,7 +2885,7 @@ mod tests {
             .await;
             no_downloads().mount(&server).await;
             let dir = tempfile::tempdir().unwrap();
-            let report = sync_states(&client(&server), &store(), &game(dir.path()))
+            let report = sync_states(&client(&server), &store(), &game(dir.path()), None)
                 .await
                 .unwrap();
             assert_eq!(report, StateReport::default());
@@ -2834,7 +2917,7 @@ mod tests {
             content(&server, 8, b"EIGHT").await;
             let dir = tempfile::tempdir().unwrap();
             let store = store();
-            sync_states(&client(&server), &store, &game(dir.path()))
+            sync_states(&client(&server), &store, &game(dir.path()), None)
                 .await
                 .unwrap();
             assert_eq!(
@@ -2859,7 +2942,7 @@ mod tests {
             .await;
             no_downloads().mount(&server).await;
             let dir = tempfile::tempdir().unwrap();
-            let report = sync_states(&client(&server), &store(), &game(dir.path()))
+            let report = sync_states(&client(&server), &store(), &game(dir.path()), None)
                 .await
                 .unwrap();
             assert_eq!(report, StateReport::default());
@@ -2895,7 +2978,7 @@ mod tests {
             };
             std::fs::create_dir_all(disc.states_dir()).unwrap();
             std::fs::write(disc.states_dir().join("slot-1.state"), b"D1").unwrap();
-            let report = sync_states(&client(&server), &store(), &disc)
+            let report = sync_states(&client(&server), &store(), &disc, None)
                 .await
                 .unwrap();
             assert_eq!(
@@ -2922,7 +3005,7 @@ mod tests {
             )
             .await;
             no_downloads().mount(&server).await;
-            let report = sync_states(&client(&server), &store(), &game(main.path()))
+            let report = sync_states(&client(&server), &store(), &game(main.path()), None)
                 .await
                 .unwrap();
             assert_eq!(report, StateReport::default());
@@ -2936,7 +3019,7 @@ mod tests {
             remote(&server, json!([named(6, theirs, "t", snes)])).await;
             no_downloads().mount(&server).await;
             let main = tempfile::tempdir().unwrap();
-            let report = sync_states(&client(&server), &store(), &game(main.path()))
+            let report = sync_states(&client(&server), &store(), &game(main.path()), None)
                 .await
                 .unwrap();
             assert_eq!(report, StateReport::default());
@@ -2949,7 +3032,7 @@ mod tests {
                 variant: Some("Game (Disc 2) [!]".into()),
                 ..game(dir.path())
             };
-            let report = sync_states(&client(&server), &store(), &disc)
+            let report = sync_states(&client(&server), &store(), &disc, None)
                 .await
                 .unwrap();
             assert_eq!(report.downloaded, 1);
@@ -2974,7 +3057,7 @@ mod tests {
             std::fs::write(dir.path().join("slot-1.state"), b"AFTER").unwrap();
             let store = store();
             linked(&store, "t1");
-            let report = sync_states(&client(&server), &store, &game(dir.path()))
+            let report = sync_states(&client(&server), &store, &game(dir.path()), None)
                 .await
                 .unwrap();
             assert_eq!(report.uploaded, 1);
@@ -2990,7 +3073,7 @@ mod tests {
             .await;
             content(&server, 4, b"OLDER CORE").await;
             let dir = tempfile::tempdir().unwrap();
-            sync_states(&client(&server), &store(), &game(dir.path()))
+            sync_states(&client(&server), &store(), &game(dir.path()), None)
                 .await
                 .unwrap();
             assert_eq!(
@@ -3035,7 +3118,7 @@ mod tests {
             std::fs::write(dir.path().join("slot-1.state"), b"AFTER").unwrap();
             let store = store();
             linked(&store, "t1");
-            let report = sync_states(&client(&server), &store, &game(dir.path()))
+            let report = sync_states(&client(&server), &store, &game(dir.path()), None)
                 .await
                 .unwrap();
             assert_eq!(report.uploaded, 1);
@@ -3070,7 +3153,7 @@ mod tests {
             std::fs::write(dir.path().join("slot-1.state"), b"AFTER").unwrap();
             let store = store();
             linked(&store, "t1");
-            sync_states(&client(&server), &store, &game(dir.path()))
+            sync_states(&client(&server), &store, &game(dir.path()), None)
                 .await
                 .unwrap();
             let record = store.lock().unwrap().state_record(5, "slot-1").unwrap();
@@ -3087,7 +3170,7 @@ mod tests {
             std::fs::write(dir.path().join("slot-1.state"), b"AFTER").unwrap();
             let store = store();
             linked(&store, "t1");
-            let report = sync_states(&client(&server), &store, &game(dir.path()))
+            let report = sync_states(&client(&server), &store, &game(dir.path()), None)
                 .await
                 .unwrap();
             assert_eq!(report.uploaded, 1);
@@ -3152,10 +3235,166 @@ mod tests {
             .await;
             no_downloads().mount(&server).await;
             let dir = tempfile::tempdir().unwrap();
-            let report = sync_states(&client(&server), &store(), &game(dir.path()))
+            let report = sync_states(&client(&server), &store(), &game(dir.path()), None)
                 .await
                 .unwrap();
             assert_eq!(report, StateReport::default());
+        }
+
+        fn in_channel(mut state: serde_json::Value) -> serde_json::Value {
+            state["channel_id"] = json!("0193a1c2-0000-7000-8000-000000000001");
+            state
+        }
+
+        #[test]
+        fn a_state_romm_named_is_ranked_by_when_it_changed() {
+            let dir = tempfile::tempdir().unwrap();
+            let game = game(dir.path());
+            let mut romms = in_channel(state_json(
+                3,
+                "Zelda [2026-12-06_23-00-00-000].state",
+                "2026-12-06T12:00:00+00:00",
+            ));
+            let ours = state_json(
+                4,
+                "Zelda [2026-12-06_13-00-00-000].state0",
+                "2026-12-06T13:00:01+00:00",
+            );
+            let newest = |states: serde_json::Value| {
+                let remote: Vec<crate::romm::types::RemoteState> =
+                    serde_json::from_value(states).unwrap();
+                game.server_state(&remote, "slot-1").map(|s| s.id)
+            };
+            assert_eq!(newest(json!([romms, ours])), Some(4));
+            romms["updated_at"] = json!("2026-12-06T14:00:00+00:00");
+            assert_eq!(newest(json!([romms, ours])), Some(3));
+        }
+
+        #[tokio::test]
+        async fn saving_over_a_state_romm_holds_uploads_a_new_one() {
+            let server = MockServer::start().await;
+            remote(
+                &server,
+                json!([in_channel(state_json(
+                    3,
+                    "Zelda [2026-11-01_00-00-00].state0",
+                    "t1"
+                ))]),
+            )
+            .await;
+            expect(&server, "PUT", "/api/states/3", 409, 1).await;
+            expect(&server, "PUT", "/api/states/3/file-name", 200, 0).await;
+            expect(&server, "POST", "/api/states/delete", 200, 0).await;
+            Mock::given(method("POST"))
+                .and(path("/api/states"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(state_json(9, "n", "t3")))
+                .expect(1)
+                .mount(&server)
+                .await;
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("slot-1.state"), b"AFTER").unwrap();
+            let store = store();
+            linked(&store, "t1");
+            let report = sync_states(&client(&server), &store, &game(dir.path()), None)
+                .await
+                .unwrap();
+            assert_eq!(report.uploaded, 1);
+            let record = store.lock().unwrap().state_record(5, "slot-1").unwrap();
+            assert_eq!(record.remote_id, Some(9));
+        }
+
+        /// Newer than any file written in a test, so that only the content can tell them apart.
+        const LATER: &str = "2099-01-01T00:00:00+00:00";
+
+        async fn a_state_also_here(server: &MockServer, hash: Option<&str>) {
+            let mut state = state_json(3, "Zelda [2026-11-01_00-00-00].state0", LATER);
+            if let Some(hash) = hash {
+                state["content_hash"] = json!(hash);
+            }
+            remote(server, json!([state])).await;
+        }
+
+        #[tokio::test]
+        async fn a_state_equal_to_romms_is_left_alone() {
+            let server = MockServer::start().await;
+            a_state_also_here(&server, Some(&md5_hex(b"S1"))).await;
+            no_downloads().mount(&server).await;
+            expect(&server, "POST", "/api/states", 200, 0).await;
+            expect(&server, "PUT", "/api/states/3", 200, 0).await;
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("slot-1.state"), b"S1").unwrap();
+            let store = store();
+            let report = sync_states(&client(&server), &store, &game(dir.path()), None)
+                .await
+                .unwrap();
+            assert_eq!(report, StateReport::default());
+            assert_eq!(
+                store.lock().unwrap().state_record(5, "slot-1"),
+                Some(StateRecord {
+                    local_md5: md5_hex(b"S1"),
+                    remote_id: Some(3),
+                    remote_updated_at: Some(LATER.into()),
+                })
+            );
+        }
+
+        #[tokio::test]
+        async fn a_state_without_a_hash_syncs_by_time_as_before() {
+            let server = MockServer::start().await;
+            a_state_also_here(&server, None).await;
+            content(&server, 3, b"S1").await;
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("slot-1.state"), b"S1").unwrap();
+            let report = sync_states(&client(&server), &store(), &game(dir.path()), None)
+                .await
+                .unwrap();
+            assert_eq!(report.downloaded, 1);
+        }
+
+        #[tokio::test]
+        async fn a_state_uploads_without_the_device_when_romm_forgot_it() {
+            use wiremock::matchers::query_param_is_missing;
+            let server = MockServer::start().await;
+            remote(&server, json!([])).await;
+            Mock::given(method("POST"))
+                .and(path("/api/states"))
+                .and(query_param("device_id", "dev"))
+                .respond_with(ResponseTemplate::new(404))
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("POST"))
+                .and(path("/api/states"))
+                .and(query_param_is_missing("device_id"))
+                .respond_with(ResponseTemplate::new(201).set_body_json(state_json(9, "n", "t")))
+                .expect(1)
+                .mount(&server)
+                .await;
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("slot-1.state"), b"S1").unwrap();
+            let report = sync_states(&client(&server), &store(), &game(dir.path()), Some("dev"))
+                .await
+                .unwrap();
+            assert_eq!(report.uploaded, 1);
+        }
+
+        #[tokio::test]
+        async fn states_name_their_device() {
+            let server = MockServer::start().await;
+            remote(&server, json!([])).await;
+            Mock::given(method("POST"))
+                .and(path("/api/states"))
+                .and(query_param("device_id", "dev"))
+                .respond_with(ResponseTemplate::new(201).set_body_json(state_json(9, "n", "t")))
+                .expect(1)
+                .mount(&server)
+                .await;
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("slot-1.state"), b"S1").unwrap();
+            let report = sync_states(&client(&server), &store(), &game(dir.path()), Some("dev"))
+                .await
+                .unwrap();
+            assert_eq!(report.uploaded, 1);
         }
     }
 

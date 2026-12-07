@@ -135,7 +135,7 @@ async fn sync_game(
     let sram = saves::sync_sram(client, device_id, game, last.as_ref()).await?;
     saves::remember_outcome(store, game, &sram);
     if core_version.is_some() {
-        saves::sync_states(client, store, game).await?;
+        saves::sync_states(client, store, game, Some(device_id)).await?;
     }
     Ok(sram)
 }
