@@ -6,6 +6,7 @@ mod avatar;
 mod awake;
 mod azahar_saves;
 mod bios;
+mod channels;
 mod collections;
 mod console_settings;
 mod controllers;

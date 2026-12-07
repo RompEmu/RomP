@@ -699,7 +699,7 @@ fn shares_card(a: &str, b: &str) -> bool {
     a == b || (PSX_CARD_EMULATORS.contains(&a) && PSX_CARD_EMULATORS.contains(&b))
 }
 
-fn owns(emulator: &str, tag: Option<&str>) -> bool {
+pub(crate) fn owns(emulator: &str, tag: Option<&str>) -> bool {
     tag.is_some_and(|t| shares_card(emulator, t))
 }
 
