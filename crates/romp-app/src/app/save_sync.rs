@@ -60,15 +60,16 @@ impl Synced {
     }
 }
 
-pub(super) fn from_channel(outcome: Outcome) -> Synced {
-    match outcome {
+pub(super) fn from_channel(outcome: Outcome) -> Result<Synced, Error> {
+    Ok(match outcome {
         Outcome::InSync => Synced::Sram(SramOutcome::InSync),
         Outcome::Uploaded => Synced::Sram(SramOutcome::Uploaded),
         Outcome::Downloaded => Synced::Sram(SramOutcome::Downloaded { backup: None }),
         Outcome::OldConflict(c) => Synced::Sram(SramOutcome::Conflict(c)),
         Outcome::Conflict(c) => Synced::Channel(c),
         Outcome::Unreadable => Synced::Unreadable,
-    }
+        Outcome::UnknownFile => return Err(Error::Status(404)),
+    })
 }
 
 pub(super) fn unreadable_text() -> String {
@@ -263,6 +264,34 @@ pub(super) async fn with_channel_file(
     Ok(game)
 }
 
+/// Runs `run` on `game` with its channel file, and once more if RomM knows no file by that id
+/// but the game's detail now names another, as after RomM rescanned the game.
+pub(super) async fn on_channel_file<E, F, Fut>(
+    client: &Client,
+    store: &Mutex<Store>,
+    game: &GameSaves,
+    run: F,
+) -> Result<Outcome, E>
+where
+    E: From<Error>,
+    F: Fn(GameSaves) -> Fut,
+    Fut: std::future::Future<Output = Result<Outcome, E>>,
+{
+    let mut game = with_channel_file(client, store, game).await?;
+    let outcome = run(game.clone()).await?;
+    if outcome != Outcome::UnknownFile {
+        return Ok(outcome);
+    }
+    remember_channel_file(store, &client.rom_detail(game.rom_id).await?);
+    let file = channel_file(&store.lock().unwrap(), game.rom_id);
+    if file.as_ref().map(|f| f.id) == game.channel_file_id {
+        return Ok(outcome);
+    }
+    game.channel_file_id = file.as_ref().map(|f| f.id);
+    game.channel_file_name = file.and_then(|f| f.name);
+    run(game).await
+}
+
 async fn channel_sync(
     client: &Client,
     store: &Mutex<Store>,
@@ -270,9 +299,11 @@ async fn channel_sync(
     game: &GameSaves,
     session: Session<'_>,
 ) -> Result<Synced, Error> {
-    let game = with_channel_file(client, store, game).await?;
-    let outcome = channels::sync_channel(client, store, device_id, &game, session).await?;
-    Ok(from_channel(outcome))
+    let outcome = on_channel_file(client, store, game, |game| async move {
+        channels::sync_channel(client, store, device_id, &game, session).await
+    })
+    .await?;
+    from_channel(outcome)
 }
 
 async fn channel_answer(
@@ -284,10 +315,11 @@ async fn channel_answer(
     conflict: &ChannelConflict,
     keep: Keep,
 ) -> Result<Synced, Error> {
-    let game = with_channel_file(client, store, game).await?;
-    let outcome =
-        channels::resolve_channel(client, store, device_id, &game, session, conflict, keep).await?;
-    Ok(from_channel(outcome))
+    let outcome = on_channel_file(client, store, game, |game| async move {
+        channels::resolve_channel(client, store, device_id, &game, session, conflict, keep).await
+    })
+    .await?;
+    from_channel(outcome)
 }
 
 /// The default emulator's key is the one RomP used before a platform had a second emulator.
@@ -1392,6 +1424,96 @@ mod tests {
                     name: Some("Zelda.nes".into())
                 })
             );
+        }
+
+        async fn unknown_file(server: &MockServer, file: &str) {
+            Mock::given(method("GET"))
+                .and(path("/api/channels"))
+                .and(query_param("rom_file_id", file))
+                .respond_with(ResponseTemplate::new(404))
+                .mount(server)
+                .await;
+        }
+
+        fn listed_files(requests: &[wiremock::Request]) -> Vec<String> {
+            requests
+                .iter()
+                .filter(|r| r.url.path() == "/api/channels")
+                .filter_map(|r| {
+                    r.url
+                        .query_pairs()
+                        .find(|(k, _)| k == "rom_file_id")
+                        .map(|(_, v)| v.to_string())
+                })
+                .collect()
+        }
+
+        #[tokio::test]
+        async fn a_file_romm_no_longer_knows_is_read_again_from_the_detail() {
+            let server = MockServer::start().await;
+            unknown_file(&server, "9").await;
+            Mock::given(method("GET"))
+                .and(path("/api/roms/5"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(rom_detail_json()))
+                .expect(1)
+                .mount(&server)
+                .await;
+            listed(&server, snap(3, "nestopia", b"S", &[])).await;
+            let dir = tempfile::tempdir().unwrap();
+            put(dir.path(), SRAM_FILE, b"S");
+            let store = store();
+            held(&store, "nestopia", b"S", &[]);
+            let game = game(dir.path(), "nestopia", Some(9));
+            let client = client(&server);
+            let result = sync_game(&client, &store, "dev", &game, Some(true), session(None)).await;
+            assert_eq!(result.unwrap(), Synced::Sram(SramOutcome::InSync));
+            let requests = server.received_requests().await.unwrap();
+            assert_eq!(listed_files(&requests), ["9", "7"]);
+            assert_eq!(channel_file(&store.lock().unwrap(), 5).map(|f| f.id), Some(7));
+        }
+
+        #[tokio::test]
+        async fn a_file_the_detail_still_names_is_not_tried_again() {
+            let server = MockServer::start().await;
+            unknown_file(&server, "7").await;
+            Mock::given(method("GET"))
+                .and(path("/api/roms/5"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(rom_detail_json()))
+                .expect(1)
+                .mount(&server)
+                .await;
+            let dir = tempfile::tempdir().unwrap();
+            put(dir.path(), SRAM_FILE, b"S");
+            let store = store();
+            held(&store, "nestopia", b"S", &[]);
+            let game = game(dir.path(), "nestopia", Some(7));
+            let client = client(&server);
+            let result = sync_game(&client, &store, "dev", &game, Some(true), session(None)).await;
+            assert!(matches!(result, Err(Error::Status(404))), "{result:?}");
+            let requests = server.received_requests().await.unwrap();
+            assert_eq!(listed_files(&requests), ["7"]);
+        }
+
+        #[tokio::test]
+        async fn a_refused_push_never_reads_the_detail_again() {
+            let server = MockServer::start().await;
+            listed(&server, snap(3, "nestopia", b"S", &[])).await;
+            Mock::given(method("POST"))
+                .and(path("/api/snapshots"))
+                .respond_with(ResponseTemplate::new(404))
+                .mount(&server)
+                .await;
+            let dir = tempfile::tempdir().unwrap();
+            put(dir.path(), SRAM_FILE, b"S2");
+            let store = store();
+            held(&store, "nestopia", b"S", &[]);
+            let game = game(dir.path(), "nestopia", Some(7));
+            let client = client(&server);
+            let result = sync_game(&client, &store, "dev", &game, Some(true), session(None)).await;
+            assert!(matches!(result, Err(Error::Status(404))), "{result:?}");
+            let paths = paths(&server).await;
+            assert!(!paths.iter().any(|p| p.starts_with("/api/roms")), "{paths:?}");
+            assert_eq!(listed_files(&server.received_requests().await.unwrap()), ["7"]);
         }
 
         fn rom_detail_json() -> Value {

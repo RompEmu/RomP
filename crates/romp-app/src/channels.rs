@@ -280,6 +280,8 @@ pub enum Outcome {
     Unreadable,
     /// The old sync's save conflict, asked with the old prompt before the channel is touched.
     OldConflict(crate::saves::SramConflict),
+    /// RomM knows no file by `channel_file_id`, as when it was kept from another server.
+    UnknownFile,
 }
 
 /// RomM refuses a part whose bytes do not hash to the manifest's value (`_store_part` in
@@ -893,6 +895,13 @@ fn channel_file_id(game: &GameSaves) -> Result<i64, Error> {
     })
 }
 
+/// The channel listing's answer for a file RomM does not have. It is also its answer for an
+/// unknown device, which a fresh detail tells apart by naming the same file. A push's 404 is not
+/// read this way: it also means a pruned parent or a missing channel, and its reply is not kept.
+fn unknown_file(e: &Error) -> bool {
+    matches!(e, Error::Status(404))
+}
+
 /// What one sync or answer works on.
 struct Run<'a> {
     client: &'a Client,
@@ -928,7 +937,10 @@ pub async fn sync_channel(
     }
     let mut read_again = false;
     loop {
-        let target = find_channel(client, device_id, game, run.file_id).await?;
+        let target = match find_channel(client, device_id, game, run.file_id).await {
+            Err(e) if unknown_file(&e) => return Ok(Outcome::UnknownFile),
+            found => found?,
+        };
         let record = load_record(store, game, &target.id);
         if !record.adopted && !old_synced {
             // The record was for another channel, so this one has not been adopted yet.
@@ -1131,7 +1143,10 @@ pub async fn resolve_channel(
         session,
         file_id: channel_file_id(game)?,
     };
-    let target = find_channel(client, device_id, game, run.file_id).await?;
+    let target = match find_channel(client, device_id, game, run.file_id).await {
+        Err(e) if unknown_file(&e) => return Ok(Outcome::UnknownFile),
+        found => found?,
+    };
     let mut record = load_record(store, game, &target.id);
     let local = Local::read(game)?;
     let decision = decision_for(game, &target, &record, &local.content());

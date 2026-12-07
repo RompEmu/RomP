@@ -132,6 +132,9 @@ pub(super) fn restore_status(result: &Result<Outcome, RestoreError>) -> String {
             "The save here and the one on RomM differ. You'll be asked which to keep next time you play."
         ),
         Ok(Outcome::Unreadable) => unreadable_text(),
+        Ok(Outcome::UnknownFile) => {
+            tr!("Couldn't go back to that save: {e}.", e = Error::Status(404))
+        }
         Err(RestoreError::Refused(refusal)) => match refusal {
             // Only a running game has a session, and it would write the save over the one brought back.
             Refusal::HardcoreSession => tr!("Close the running game first."),
@@ -278,23 +281,25 @@ impl Controller {
         let version = store.lock().unwrap().get(&version_key(&game));
         let token = self.syncs.borrow_mut().begin(rom_id, detail.title.clone());
         self.shared.rt.spawn(async move {
-            let result = async {
-                let game = super::save_sync::with_channel_file(&client, &store, &game).await?;
-                let session = Session {
-                    hardcore: false,
-                    core_version: version.as_deref(),
-                };
-                channels::restore(
-                    &client,
-                    &store,
-                    &device,
-                    &game,
-                    session,
-                    &channel_id,
-                    snapshot_id,
-                )
-                .await
-            }
+            let session = Session {
+                hardcore: false,
+                core_version: version.as_deref(),
+            };
+            let result = super::save_sync::on_channel_file(&client, &store, &game, |game| {
+                let (client, store, device, channel_id) = (&client, &store, &device, &channel_id);
+                async move {
+                    channels::restore(
+                        client,
+                        store,
+                        device,
+                        &game,
+                        session,
+                        channel_id,
+                        snapshot_id,
+                    )
+                    .await
+                }
+            })
             .await;
             if let Err(e) = &result {
                 tracing::warn!("going back to snapshot {snapshot_id} of {rom_id}: {e:?}");
