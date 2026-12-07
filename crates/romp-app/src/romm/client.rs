@@ -338,6 +338,8 @@ impl Client {
             ("order_dir", "asc".to_string()),
             ("with_char_index", "false".to_string()),
             ("with_filter_values", "false".to_string()),
+            // RomM 5.5 leaves each provider's raw metadata out of the list; RomP reads only the merged fields.
+            ("with_provider_metadata", "false".to_string()),
             ("with_rom_id_index", "false".to_string()),
         ];
         if let Some(since) = updated_after {
@@ -354,6 +356,7 @@ impl Client {
             ("order_by", "id".to_string()),
             ("with_char_index", "false".to_string()),
             ("with_filter_values", "false".to_string()),
+            ("with_provider_metadata", "false".to_string()),
             ("with_rom_id_index", "false".to_string()),
         ];
         self.get_json("/api/roms", &query).await
@@ -366,6 +369,7 @@ impl Client {
             ("order_by", "id".to_string()),
             ("with_char_index", "false".to_string()),
             ("with_filter_values", "false".to_string()),
+            ("with_provider_metadata", "false".to_string()),
             ("with_rom_id_index", "false".to_string()),
         ];
         for status in ["now_playing", "backlogged"]
@@ -403,6 +407,7 @@ impl Client {
             ("limit", "1".to_string()),
             ("with_char_index", "false".to_string()),
             ("with_filter_values", "false".to_string()),
+            ("with_provider_metadata", "false".to_string()),
         ];
         let index: Index = self.get_json("/api/roms", &query).await?;
         Ok(index.rom_id_index)
@@ -1210,6 +1215,7 @@ pub(crate) mod tests {
             .and(query_param("order_dir", "asc"))
             .and(query_param("with_char_index", "false"))
             .and(query_param("with_filter_values", "false"))
+            .and(query_param("with_provider_metadata", "false"))
             .and(query_param("with_rom_id_index", "false"))
             .and(query_param("updated_after", "2026-09-25T09:38:20+00:00"))
             .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({

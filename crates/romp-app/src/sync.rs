@@ -346,6 +346,7 @@ mod tests {
         ] {
             Mock::given(method("GET"))
                 .and(path("/api/roms"))
+                .and(query_param("with_provider_metadata", "false"))
                 .and(query_param("offset", offset))
                 .and(query_param_is_missing("updated_after"))
                 .respond_with(page(items))
@@ -383,6 +384,7 @@ mod tests {
         };
         Mock::given(method("GET"))
             .and(path("/api/roms"))
+            .and(query_param("with_provider_metadata", "false"))
             .and(query_param("last_played", "true"))
             .and(query_param("offset", "0"))
             .respond_with(page(vec![
@@ -394,6 +396,7 @@ mod tests {
             .await;
         Mock::given(method("GET"))
             .and(path("/api/roms"))
+            .and(query_param("with_provider_metadata", "false"))
             .and(query_param("last_played", "true"))
             .and(query_param("offset", "2"))
             .respond_with(page(vec![played(3, "2026-09-03T00:00:00Z")]))
@@ -426,6 +429,7 @@ mod tests {
         };
         Mock::given(method("GET"))
             .and(path("/api/roms"))
+            .and(query_param("with_provider_metadata", "false"))
             .and(query_param("statuses", "now_playing"))
             .and(query_param("offset", "0"))
             .respond_with(page(vec![
@@ -437,6 +441,7 @@ mod tests {
             .await;
         Mock::given(method("GET"))
             .and(path("/api/roms"))
+            .and(query_param("with_provider_metadata", "false"))
             .and(query_param("statuses", "now_playing"))
             .and(query_param("offset", "2"))
             .respond_with(page(vec![]))
@@ -519,6 +524,7 @@ mod tests {
     async fn mount_picks(server: &MockServer, body: Value) {
         Mock::given(method("GET"))
             .and(path("/api/roms"))
+            .and(query_param("with_provider_metadata", "false"))
             .and(query_param("group_by_meta_id", "true"))
             .respond_with(ResponseTemplate::new(200).set_body_json(body))
             .mount(server)
