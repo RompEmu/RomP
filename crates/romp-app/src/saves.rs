@@ -1043,7 +1043,7 @@ async fn upload_state_from(
     }
 }
 
-/// As `upload_state_from`, for a state RomM already has.
+/// A device RomM has forgotten shouldn't keep a state on RomM from being saved over either.
 async fn update_state_from(
     client: &Client,
     id: i64,
@@ -3938,6 +3938,41 @@ mod tests {
             let dir = tempfile::tempdir().unwrap();
             std::fs::write(dir.path().join("slot-1.state"), b"S1").unwrap();
             let report = sync_states(&client(&server), &store(), &game(dir.path()), Some("dev"))
+                .await
+                .unwrap();
+            assert_eq!(report.uploaded, 1);
+        }
+
+        #[tokio::test]
+        async fn a_state_updates_without_the_device_when_romm_forgot_it() {
+            use wiremock::matchers::query_param_is_missing;
+            let server = MockServer::start().await;
+            remote(
+                &server,
+                json!([state_json(3, "Zelda [2026-11-01_00-00-00].state0", "t1")]),
+            )
+            .await;
+            Mock::given(method("PUT"))
+                .and(path("/api/states/3"))
+                .and(query_param("device_id", "dev"))
+                .respond_with(ResponseTemplate::new(404))
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("PUT"))
+                .and(path("/api/states/3"))
+                .and(query_param_is_missing("device_id"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(state_json(3, "n", "t2")))
+                .expect(1)
+                .mount(&server)
+                .await;
+            expect(&server, "PUT", "/api/states/3/file-name", 200, 1).await;
+            expect(&server, "POST", "/api/states", 200, 0).await;
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("slot-1.state"), b"AFTER").unwrap();
+            let store = store();
+            linked(&store, "t1");
+            let report = sync_states(&client(&server), &store, &game(dir.path()), Some("dev"))
                 .await
                 .unwrap();
             assert_eq!(report.uploaded, 1);
