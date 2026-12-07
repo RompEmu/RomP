@@ -87,9 +87,10 @@ pub enum Row {
 }
 
 // Not the PSP: it draws at several times its screen's resolution, which a pixel grid can't follow.
-const HANDHELDS: [&str; 14] = [
+const HANDHELDS: [&str; 15] = [
     "gb",
     "gbc",
+    "sgb",
     "gba",
     "gamegear",
     "neo-geo-pocket",

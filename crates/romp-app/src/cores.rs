@@ -341,7 +341,7 @@ pub fn is_default_core(slug: &str, core_id: &str) -> bool {
     core_for_platform(slug).is_some_and(|core| core.id == core_id)
 }
 
-const NINTENDO: [&str; 13] = [
+const NINTENDO: [&str; 14] = [
     "nes",
     "famicom",
     "fds",
@@ -350,6 +350,7 @@ const NINTENDO: [&str; 13] = [
     "n64",
     "gb",
     "gbc",
+    "sgb",
     "gba",
     "nds",
     "3ds",
@@ -1415,4 +1416,40 @@ mod tests {
             with_platform_options("amiga", default_options("puae", vulkan_available("puae")));
         assert_eq!(amiga, default_options("puae", vulkan_available("puae")));
     }
+
+    #[test]
+    fn super_game_boy_folders_get_what_the_game_boy_gets() {
+        let same = |slug: &str, other: &str| {
+            assert_eq!(is_nintendo(slug), is_nintendo(other), "{slug} pads");
+            assert_eq!(
+                crate::achievements::console_id(slug),
+                crate::achievements::console_id(other),
+                "{slug} console"
+            );
+            assert_eq!(
+                crate::details::box_aspect(slug),
+                crate::details::box_aspect(other),
+                "{slug} box"
+            );
+            assert_eq!(
+                crate::looks::default_choice(slug),
+                crate::looks::default_choice(other),
+                "{slug} look"
+            );
+            assert_eq!(
+                crate::controllers::buttons(slug),
+                crate::controllers::buttons(other),
+                "{slug} buttons"
+            );
+            assert_eq!(
+                crate::saves::server_saves(&[], slug, "x").other.is_none(),
+                crate::saves::server_saves(&[], other, "x").other.is_none()
+            );
+        };
+        same("sgb", "gb");
+        assert!(is_nintendo("sgb"));
+        assert_eq!(crate::achievements::console_id("sgb"), 4);
+        assert!(crate::saves::adapt_other_save("sgb", vec![1]).is_some());
+    }
+
 }

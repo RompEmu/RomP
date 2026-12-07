@@ -579,9 +579,9 @@ pub fn in_game_save_status(
 
 /// Systems whose in-game saves are the same bytes whichever emulator wrote them: raw save RAM,
 /// or a standard memory card.
-const SAVES_CARRY_OVER: [&str; 13] = [
-    "nes", "famicom", "snes", "sfam", "gb", "gbc", "gba", "genesis", "sms", "gamegear", "nds",
-    "psx", "ps2",
+const SAVES_CARRY_OVER: [&str; 14] = [
+    "nes", "famicom", "snes", "sfam", "gb", "gbc", "sgb", "gba", "genesis", "sms", "gamegear",
+    "nds", "psx", "ps2",
 ];
 const PS1_CARD_BYTES: usize = 131_072;
 const PS2_CARD_BYTES: usize = 8_650_752;

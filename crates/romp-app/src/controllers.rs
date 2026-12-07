@@ -26,7 +26,7 @@ pub fn buttons(console: &str) -> Vec<(u32, &'static str)> {
     ];
     let mut list = dpad.to_vec();
     match console {
-        "nes" | "famicom" | "gb" | "gbc" => return NES_PAD.to_vec(),
+        "nes" | "famicom" | "gb" | "gbc" | "sgb" => return NES_PAD.to_vec(),
         // Nestopia reads these from L and R on a Disk System game
         // (poll_fds_buttons in its libretro.cpp); R moves on to the next disk.
         "fds" => {

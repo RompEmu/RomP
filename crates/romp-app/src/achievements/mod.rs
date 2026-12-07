@@ -14,7 +14,7 @@ const CONSOLES: &[(&[&str], u32)] = &[
     (&["genesis"], 1),
     (&["n64"], 2),
     (&["snes", "sfam"], 3),
-    (&["gb"], 4),
+    (&["gb", "sgb"], 4),
     (&["gba"], 5),
     (&["gbc"], 6),
     (&["nes", "famicom"], 7),
