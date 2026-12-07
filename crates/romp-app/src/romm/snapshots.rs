@@ -238,8 +238,6 @@ impl Client {
         }
     }
 
-    // The History section on a game's page calls this (plan Task 9).
-    #[allow(dead_code)]
     pub async fn pin_snapshot(&self, id: i64, pinned: bool) -> Result<Snapshot, Error> {
         let resp = self
             .send(

@@ -1016,3 +1016,11 @@ msgstr ""
 #: crates/romp-app/ui/slots.slint
 msgid "Restore"
 msgstr ""
+
+#: crates/romp-app/ui/slots.slint
+msgid "Unpin"
+msgstr ""
+
+#: crates/romp-app/ui/slots.slint
+msgid "Pin"
+msgstr ""

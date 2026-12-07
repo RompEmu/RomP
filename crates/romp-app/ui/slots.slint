@@ -36,6 +36,7 @@ export component HistoryItem inherits Row {
     in property <HistoryEntry> entry;
     in property <bool> enabled: true;
     callback restore();
+    callback pin(bool);
     alignment: start;
     spacing: 12px;
     padding-top: 6px;
@@ -64,10 +65,16 @@ export component HistoryItem inherits Row {
         color: Theme.text-muted;
         overflow: elide;
     }
+    // Hidden rather than left out, so every row's Pin lines up.
     Button {
         text: @tr("Restore");
         visible: !root.entry.current;
         enabled: root.enabled && !root.entry.current;
         clicked => { root.restore(); }
+    }
+    Button {
+        text: root.entry.pinned ? @tr("Unpin") : @tr("Pin");
+        enabled: root.enabled;
+        clicked => { root.pin(!root.entry.pinned); }
     }
 }

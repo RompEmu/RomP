@@ -1718,6 +1718,7 @@ component GamePage inherits FocusScope {
     in property <[HistoryEntry]> history;
     in property <string> history-note;
     callback restore-snapshot(int);
+    callback pin-snapshot(int, bool);
     in property <[AchievementRow]> achievements;
     in property <string> achievements-summary;
     in property <int> achievements-hidden;
@@ -2156,6 +2157,7 @@ component GamePage inherits FocusScope {
                             entry: entry;
                             enabled: !root.busy;
                             restore => { root.restore-snapshot(entry.id); }
+                            pin(pinned) => { root.pin-snapshot(entry.id, pinned); }
                         }
                     }
                 }
@@ -3532,6 +3534,7 @@ export component AppWindow inherits Window {
     in property <[HistoryEntry]> game-history;
     in property <string> game-history-note;
     callback restore-snapshot(int);
+    callback pin-snapshot(int, bool);
     callback play-slot(int);
     callback delete-slot(int);
     callback use-other-save();
@@ -3812,6 +3815,7 @@ export component AppWindow inherits Window {
             history: root.game-history;
             history-note: root.game-history-note;
             restore-snapshot(id) => { root.restore-snapshot(id); }
+            pin-snapshot(id, pinned) => { root.pin-snapshot(id, pinned); }
             use-other-save => { root.use-other-save(); }
             achievements: root.game-achievements;
             achievements-summary: root.game-achievements-summary;

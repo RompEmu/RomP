@@ -95,6 +95,20 @@ async fn listed_rows(
     Ok(channels::history_rows(&snapshots, current, device_id))
 }
 
+/// Pins or unpins a snapshot, then marks its row as RomM now has it.
+pub(super) async fn pin(
+    client: &Client,
+    mut rows: Vec<HistoryRow>,
+    id: i64,
+    pinned: bool,
+) -> Result<Vec<HistoryRow>, Error> {
+    let snapshot = client.pin_snapshot(id, pinned).await?;
+    for row in rows.iter_mut().filter(|r| r.id == id) {
+        row.pinned = snapshot.is_pinned;
+    }
+    Ok(rows)
+}
+
 /// What a game's page says once going back to an earlier save is done.
 pub(super) fn restore_status(result: &Result<Outcome, Error>) -> String {
     match result {
@@ -241,18 +255,57 @@ impl Controller {
             });
         });
     }
+
+    pub(super) fn pin_snapshot(&self, snapshot_id: i32, pinned: bool) {
+        let Some(id) = self.current_game_id() else {
+            return;
+        };
+        let Some((shown, rows)) = self.history.borrow().clone() else {
+            return;
+        };
+        let Some(client) = self.client.borrow().clone().filter(|_| shown == id) else {
+            return;
+        };
+        let snapshot_id = i64::from(snapshot_id);
+        self.shared.rt.spawn(async move {
+            let result = pin(&client, rows, snapshot_id, pinned).await;
+            on_ui(move |c| match result {
+                Ok(answered) => {
+                    // Applied to the rows shown now, which a reload may have replaced meanwhile.
+                    let shown = c.history.borrow().clone();
+                    let pinned = answered
+                        .iter()
+                        .find(|r| r.id == snapshot_id)
+                        .map(|r| r.pinned);
+                    if let (Some(pinned), Some((shown, mut rows))) = (pinned, shown) {
+                        if shown == id && c.current_game_id() == Some(id) {
+                            rows.iter_mut()
+                                .filter(|r| r.id == snapshot_id)
+                                .for_each(|r| r.pinned = pinned);
+                            c.show_history_rows(id, rows, String::new());
+                        }
+                    }
+                }
+                Err(e) => {
+                    tracing::warn!("pinning snapshot {snapshot_id}: {e}");
+                    c.game_status(id, tr!("Couldn't change the pin: {e}.", e));
+                }
+            });
+        });
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::channels::HistoryRow;
     use crate::romm::client::tests::base_of;
     use crate::saves::{GameSaves, SRAM_FILE};
     use crate::store::{ChannelRecord, Store};
     use serde_json::json;
     use std::path::Path;
     use std::sync::Mutex;
-    use wiremock::matchers::{method, path};
+    use wiremock::matchers::{body_json, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     fn game(dir: &Path) -> GameSaves {
@@ -416,5 +469,28 @@ mod tests {
         assert!(!history.note().is_empty());
         assert!(history.rows().is_empty());
         assert!(!History::Offline.note().is_empty());
+    }
+
+    #[tokio::test]
+    async fn pinning_updates_the_row() {
+        let server = MockServer::start().await;
+        Mock::given(method("PATCH"))
+            .and(path("/api/snapshots/3"))
+            .and(body_json(json!({"is_pinned": true})))
+            .respond_with(ResponseTemplate::new(200).set_body_json(snapshot(3, true)))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let row = |id, pinned| HistoryRow {
+            id,
+            when: String::new(),
+            device: String::new(),
+            current: false,
+            pinned,
+            unused: false,
+        };
+        let rows = vec![row(4, false), row(3, false)];
+        let rows = pin(&client(&server), rows, 3, true).await.unwrap();
+        assert_eq!(rows, [row(4, false), row(3, true)]);
     }
 }

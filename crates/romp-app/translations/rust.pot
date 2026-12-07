@@ -280,6 +280,10 @@ msgstr ""
 msgid "Going back to the earlier save…"
 msgstr ""
 
+#: crates/romp-app/src/app/history.rs
+msgid "Couldn't change the pin: {e}."
+msgstr ""
+
 #: crates/romp-app/src/installs.rs
 msgid "{n} more waiting"
 msgid_plural "{n} more waiting"
