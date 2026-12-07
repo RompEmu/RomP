@@ -62,6 +62,7 @@ export component HistoryItem inherits HorizontalLayout {
     callback pin(bool);
     property <string> marks: root.entry.current && root.entry.pinned ? @tr("Current") + " · " + @tr("Pinned")
         : root.entry.current ? @tr("Current")
+        : root.entry.pinned && root.entry.unused ? @tr("Pinned") + " · " + @tr("Not used")
         : root.entry.pinned ? @tr("Pinned")
         : root.entry.unused ? @tr("Not used")
         : "";
