@@ -858,13 +858,14 @@ impl Client {
         Ok(resp.bytes().await.map_err(|_| Error::Unreachable)?.to_vec())
     }
 
-    /// A save as the files `core` reads, which RomM 5.5 converts it to.
+    /// A save as the files `core` reads, which RomM 5.5 converts it to, with the path RomM
+    /// names a single converted file by.
     pub async fn download_save_for_core(
         &self,
         save_id: i64,
         device_id: &str,
         core: &str,
-    ) -> Result<Vec<u8>, Error> {
+    ) -> Result<(Vec<u8>, Option<String>), Error> {
         let resp = self
             .send(
                 self.request(
@@ -878,7 +879,13 @@ impl Client {
                 ]),
             )
             .await?;
-        Ok(resp.bytes().await.map_err(|_| Error::Unreachable)?.to_vec())
+        let save_path = resp
+            .headers()
+            .get("X-Save-Path")
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string);
+        let bytes = resp.bytes().await.map_err(|_| Error::Unreachable)?.to_vec();
+        Ok((bytes, save_path))
     }
 
     pub async fn states(&self, rom_id: i64) -> Result<Vec<RemoteState>, Error> {

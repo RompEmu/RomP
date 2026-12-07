@@ -653,8 +653,13 @@ pub async fn other_save_bytes(
             .download_save_for_core(save_id, device_id, core)
             .await
         {
-            // Several files come zipped, and RomP installs exactly one.
-            Ok(bytes) if !bytes.is_empty() && !bytes.starts_with(ZIP_MAGIC) => {
+            // Several files come zipped, and RomP installs exactly one: the `.srm` its
+            // emulators read. A reply RomM names no file for is the save as stored.
+            Ok((bytes, Some(save_path)))
+                if !bytes.is_empty()
+                    && !bytes.starts_with(ZIP_MAGIC)
+                    && save_path.to_ascii_lowercase().ends_with(".srm") =>
+            {
                 return Ok(Some(bytes));
             }
             Ok(_) | Err(Error::Conflict | Error::Status(400 | 422 | 500 | 503)) => {}
@@ -2597,6 +2602,12 @@ mod tests {
                 .await;
         }
 
+        fn as_file(save_path: &str, bytes: &[u8]) -> ResponseTemplate {
+            ResponseTemplate::new(200)
+                .insert_header("X-Save-Path", save_path)
+                .set_body_bytes(bytes.to_vec())
+        }
+
         async fn plain(server: &MockServer, bytes: &[u8], times: u64) {
             Mock::given(method("GET"))
                 .and(path("/api/saves/8/content"))
@@ -2612,17 +2623,54 @@ mod tests {
         async fn another_emulators_save_comes_converted_from_romm_5_5() {
             let server = MockServer::start().await;
             romm_5_5(&server).await;
-            converted(
-                &server,
-                GBA_CORE,
-                ResponseTemplate::new(200).set_body_bytes(b"converted".to_vec()),
-            )
-            .await;
+            converted(&server, GBA_CORE, as_file("saves/Zelda.srm", b"converted")).await;
             plain(&server, b"plain", 0).await;
             let bytes = other_save_bytes(&client(&server), "dev", "gba", GBA_CORE, 8)
                 .await
                 .unwrap();
             assert_eq!(bytes.as_deref(), Some(&b"converted"[..]));
+        }
+
+        #[tokio::test]
+        async fn a_converted_save_counts_whatever_the_case_of_its_extension() {
+            let server = MockServer::start().await;
+            romm_5_5(&server).await;
+            converted(&server, GBA_CORE, as_file("Zelda.SRM", b"converted")).await;
+            plain(&server, b"plain", 0).await;
+            let bytes = other_save_bytes(&client(&server), "dev", "gba", GBA_CORE, 8)
+                .await
+                .unwrap();
+            assert_eq!(bytes.as_deref(), Some(&b"converted"[..]));
+        }
+
+        #[tokio::test]
+        async fn a_converted_file_this_emulator_doesnt_read_is_fetched_plain() {
+            let server = MockServer::start().await;
+            romm_5_5(&server).await;
+            converted(&server, GBA_CORE, as_file("Zelda.dsv", b"converted")).await;
+            plain(&server, b"plain", 1).await;
+            let bytes = other_save_bytes(&client(&server), "dev", "gba", GBA_CORE, 8)
+                .await
+                .unwrap();
+            assert_eq!(bytes, adapt_other_save("gba", b"plain".to_vec()));
+        }
+
+        /// RomM names every file it converted; one it sends unnamed is the save as stored.
+        #[tokio::test]
+        async fn an_unnamed_reply_is_fetched_plain() {
+            let server = MockServer::start().await;
+            romm_5_5(&server).await;
+            converted(
+                &server,
+                GBA_CORE,
+                ResponseTemplate::new(200).set_body_bytes(b"stored".to_vec()),
+            )
+            .await;
+            plain(&server, b"plain", 1).await;
+            let bytes = other_save_bytes(&client(&server), "dev", "gba", GBA_CORE, 8)
+                .await
+                .unwrap();
+            assert_eq!(bytes, adapt_other_save("gba", b"plain".to_vec()));
         }
 
         #[tokio::test]
@@ -2633,12 +2681,7 @@ mod tests {
             assert_ne!(adapt_other_save("nds", body.clone()), Some(body.clone()));
             let server = MockServer::start().await;
             romm_5_5(&server).await;
-            converted(
-                &server,
-                "melonds",
-                ResponseTemplate::new(200).set_body_bytes(body.clone()),
-            )
-            .await;
+            converted(&server, "melonds", as_file("Zelda.srm", &body)).await;
             plain(&server, b"plain", 0).await;
             let bytes = other_save_bytes(&client(&server), "dev", "nds", "melonds", 8)
                 .await
