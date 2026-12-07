@@ -1452,4 +1452,24 @@ mod tests {
         assert!(crate::saves::adapt_other_save("sgb", vec![1]).is_some());
     }
 
+    #[test]
+    fn flycast_arcade_folders_get_what_arcade_gets() {
+        for slug in crate::bios::FLYCAST_ARCADE {
+            assert_eq!(
+                core_for_platform(slug).map(|c| c.id),
+                Some("flycast"),
+                "{slug}"
+            );
+            assert_eq!(
+                crate::looks::default_choice(slug),
+                crate::looks::default_choice("arcade"),
+                "{slug} look"
+            );
+            assert_eq!(
+                crate::details::box_aspect(slug),
+                crate::details::box_aspect("arcade"),
+                "{slug} box"
+            );
+        }
+    }
 }

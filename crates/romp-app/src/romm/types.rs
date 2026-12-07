@@ -426,6 +426,7 @@ pub struct RemoteState {
     #[serde(default)]
     pub channel_id: Option<String>,
     #[serde(default)]
+    /// RomM 5.5's MD5 of the state's bytes; absent on older servers.
     pub content_hash: Option<String>,
 }
 
@@ -459,6 +460,8 @@ pub(crate) fn rom(id: i64, platform_id: i64, name: &str, updated_at: &str) -> Ro
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn a_state_reads_its_channel_and_hash_from_romm_5_5_and_does_without_before() {
         let new: RemoteState = serde_json::from_value(serde_json::json!({
@@ -479,8 +482,6 @@ mod tests {
         .unwrap();
         assert_eq!((old.channel_id, old.content_hash), (None, None));
     }
-
-    use super::*;
 
     #[test]
     fn a_card_is_the_first_match_in_romms_order() {

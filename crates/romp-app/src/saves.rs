@@ -1109,7 +1109,7 @@ pub async fn sync_states(
             server.filter(|s| s.content_hash.is_some() && s.content_hash == local_md5)
         {
             let same = crate::store::StateRecord {
-                local_md5: srv.content_hash.clone().unwrap_or_default(),
+                local_md5: local_md5.clone().unwrap_or_default(),
                 remote_id: Some(srv.id),
                 remote_updated_at: Some(srv.updated_at.clone()),
             };
@@ -2564,6 +2564,27 @@ mod tests {
                 .await
                 .unwrap();
             assert_eq!(bytes.as_deref(), Some(&b"converted"[..]));
+        }
+
+        #[tokio::test]
+        async fn a_converted_ds_save_is_taken_as_romm_made_it() {
+            let mut body = b"melon save".to_vec();
+            body.extend_from_slice(DESMUME_FOOTER);
+            body.extend_from_slice(b"tail");
+            assert_ne!(adapt_other_save("nds", body.clone()), Some(body.clone()));
+            let server = MockServer::start().await;
+            romm_5_5(&server).await;
+            converted(
+                &server,
+                "melonds",
+                ResponseTemplate::new(200).set_body_bytes(body.clone()),
+            )
+            .await;
+            plain(&server, b"plain", 0).await;
+            let bytes = other_save_bytes(&client(&server), "dev", "nds", "melonds", 8)
+                .await
+                .unwrap();
+            assert_eq!(bytes, Some(body));
         }
 
         #[tokio::test]

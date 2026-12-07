@@ -26,7 +26,8 @@ pub const ARCADE: [&str; 10] = [
     "mame",
     "mame-advmame",
 ];
-/// Arcade folders Flycast plays, whose firmware lives in its dc folder.
+/// Arcade boards Flycast plays, which RomM 5.5 files as platforms of their own rather than under
+/// the FinalBurn Neo and MAME folders.
 pub const FLYCAST_ARCADE: [&str; 4] = ["naomi", "naomi2", "naomigd", "atomiswave"];
 
 static REQUIRED: &[(&str, &[&[&str]])] = &[
