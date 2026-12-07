@@ -255,6 +255,7 @@ pub struct GameSaves {
     pub state_base: String,
     /// The file RomM 5.5 keys this game's channels to, from the game's detail.
     pub channel_file_id: Option<i64>,
+    pub platform_slug: String,
 }
 
 /// The name a file a game was started with gives its saves: the file name without extension,
@@ -628,6 +629,78 @@ pub fn adapt_other_save(platform_slug: &str, bytes: Vec<u8>) -> Option<Vec<u8>> 
         "nds" => Some(without_desmume_footer(&bytes).to_vec()),
         _ => Some(bytes),
     }
+}
+
+/// Whether a PlayStation, PS2 or GameCube save file is a memory card RomM may cut (spec 4a).
+pub fn card_game(platform_slug: &str, save_file: &str) -> bool {
+    let file = save_file.to_ascii_lowercase();
+    match platform_slug {
+        // Both PlayStation cores keep card 1 as the frontend's save RAM.
+        "psx" => save_file == SRAM_FILE,
+        // Play! keeps its cards outside the save folder, so its `game.srm` is not one.
+        "ps2" => file.ends_with(".ps2"),
+        // Dolphin's libretro core keeps its cards under its own User folder, which RomP does
+        // not sync: its `game.srm` is not a card.
+        "ngc" | "gamecube" => file.ends_with(".raw"),
+        _ => false,
+    }
+}
+
+/// Whether bytes are a card of that platform: size and header.
+pub fn is_card(platform_slug: &str, bytes: &[u8]) -> bool {
+    match platform_slug {
+        // A raw card is 16 blocks of 8 KiB whose first frame starts "MC" (sigil's card_ps1.c).
+        "psx" => bytes.len() == PS1_CARD_BYTES && bytes.starts_with(b"MC"),
+        "ps2" => is_ps2_card(bytes),
+        "ngc" | "gamecube" => is_gamecube_card(bytes),
+        _ => false,
+    }
+}
+
+/// The superblock's fields and the size they give, as sigil's card_ps2.c reads them, limited to
+/// the 8, 16, 32 and 64 MB cards with ECC that PCSX2 and ARMSX2 create.
+fn is_ps2_card(bytes: &[u8]) -> bool {
+    const PAGE: usize = 512;
+    const PAGE_WITH_ECC: usize = PAGE + 16;
+    if !bytes.starts_with(b"Sony PS2 Memory Card Format ") || bytes.len() < PAGE {
+        return false;
+    }
+    let le16 = |at: usize| u16::from_le_bytes([bytes[at], bytes[at + 1]]) as usize;
+    let le32 = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+    let (page_len, pages_per_cluster, clusters) = (le16(0x28), le16(0x2A), le32(0x30));
+    let sizes = [1, 2, 4, 8].map(|n| n * PS2_CARD_BYTES);
+    page_len == PAGE
+        && (1..=16).contains(&pages_per_cluster)
+        && clusters.checked_mul(pages_per_cluster * PAGE_WITH_ECC) == Some(bytes.len())
+        && sizes.contains(&bytes.len())
+}
+
+const GC_BLOCK_BYTES: usize = 0x2000;
+
+/// A raw card of 64 to 2048 blocks (Dolphin's 59 to 2043 usable) whose header names that size
+/// in megabits and carries a valid checksum: YAGCD section 12, as sigil's card_gamecube.c reads it.
+fn is_gamecube_card(bytes: &[u8]) -> bool {
+    let blocks = bytes.len() / GC_BLOCK_BYTES;
+    if !bytes.len().is_multiple_of(GC_BLOCK_BYTES)
+        || ![64, 128, 256, 512, 1024, 2048].contains(&blocks)
+    {
+        return false;
+    }
+    let be16 = |at: usize| u16::from_be_bytes([bytes[at], bytes[at + 1]]);
+    let (sum, inverse) = gamecube_checksum(&bytes[..0x1FC]);
+    be16(0x22) as usize * 16 == blocks && be16(0x1FC) == sum && be16(0x1FE) == inverse
+}
+
+/// The SDK's `__CARDCheckSum`: big-endian words summed, and their complements, 0xFFFF kept as 0.
+fn gamecube_checksum(bytes: &[u8]) -> (u16, u16) {
+    let (mut sum, mut inverse) = (0u16, 0u16);
+    for word in bytes.as_chunks::<2>().0 {
+        let word = u16::from_be_bytes(*word);
+        sum = sum.wrapping_add(word);
+        inverse = inverse.wrapping_add(!word);
+    }
+    let kept = |v: u16| if v == 0xFFFF { 0 } else { v };
+    (kept(sum), kept(inverse))
 }
 
 /// Systems whose saves RomM 5.5 converts for the core that reads them.
@@ -1323,6 +1396,7 @@ mod tests {
             states_core: states_core.map(Into::into),
             state_base: "Zelda".into(),
             channel_file_id: None,
+            platform_slug: String::new(),
         }
     }
 
@@ -1339,6 +1413,136 @@ mod tests {
         let outcome = install_download(&game, &vec![2; PS1_CARD_BYTES]).unwrap();
         assert!(matches!(outcome, SramOutcome::Downloaded { .. }));
         assert_eq!(std::fs::read(&card).unwrap(), vec![2; PS1_CARD_BYTES]);
+    }
+
+    #[test]
+    fn card_game_table() {
+        let rows = [
+            ("psx", SRAM_FILE, true),
+            ("psx", "game.sav", false),
+            ("ps2", "Crash.ps2", true),
+            ("ps2", ARMSX2_CARD, true),
+            ("ps2", SRAM_FILE, false),
+            ("ngc", SRAM_FILE, false),
+            ("ngc", "User/GC/MemoryCardA.USA.raw", true),
+            ("gamecube", "User/GC/MemoryCardA.EUR.raw", true),
+            ("wii", SRAM_FILE, false),
+            ("snes", SRAM_FILE, false),
+            ("snes", "Crash.ps2", false),
+        ];
+        for (slug, file, want) in rows {
+            assert_eq!(card_game(slug, file), want, "{slug} {file}");
+        }
+    }
+
+    fn ps1_card() -> Vec<u8> {
+        let mut card = vec![0; 131_072];
+        card[..2].copy_from_slice(b"MC");
+        card
+    }
+
+    /// A PS2 card of `clusters` two-page clusters, pages with their 16 bytes of ECC.
+    fn ps2_card(clusters: u32) -> Vec<u8> {
+        let mut card = vec![0xFF; clusters as usize * 2 * 528];
+        card[..28].copy_from_slice(b"Sony PS2 Memory Card Format ");
+        card[28..35].copy_from_slice(b"1.2.0.0");
+        card[0x28..0x2A].copy_from_slice(&512u16.to_le_bytes());
+        card[0x2A..0x2C].copy_from_slice(&2u16.to_le_bytes());
+        card[0x2C..0x2E].copy_from_slice(&16u16.to_le_bytes());
+        card[0x30..0x34].copy_from_slice(&clusters.to_le_bytes());
+        card
+    }
+
+    fn gamecube_card(blocks: usize) -> Vec<u8> {
+        let mut card = vec![0; blocks * 0x2000];
+        card[0x22..0x24].copy_from_slice(&((blocks / 16) as u16).to_be_bytes());
+        seal_gamecube_header(&mut card);
+        card
+    }
+
+    fn seal_gamecube_header(card: &mut [u8]) {
+        let (sum, inverse) = gamecube_checksum(&card[..0x1FC]);
+        card[0x1FC..0x1FE].copy_from_slice(&sum.to_be_bytes());
+        card[0x1FE..0x200].copy_from_slice(&inverse.to_be_bytes());
+    }
+
+    #[test]
+    fn is_card_table() {
+        let zip = {
+            let mut z = ZIP_MAGIC.to_vec();
+            z.resize(131_072, 0);
+            z
+        };
+        let ps1 = ps1_card();
+        let ps1_no_header = vec![0; 131_072];
+        let ps1_short = ps1_card()[..131_071].to_vec();
+        let ps1_long = [ps1_card(), vec![0]].concat();
+        let ps2_8 = ps2_card(8192);
+        let ps2_16 = ps2_card(16_384);
+        let ps2_32 = ps2_card(32_768);
+        let ps2_64 = ps2_card(65_536);
+        let ps2_short = ps2_8[..ps2_8.len() - 528].to_vec();
+        let ps2_no_ecc = ps2_8[..8_388_608].to_vec();
+        let ps2_wrong_header = {
+            let mut c = ps2_8.clone();
+            c[0] = b's';
+            c
+        };
+        let ps2_odd_size = ps2_card(4096);
+        let ps2_says_16 = {
+            let mut c = ps2_8.clone();
+            c[0x30..0x34].copy_from_slice(&16_384u32.to_le_bytes());
+            c
+        };
+        let gc_59 = gamecube_card(64);
+        let gc_2043 = gamecube_card(2048);
+        let gc_bad_sum = {
+            let mut c = gamecube_card(64);
+            c[0] ^= 1;
+            c
+        };
+        let gc_says_more = {
+            let mut c = gamecube_card(64);
+            c[0x22..0x24].copy_from_slice(&8u16.to_be_bytes());
+            seal_gamecube_header(&mut c);
+            c
+        };
+        let gc_short = gc_59[..gc_59.len() - 1].to_vec();
+        let gc_odd = gamecube_card(96);
+        let rows: Vec<(&str, &str, &[u8], bool)> = vec![
+            ("psx", "card", &ps1, true),
+            ("psx", "empty", &[], false),
+            ("psx", "no header", &ps1_no_header, false),
+            ("psx", "a byte short", &ps1_short, false),
+            ("psx", "a byte long", &ps1_long, false),
+            ("psx", "zip", &zip, false),
+            ("psx", "neutral unit", b"MC-not-a-card", false),
+            ("ps2", "8 MB", &ps2_8, true),
+            ("ps2", "16 MB", &ps2_16, true),
+            ("ps2", "32 MB", &ps2_32, true),
+            ("ps2", "64 MB", &ps2_64, true),
+            ("ps2", "empty", &[], false),
+            ("ps2", "a page short", &ps2_short, false),
+            ("ps2", "without ECC", &ps2_no_ecc, false),
+            ("ps2", "wrong header", &ps2_wrong_header, false),
+            ("ps2", "4 MB", &ps2_odd_size, false),
+            ("ps2", "header says 16 MB", &ps2_says_16, false),
+            ("ps2", "zip", &zip, false),
+            ("ps2", "ps1 card", &ps1, false),
+            ("ngc", "59 blocks", &gc_59, true),
+            ("ngc", "2043 blocks", &gc_2043, true),
+            ("gamecube", "59 blocks", &gc_59, true),
+            ("ngc", "empty", &[], false),
+            ("ngc", "bad checksum", &gc_bad_sum, false),
+            ("ngc", "header says another size", &gc_says_more, false),
+            ("ngc", "a byte short", &gc_short, false),
+            ("ngc", "not a card size", &gc_odd, false),
+            ("ngc", "zip", &zip, false),
+            ("snes", "anything", &ps1, false),
+        ];
+        for (slug, name, bytes, want) in rows {
+            assert_eq!(is_card(slug, bytes), want, "{slug} {name}");
+        }
     }
 
     #[test]
@@ -1580,6 +1784,7 @@ mod tests {
             states_core: None,
             state_base: "Zelda".into(),
             channel_file_id: None,
+            platform_slug: String::new(),
         };
         remember_synced(&store, &game);
         assert_eq!(store.lock().unwrap().in_game_save_record(5, ""), None);
@@ -1896,6 +2101,7 @@ mod tests {
             states_core: None,
             state_base: "Zelda".into(),
             channel_file_id: None,
+            platform_slug: String::new(),
         }
     }
 
@@ -1977,6 +2183,7 @@ mod tests {
             states_core: None,
             state_base: "Zelda".into(),
             channel_file_id: None,
+            platform_slug: String::new(),
         }
     }
 
@@ -2072,6 +2279,7 @@ mod tests {
             states_core: None,
             state_base: "Zelda".into(),
             channel_file_id: None,
+            platform_slug: String::new(),
         };
         assert_eq!(game.remote_sram_name(), "Strike Commander (1993).zip");
     }
@@ -2098,6 +2306,7 @@ mod tests {
             states_core: None,
             state_base: "Zelda".into(),
             channel_file_id: None,
+            platform_slug: String::new(),
         };
         make_save_folder(&card).unwrap();
         assert!(root.path().join("7/pcsx2/memcards").is_dir());
@@ -2137,6 +2346,7 @@ mod tests {
                 states_core: None,
                 state_base: "Zelda".into(),
                 channel_file_id: None,
+                platform_slug: String::new(),
             }
         }
 
@@ -2806,6 +3016,7 @@ mod tests {
                 states_core: None,
                 state_base: "Zelda".into(),
                 channel_file_id: None,
+                platform_slug: String::new(),
             }
         }
 

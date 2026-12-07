@@ -169,6 +169,7 @@ fn saves_for(
             .then(|| core.id.to_string()),
         state_base: crate::saves::state_base(detail.local_path.as_deref(), &detail.title),
         channel_file_id: detail.channel_file_id,
+        platform_slug: detail.platform_slug.clone(),
     }
 }
 
@@ -570,6 +571,7 @@ mod tests {
             states_core: states_core.map(Into::into),
             state_base: "Zelda".into(),
             channel_file_id: None,
+            platform_slug: "psx".into(),
         }
     }
 

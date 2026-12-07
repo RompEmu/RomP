@@ -2,11 +2,25 @@
 #![allow(dead_code)]
 
 use crate::romm::client::{Client, Error};
-use crate::romm::snapshots::{Channel, Manifest, ManifestSave, Part, Pushed, Snapshot};
-use crate::saves::{owns, GameSaves, STATE_SLOTS};
+use crate::romm::snapshots::{
+    Channel, Manifest, ManifestSave, Part, Pushed, Snapshot, SnapshotSave,
+};
+use crate::saves::{card_game, is_card, owns, GameSaves, STATE_SLOTS};
 use crate::store::{ChannelRecord, Store};
 use std::collections::BTreeMap;
 use std::sync::Mutex;
+
+/// RomP's card cores as RomM names them in `core`, with the path under a save root where that
+/// layout keeps the card it merges into (`container_path`). From sigil's layout rows
+/// (`src/save_layout.c`), which RomM resolves `core` against in `adapters/services/sigil_restore.py`.
+/// `{stem}` is the name, less its extension, of the file RomM keys the channel to. Unset, pcsx2's
+/// options give the card every game shares, which is the same card format as RomP's own.
+const CARD_LAYOUTS: [(&str, &str, &str); 4] = [
+    ("mednafen_psx_hw", "mednafen_psx_hw", "{stem}.srm"),
+    ("swanstation", "swanstation", "{stem}.srm"),
+    ("pcsx2", "pcsx2", "Mcd001.ps2"),
+    ("armsx2", "pcsx2", "Mcd001.ps2"),
+];
 
 /// `SAVE_SLOT_MAX_LENGTH` in RomM's `backend/models/assets.py`; the server refuses longer labels.
 const LABEL_MAX_CHARS: usize = 255;
@@ -150,13 +164,23 @@ pub fn another_emulators(current: Option<&Snapshot>, save_emulator: &str, card_g
     let Some(save) = current.and_then(|s| s.save.as_ref()) else {
         return false;
     };
-    if save.format.as_deref() == Some("neutral") && !card_game {
+    if is_neutral(save) && !card_game {
         return true;
     }
     match save.emulator.as_deref().or(save.core.as_deref()) {
         Some(tag) => !owns(save_emulator, Some(tag)),
         None => false,
     }
+}
+
+fn is_neutral(save: &SnapshotSave) -> bool {
+    save.format
+        .as_deref()
+        .is_some_and(|f| f.eq_ignore_ascii_case("neutral"))
+}
+
+fn is_card_game(game: &GameSaves) -> bool {
+    card_game(&game.platform_slug, &game.save_file)
 }
 
 pub fn content_of(snapshot: Option<&Snapshot>, core: &str) -> Content {
@@ -256,7 +280,7 @@ async fn find_channel(
     let first_current = pick_channel(&channels, &first).and_then(|c| c.current.as_ref());
     // Once RomP has its own line it stays there, even if the first channel's save is ours again.
     let label = if pick_channel(&channels, &own_line).is_some()
-        || another_emulators(first_current, &game.save_emulator, false)
+        || another_emulators(first_current, &game.save_emulator, is_card_game(game))
     {
         own_line
     } else {
@@ -399,6 +423,7 @@ enum Taken {
 async fn take(
     client: &Client,
     store: &Mutex<Store>,
+    device_id: &str,
     game: &GameSaves,
     current: &Snapshot,
     items: &[Item],
@@ -411,7 +436,22 @@ async fn take(
         match item {
             Item::Save => {
                 let Some(save) = &current.save else { continue };
-                let bytes = client.download_path(&save.download_path).await?;
+                let bytes = if is_card_game(game) {
+                    match card_from_romm(client, device_id, game, save).await? {
+                        Some(card) => card,
+                        None => {
+                            tracing::warn!(
+                                rom_id = game.rom_id,
+                                save = save.id,
+                                "RomM's save is not a memory card {} can read",
+                                game.emulator
+                            );
+                            return Ok(Taken::Unreadable);
+                        }
+                    }
+                } else {
+                    client.download_path(&save.download_path).await?
+                };
                 if !matches!(
                     crate::saves::install_download(game, &bytes)?,
                     crate::saves::SramOutcome::Downloaded { .. }
@@ -459,6 +499,62 @@ async fn take(
         save_record(store, game, record);
     }
     Ok(Taken::Done)
+}
+
+/// RomM's save for a card game as a card RomP's emulator reads, or None when RomM refused or
+/// sent anything else: a cut card is this game's saves alone, which no emulator reads, and must
+/// never land on the card here.
+async fn card_from_romm(
+    client: &Client,
+    device_id: &str,
+    game: &GameSaves,
+    save: &SnapshotSave,
+) -> Result<Option<Vec<u8>>, Error> {
+    let slug = game.platform_slug.as_str();
+    if !is_neutral(save) {
+        let bytes = client.download_path(&save.download_path).await?;
+        return Ok(is_card(slug, &bytes).then_some(bytes));
+    }
+    let Some((_, core, path)) = CARD_LAYOUTS.iter().find(|(id, ..)| *id == game.emulator) else {
+        return Ok(None);
+    };
+    let path = path.replace("{stem}", &game.state_base);
+    let here = crate::saves::read_save(game)
+        .ok()
+        .filter(|bytes| is_card(slug, bytes));
+    let reply = match here {
+        Some(card) => {
+            client
+                .merge_save_into_card(save.id, core, &path, card, device_id)
+                .await
+        }
+        None => {
+            // Only a single file named as the card is the card; several come zipped.
+            let extension = path
+                .rsplit('.')
+                .next()
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            client
+                .download_save_for_core(save.id, device_id, core)
+                .await
+                .map(|(bytes, named)| match named {
+                    Some(named)
+                        if named
+                            .to_ascii_lowercase()
+                            .ends_with(&format!(".{extension}")) =>
+                    {
+                        bytes
+                    }
+                    _ => Vec::new(),
+                })
+        }
+    };
+    match reply {
+        Ok(bytes) => Ok(is_card(slug, &bytes).then_some(bytes)),
+        Err(Error::Status(_) | Error::Conflict) => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 fn remove(path: &std::path::Path) -> std::io::Result<()> {
@@ -701,7 +797,16 @@ async fn bring_down(
     let took = !decision.take.is_empty();
     if took
         && matches!(
-            take(client, store, game, current, &decision.take, record).await?,
+            take(
+                client,
+                store,
+                device_id,
+                game,
+                current,
+                &decision.take,
+                record
+            )
+            .await?,
             Taken::Unreadable
         )
     {
@@ -1534,6 +1639,7 @@ mod sync_tests {
             states_core: None,
             state_base: "Zelda".into(),
             channel_file_id: Some(7),
+            platform_slug: "nes".into(),
         }
     }
 
@@ -3115,5 +3221,387 @@ mod sync_tests {
         tail.extend_from_slice(&zip);
         assert_eq!(romm_hash(&tail), h(&tail));
         assert_eq!(romm_hash(b"plain"), h(b"plain"));
+    }
+
+    mod cards {
+        use super::*;
+        use wiremock::matchers::body_string_contains;
+
+        const PSX: &str = "swanstation";
+        const UNIT: &[u8] = b"this game's saves alone";
+
+        fn psx_game(dir: &Path) -> GameSaves {
+            GameSaves {
+                emulator: PSX.into(),
+                save_emulator: PSX.into(),
+                platform_slug: "psx".into(),
+                ..game(dir)
+            }
+        }
+
+        fn card(fill: u8) -> Vec<u8> {
+            let mut card = vec![fill; 131_072];
+            card[..2].copy_from_slice(b"MC");
+            card
+        }
+
+        /// A snapshot holding `save` in `format`, as RomM lists a cut card or a whole one.
+        fn card_snap(id: i64, save: &[u8], format: &str) -> Value {
+            json!({
+                "id": id, "kind": "channel", "parent_snapshot_id": null,
+                "channel_id": "c1", "device": null, "is_hardcore": false, "is_pinned": false,
+                "created_at": AT,
+                "save": {"id": 50, "content_hash": h(save), "shape": "SINGLE",
+                    "format": format, "emulator": PSX, "core": PSX,
+                    "download_path": format!("/api/dl/{}", h(save))},
+                "states": {},
+            })
+        }
+
+        fn held_card(
+            store: &Mutex<Store>,
+            snapshot: i64,
+            held: Option<String>,
+            local: Option<String>,
+        ) {
+            let record = ChannelRecord {
+                channel_id: "c1".into(),
+                held_snapshot_id: Some(snapshot),
+                held_save_hash: held,
+                local_save_hash: local,
+                states: BTreeMap::new(),
+                adopted: true,
+            };
+            store
+                .lock()
+                .unwrap()
+                .set_channel_record(5, "", PSX, &record);
+        }
+
+        fn card_record(store: &Mutex<Store>) -> Option<ChannelRecord> {
+            store.lock().unwrap().channel_record(5, "", PSX)
+        }
+
+        async fn card_sync(
+            server: &MockServer,
+            store: &Mutex<Store>,
+            dir: &Path,
+        ) -> Result<Outcome, Error> {
+            sync_channel(
+                &client(server),
+                store,
+                "dev",
+                &psx_game(dir),
+                Session::default(),
+            )
+            .await
+        }
+
+        async fn merge_answers(server: &MockServer, reply: ResponseTemplate) {
+            Mock::given(method("POST"))
+                .and(path("/api/saves/50/content"))
+                .and(query_param("core", PSX))
+                .and(query_param("container_path", "Zelda.srm"))
+                .and(query_param("device_id", "dev"))
+                .and(body_string_contains("name=\"container\""))
+                .respond_with(reply)
+                .expect(1)
+                .mount(server)
+                .await;
+        }
+
+        async fn no_conversion(server: &MockServer) {
+            Mock::given(method("GET"))
+                .and(path("/api/saves/50/content"))
+                .respond_with(ResponseTemplate::new(500))
+                .expect(0)
+                .mount(server)
+                .await;
+        }
+
+        #[tokio::test]
+        async fn a_cut_card_is_recorded_and_left_alone() {
+            let server = MockServer::start().await;
+            let (before, here) = (card(0), card(1));
+            listed(
+                &server,
+                json!([channel(
+                    "c1",
+                    "default",
+                    Some(card_snap(3, &before, "native"))
+                )]),
+            )
+            .await;
+            push_answers(&server, 201, card_snap(4, UNIT, "NEUTRAL")).await;
+            let dir = tempfile::tempdir().unwrap();
+            put(dir.path(), SRAM_FILE, &here);
+            let store = store();
+            held_card(&store, 3, Some(h(&before)), Some(h(&before)));
+            assert_eq!(
+                card_sync(&server, &store, dir.path()).await.unwrap(),
+                Outcome::Uploaded
+            );
+            assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), here);
+            assert!(backups(dir.path()).is_empty());
+            let record = card_record(&store).unwrap();
+            assert_eq!(record.held_snapshot_id, Some(4));
+            assert_eq!(record.held_save_hash, Some(h(UNIT)));
+            assert_eq!(record.local_save_hash, Some(h(&here)));
+
+            // The cut card on RomM is this game's own line, and nothing changed on either side.
+            let server = MockServer::start().await;
+            listed(
+                &server,
+                json!([channel(
+                    "c1",
+                    "default",
+                    Some(card_snap(4, UNIT, "neutral"))
+                )]),
+            )
+            .await;
+            no_push(&server).await;
+            assert_eq!(
+                card_sync(&server, &store, dir.path()).await.unwrap(),
+                Outcome::InSync
+            );
+            assert_eq!(server.received_requests().await.unwrap().len(), 1);
+            assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), here);
+        }
+
+        #[tokio::test]
+        async fn a_neutral_save_is_merged_into_the_card_here() {
+            let server = MockServer::start().await;
+            let (here, merged) = (card(1), card(2));
+            listed(
+                &server,
+                json!([channel(
+                    "c1",
+                    "default",
+                    Some(card_snap(4, UNIT, "neutral"))
+                )]),
+            )
+            .await;
+            merge_answers(
+                &server,
+                ResponseTemplate::new(200)
+                    .set_body_bytes(merged.clone())
+                    .insert_header("X-Save-Path", "Zelda.srm"),
+            )
+            .await;
+            serves(&server, UNIT, 0).await;
+            no_conversion(&server).await;
+            holds(&server, 4, 1).await;
+            no_push(&server).await;
+            let dir = tempfile::tempdir().unwrap();
+            put(dir.path(), SRAM_FILE, &here);
+            let store = store();
+            held_card(&store, 3, Some(h(&card(0))), Some(h(&here)));
+            assert_eq!(
+                card_sync(&server, &store, dir.path()).await.unwrap(),
+                Outcome::Downloaded
+            );
+            let sent = server.received_requests().await.unwrap();
+            let merge = sent
+                .iter()
+                .find(|r| r.method.as_str() == "POST" && r.url.path() == "/api/saves/50/content")
+                .unwrap();
+            assert!(merge.body.windows(here.len()).any(|w| w == here.as_slice()));
+            assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), merged);
+            assert_eq!(backups(dir.path()), [(SRAM_FILE.to_string(), here)]);
+            let record = card_record(&store).unwrap();
+            assert_eq!(record.held_snapshot_id, Some(4));
+            assert_eq!(record.held_save_hash, Some(h(UNIT)));
+            assert_eq!(record.local_save_hash, Some(h(&merged)));
+
+            let server = MockServer::start().await;
+            listed(
+                &server,
+                json!([channel(
+                    "c1",
+                    "default",
+                    Some(card_snap(4, UNIT, "neutral"))
+                )]),
+            )
+            .await;
+            no_push(&server).await;
+            assert_eq!(
+                card_sync(&server, &store, dir.path()).await.unwrap(),
+                Outcome::InSync
+            );
+            assert_eq!(server.received_requests().await.unwrap().len(), 1);
+        }
+
+        #[tokio::test]
+        async fn a_neutral_save_with_no_card_here_is_asked_for_converted() {
+            let server = MockServer::start().await;
+            let converted = card(3);
+            listed(
+                &server,
+                json!([channel(
+                    "c1",
+                    "default",
+                    Some(card_snap(4, UNIT, "neutral"))
+                )]),
+            )
+            .await;
+            Mock::given(method("GET"))
+                .and(path("/api/saves/50/content"))
+                .and(query_param("core", PSX))
+                .and(query_param("device_id", "dev"))
+                .respond_with(
+                    ResponseTemplate::new(200)
+                        .set_body_bytes(converted.clone())
+                        .insert_header("X-Save-Path", "Zelda.srm"),
+                )
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("POST"))
+                .and(path("/api/saves/50/content"))
+                .respond_with(ResponseTemplate::new(500))
+                .expect(0)
+                .mount(&server)
+                .await;
+            serves(&server, UNIT, 0).await;
+            holds(&server, 4, 1).await;
+            no_push(&server).await;
+            let dir = tempfile::tempdir().unwrap();
+            let store = store();
+            held_card(&store, 3, None, None);
+            assert_eq!(
+                card_sync(&server, &store, dir.path()).await.unwrap(),
+                Outcome::Downloaded
+            );
+            assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), converted);
+            let record = card_record(&store).unwrap();
+            assert_eq!(record.held_save_hash, Some(h(UNIT)));
+            assert_eq!(record.local_save_hash, Some(h(&converted)));
+        }
+
+        /// RomM's answer to a merge or a conversion, and whether it carries a single file's path.
+        async fn never_written(reply: Vec<u8>, card_here: bool) {
+            let server = MockServer::start().await;
+            let here = card(1);
+            listed(
+                &server,
+                json!([channel(
+                    "c1",
+                    "default",
+                    Some(card_snap(4, UNIT, "neutral"))
+                )]),
+            )
+            .await;
+            Mock::given(path("/api/saves/50/content"))
+                .respond_with(
+                    ResponseTemplate::new(200)
+                        .set_body_bytes(reply.clone())
+                        .insert_header("X-Save-Path", "Zelda.srm"),
+                )
+                .expect(1)
+                .mount(&server)
+                .await;
+            holds(&server, 4, 0).await;
+            no_push(&server).await;
+            let dir = tempfile::tempdir().unwrap();
+            if card_here {
+                put(dir.path(), SRAM_FILE, &here);
+            }
+            let store = store();
+            let local = card_here.then(|| h(&here));
+            held_card(&store, 3, Some(h(&card(0))), local);
+            let before = card_record(&store);
+            assert_eq!(
+                card_sync(&server, &store, dir.path()).await.unwrap(),
+                Outcome::Unreadable,
+                "{} bytes, card here {card_here}",
+                reply.len()
+            );
+            assert_eq!(read(dir.path(), SRAM_FILE), card_here.then_some(here));
+            assert!(backups(dir.path()).is_empty());
+            assert_eq!(card_record(&store), before);
+        }
+
+        #[tokio::test]
+        async fn a_reply_that_is_not_a_card_is_never_written() {
+            let mut zip = b"PK\x03\x04".to_vec();
+            zip.resize(131_072, 0);
+            let mut no_header = card(4);
+            no_header[..2].copy_from_slice(b"XX");
+            for card_here in [true, false] {
+                never_written(UNIT.to_vec(), card_here).await;
+                never_written(Vec::new(), card_here).await;
+                never_written(card(4)[..131_071].to_vec(), card_here).await;
+                never_written(zip.clone(), card_here).await;
+                never_written(no_header.clone(), card_here).await;
+            }
+        }
+
+        #[tokio::test]
+        async fn a_native_save_that_is_not_a_card_is_never_written() {
+            let server = MockServer::start().await;
+            let here = card(1);
+            let mut wrong = card(5);
+            wrong[..2].copy_from_slice(b"XX");
+            listed(
+                &server,
+                json!([channel(
+                    "c1",
+                    "default",
+                    Some(card_snap(4, &wrong, "native"))
+                )]),
+            )
+            .await;
+            serves(&server, &wrong, 1).await;
+            holds(&server, 4, 0).await;
+            no_push(&server).await;
+            let dir = tempfile::tempdir().unwrap();
+            put(dir.path(), SRAM_FILE, &here);
+            let store = store();
+            held_card(&store, 3, Some(h(&card(0))), Some(h(&here)));
+            let before = card_record(&store);
+            assert_eq!(
+                card_sync(&server, &store, dir.path()).await.unwrap(),
+                Outcome::Unreadable
+            );
+            assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), here);
+            assert!(backups(dir.path()).is_empty());
+            assert_eq!(card_record(&store), before);
+        }
+
+        #[tokio::test]
+        async fn a_refused_merge_leaves_everything() {
+            let server = MockServer::start().await;
+            let here = card(1);
+            listed(
+                &server,
+                json!([channel(
+                    "c1",
+                    "default",
+                    Some(card_snap(4, UNIT, "neutral"))
+                )]),
+            )
+            .await;
+            merge_answers(
+                &server,
+                ResponseTemplate::new(422).set_body_json(json!({"detail": "no"})),
+            )
+            .await;
+            holds(&server, 4, 0).await;
+            no_push(&server).await;
+            let dir = tempfile::tempdir().unwrap();
+            put(dir.path(), SRAM_FILE, &here);
+            // A state made here would go up in the same sync, were the save readable.
+            put(dir.path(), "auto.state", b"A");
+            let store = store();
+            held_card(&store, 3, Some(h(&card(0))), Some(h(&here)));
+            let before = card_record(&store);
+            assert_eq!(
+                card_sync(&server, &store, dir.path()).await.unwrap(),
+                Outcome::Unreadable
+            );
+            assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), here);
+            assert!(backups(dir.path()).is_empty());
+            assert_eq!(card_record(&store), before);
+        }
     }
 }
