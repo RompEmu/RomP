@@ -5,6 +5,7 @@ pub use collections::{CollectionItem, CollectionKind, CollectionRecord};
 use crate::romm::types::{Platform, PlayStatus, Progress, Rom, RomMetadata};
 use crate::versions;
 use rusqlite::{params, Connection};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,6 +78,20 @@ pub struct StateRecord {
 pub struct InGameSaveRecord {
     pub md5: String,
     pub synced_at: i64,
+}
+
+/// What this device holds of a game's RomM channel, so the next sync can tell which side moved.
+// The channel sync uses this; it lands in a later change.
+#[allow(dead_code)]
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ChannelRecord {
+    pub channel_id: String,
+    pub held_snapshot_id: Option<i64>,
+    pub held_save_hash: Option<String>,
+    pub local_save_hash: Option<String>,
+    /// core, then slot, to content hash.
+    pub states: BTreeMap<String, BTreeMap<String, String>>,
+    pub adopted: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -384,6 +399,19 @@ impl Store {
                 "BEGIN;
                  DELETE FROM kv WHERE key LIKE 'file_choices:%';
                  PRAGMA user_version = 18;
+                 COMMIT;",
+            )?;
+        }
+        if version < 19 {
+            conn.execute_batch(
+                "BEGIN;
+                 CREATE TABLE IF NOT EXISTS channel_sync (rom_id INTEGER NOT NULL,
+                   variant TEXT NOT NULL DEFAULT '', emulator TEXT NOT NULL,
+                   channel_id TEXT NOT NULL, held_snapshot_id INTEGER, held_save_hash TEXT,
+                   local_save_hash TEXT, states TEXT NOT NULL DEFAULT '{}',
+                   adopted INTEGER NOT NULL DEFAULT 0,
+                   PRIMARY KEY (rom_id, variant, emulator));
+                 PRAGMA user_version = 19;
                  COMMIT;",
             )?;
         }
@@ -1161,6 +1189,79 @@ impl Store {
             .expect("write in-game save record");
     }
 
+    // The channel sync uses these; they land in a later change.
+    #[allow(dead_code)]
+    pub fn channel_record(
+        &self,
+        rom_id: i64,
+        variant: &str,
+        emulator: &str,
+    ) -> Option<ChannelRecord> {
+        self.conn
+            .query_row(
+                "SELECT channel_id, held_snapshot_id, held_save_hash, local_save_hash, states, adopted
+                 FROM channel_sync WHERE rom_id = ?1 AND variant = ?2 AND emulator = ?3",
+                params![rom_id, variant, emulator],
+                |r| {
+                    let states: String = r.get(4)?;
+                    Ok(ChannelRecord {
+                        channel_id: r.get(0)?,
+                        held_snapshot_id: r.get(1)?,
+                        held_save_hash: r.get(2)?,
+                        local_save_hash: r.get(3)?,
+                        states: serde_json::from_str(&states).unwrap_or_default(),
+                        adopted: r.get::<_, i64>(5)? != 0,
+                    })
+                },
+            )
+            .ok()
+    }
+
+    #[allow(dead_code)]
+    pub fn set_channel_record(
+        &mut self,
+        rom_id: i64,
+        variant: &str,
+        emulator: &str,
+        record: &ChannelRecord,
+    ) {
+        let states = serde_json::to_string(&record.states).expect("encode channel states");
+        self.conn
+            .execute(
+                "INSERT INTO channel_sync (rom_id, variant, emulator, channel_id, held_snapshot_id,
+                   held_save_hash, local_save_hash, states, adopted)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+                 ON CONFLICT(rom_id, variant, emulator) DO UPDATE SET
+                   channel_id = excluded.channel_id,
+                   held_snapshot_id = excluded.held_snapshot_id,
+                   held_save_hash = excluded.held_save_hash,
+                   local_save_hash = excluded.local_save_hash,
+                   states = excluded.states, adopted = excluded.adopted",
+                params![
+                    rom_id,
+                    variant,
+                    emulator,
+                    record.channel_id,
+                    record.held_snapshot_id,
+                    record.held_save_hash,
+                    record.local_save_hash,
+                    states,
+                    i64::from(record.adopted)
+                ],
+            )
+            .expect("write channel record");
+    }
+
+    #[allow(dead_code)]
+    pub fn delete_channel_record(&mut self, rom_id: i64, variant: &str, emulator: &str) {
+        self.conn
+            .execute(
+                "DELETE FROM channel_sync WHERE rom_id = ?1 AND variant = ?2 AND emulator = ?3",
+                params![rom_id, variant, emulator],
+            )
+            .expect("delete channel record");
+    }
+
     pub fn add_pending(&mut self, rom_id: i64) {
         self.conn
             .execute(
@@ -1239,7 +1340,7 @@ impl Store {
     pub fn clear_library(&mut self) {
         self.conn
             .execute_batch(
-                "DELETE FROM games; DELETE FROM platforms; DELETE FROM state_sync; DELETE FROM pending_saves;
+                "DELETE FROM games; DELETE FROM platforms; DELETE FROM state_sync; DELETE FROM channel_sync; DELETE FROM pending_saves;
                  DELETE FROM play_sessions; DELETE FROM recommendations;
                  DELETE FROM pending_screenshots;
                  DELETE FROM collections; DELETE FROM collection_roms; DELETE FROM siblings;
@@ -1997,6 +2098,98 @@ mod tests {
             s.conn.execute_batch("PRAGMA user_version = 16;").unwrap();
         }
         assert!(!Store::open(&path).unwrap().knows_file_choices(5));
+    }
+
+    fn full_channel_record() -> ChannelRecord {
+        let mut states = BTreeMap::new();
+        states.insert(
+            "snes9x".to_string(),
+            BTreeMap::from([
+                ("1".to_string(), "h1".to_string()),
+                ("2".to_string(), "h2".to_string()),
+            ]),
+        );
+        states.insert(
+            "mgba".to_string(),
+            BTreeMap::from([("1".to_string(), "h3".to_string())]),
+        );
+        ChannelRecord {
+            channel_id: "chan-1".into(),
+            held_snapshot_id: Some(42),
+            held_save_hash: Some("sh".into()),
+            local_save_hash: Some("lh".into()),
+            states,
+            adopted: true,
+        }
+    }
+
+    #[test]
+    fn a_channel_record_round_trips() {
+        let mut s = Store::open_in_memory().unwrap();
+        assert_eq!(s.channel_record(7, "", "retroarch"), None);
+        let record = full_channel_record();
+        s.set_channel_record(7, "", "retroarch", &record);
+        assert_eq!(s.channel_record(7, "", "retroarch"), Some(record));
+        let bare = ChannelRecord {
+            channel_id: "c".into(),
+            ..ChannelRecord::default()
+        };
+        s.set_channel_record(7, "", "retroarch", &bare);
+        assert_eq!(s.channel_record(7, "", "retroarch"), Some(bare));
+        s.delete_channel_record(7, "", "retroarch");
+        assert_eq!(s.channel_record(7, "", "retroarch"), None);
+    }
+
+    #[test]
+    fn channel_records_are_kept_apart_by_variant_and_emulator() {
+        let mut s = Store::open_in_memory().unwrap();
+        let a = ChannelRecord {
+            channel_id: "a".into(),
+            ..ChannelRecord::default()
+        };
+        let b = ChannelRecord {
+            channel_id: "b".into(),
+            ..ChannelRecord::default()
+        };
+        let c = ChannelRecord {
+            channel_id: "c".into(),
+            ..ChannelRecord::default()
+        };
+        s.set_channel_record(7, "", "retroarch", &a);
+        s.set_channel_record(7, "Advent", "retroarch", &b);
+        s.set_channel_record(7, "", "dolphin", &c);
+        assert_eq!(s.channel_record(7, "", "retroarch"), Some(a));
+        assert_eq!(s.channel_record(7, "Advent", "retroarch"), Some(b));
+        assert_eq!(s.channel_record(7, "", "dolphin"), Some(c));
+        s.delete_channel_record(7, "Advent", "retroarch");
+        assert!(s.channel_record(7, "", "retroarch").is_some());
+        assert_eq!(s.channel_record(7, "Advent", "retroarch"), None);
+    }
+
+    #[test]
+    fn clear_library_forgets_channel_records() {
+        let mut s = Store::open_in_memory().unwrap();
+        s.set_channel_record(7, "", "retroarch", &full_channel_record());
+        s.clear_library();
+        assert_eq!(s.channel_record(7, "", "retroarch"), None);
+    }
+
+    #[test]
+    fn a_version_18_database_gains_channel_sync() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("v18.db");
+        {
+            let s = Store::open(&path).unwrap();
+            s.conn
+                .execute_batch("DROP TABLE channel_sync; PRAGMA user_version = 18;")
+                .unwrap();
+        }
+        let mut s = Store::open(&path).unwrap();
+        s.set_channel_record(5, "", "retroarch", &full_channel_record());
+        assert_eq!(
+            s.channel_record(5, "", "retroarch"),
+            Some(full_channel_record())
+        );
     }
 
     #[test]
