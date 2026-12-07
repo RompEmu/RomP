@@ -165,7 +165,7 @@ RomP downloads the emulator for each system the first time you play one of its g
 | Sega Master System, Genesis / Mega Drive, Game Gear, Sega CD and SG-1000 | Genesis Plus GX |
 | Sega 32X | PicoDrive |
 | Sega Saturn | Beetle Saturn |
-| Sega Dreamcast | Flycast |
+| Sega Dreamcast, and NAOMI and Atomiswave arcade games | Flycast |
 | SNK Neo Geo CD | NeoCD |
 | SNK Neo Geo Pocket and Pocket Color | Beetle NeoPop |
 | Sony PlayStation | Beetle PSX HW, or SwanStation |
