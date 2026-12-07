@@ -6,6 +6,7 @@ use crate::saves::{card_game, is_card, owns, GameSaves, STATE_SLOTS};
 use crate::store::{ChannelRecord, Store};
 use std::collections::BTreeMap;
 use std::sync::Mutex;
+use tr::tr;
 
 /// How RomM converts a cut card for one of RomP's card cores. From sigil's layout rows
 /// (`src/save_layout.c`), which RomM resolves `core` against in `adapters/services/sigil_restore.py`.
@@ -1256,6 +1257,42 @@ async fn push_branch(
     }
 }
 
+/// One snapshot as the History section on a game's page lists it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HistoryRow {
+    pub id: i64,
+    /// RomM's `created_at` as it came.
+    pub when: String,
+    pub device: String,
+    pub current: bool,
+    pub pinned: bool,
+    /// A branch: a save RomM kept beside the line the channel took.
+    pub unused: bool,
+}
+
+/// Spec section 8, in RomM's order, which is newest first.
+pub fn history_rows(
+    snapshots: &[Snapshot],
+    current_id: Option<i64>,
+    device_id: &str,
+) -> Vec<HistoryRow> {
+    snapshots
+        .iter()
+        .map(|s| HistoryRow {
+            id: s.id,
+            when: s.created_at.clone(),
+            device: match &s.device {
+                Some(d) if d.id.as_deref() == Some(device_id) => tr!("This computer"),
+                Some(d) => d.name.clone().unwrap_or_default(),
+                None => String::new(),
+            },
+            current: Some(s.id) == current_id,
+            pinned: s.is_pinned,
+            unused: s.kind == "branch",
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1570,6 +1607,76 @@ mod tests {
         let own = own_line_label(&long, "mgba");
         assert_eq!(own.chars().count(), LABEL_MAX_CHARS);
         assert!(own.ends_with(" (RomP mgba)"));
+    }
+
+    fn listed_snap(
+        id: i64,
+        kind: &str,
+        device: Option<(&str, Option<&str>)>,
+        pinned: bool,
+    ) -> Snapshot {
+        Snapshot {
+            id,
+            kind: kind.into(),
+            parent_snapshot_id: None,
+            channel_id: Some("c1".into()),
+            device: device.map(|(id, name)| crate::romm::snapshots::DeviceRef {
+                id: Some(id.into()),
+                name: name.map(String::from),
+                client: None,
+                is_own: true,
+            }),
+            is_hardcore: false,
+            is_pinned: pinned,
+            created_at: format!("2026-12-0{id}T10:00:00+00:00"),
+            save: None,
+            states: BTreeMap::new(),
+        }
+    }
+
+    #[test]
+    fn history_rows_table() {
+        let snapshots = [
+            listed_snap(5, "channel", Some(("dev", Some("Mac"))), false),
+            listed_snap(4, "channel", Some(("tv", Some("Living room PC"))), false),
+            listed_snap(3, "channel", Some(("web", None)), true),
+            listed_snap(2, "branch", None, false),
+        ];
+        let rows = history_rows(&snapshots, Some(5), "dev");
+        let row = |id, when: &str, device: &str, current, pinned, unused| HistoryRow {
+            id,
+            when: when.into(),
+            device: device.into(),
+            current,
+            pinned,
+            unused,
+        };
+        assert_eq!(
+            rows,
+            [
+                row(
+                    5,
+                    "2026-12-05T10:00:00+00:00",
+                    "This computer",
+                    true,
+                    false,
+                    false
+                ),
+                row(
+                    4,
+                    "2026-12-04T10:00:00+00:00",
+                    "Living room PC",
+                    false,
+                    false,
+                    false
+                ),
+                row(3, "2026-12-03T10:00:00+00:00", "", false, true, false),
+                row(2, "2026-12-02T10:00:00+00:00", "", false, false, true),
+            ]
+        );
+        assert!(history_rows(&snapshots, None, "dev")
+            .iter()
+            .all(|r| !r.current));
     }
 
     fn snap(emulator: Option<&str>, core: Option<&str>, format: Option<&str>) -> Snapshot {

@@ -244,6 +244,18 @@ msgstr ""
 msgid "Updating {name}…"
 msgstr ""
 
+#: crates/romp-app/src/app/history.rs
+msgid "Save history needs RomM 5.5 or newer."
+msgstr ""
+
+#: crates/romp-app/src/app/history.rs
+msgid "Connect to your server to see this game's save history."
+msgstr ""
+
+#: crates/romp-app/src/app/history.rs
+msgid "Couldn't load this game's save history."
+msgstr ""
+
 #: crates/romp-app/src/installs.rs
 msgid "{n} more waiting"
 msgid_plural "{n} more waiting"
@@ -868,6 +880,10 @@ msgstr ""
 
 #: crates/romp-app/src/bios.rs
 msgid "This game needs BIOS files your server doesn't have: {}. Add them to this platform's firmware in RomM."
+msgstr ""
+
+#: crates/romp-app/src/channels.rs
+msgid "This computer"
 msgstr ""
 
 #: crates/romp-app/src/console_settings.rs

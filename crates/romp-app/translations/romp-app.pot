@@ -400,6 +400,10 @@ msgstr ""
 msgid "Delete"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
+msgid "History"
+msgstr ""
+
 #: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
 msgid "Achievements"
 msgstr ""
@@ -995,4 +999,16 @@ msgstr ""
 
 #: crates/romp-app/ui/slots.slint
 msgid "No picture"
+msgstr ""
+
+#: crates/romp-app/ui/slots.slint
+msgid "Current"
+msgstr ""
+
+#: crates/romp-app/ui/slots.slint
+msgid "Pinned"
+msgstr ""
+
+#: crates/romp-app/ui/slots.slint
+msgid "Not used"
 msgstr ""

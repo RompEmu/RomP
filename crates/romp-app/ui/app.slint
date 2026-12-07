@@ -1,7 +1,7 @@
 import { Locale, Row, Theme } from "theme.slint";
 import { FocusRing, KeyActivator } from "focus.slint";
 import { AchievementItem, AchievementRow } from "achievements.slint";
-import { SlotCard, SlotPicture } from "slots.slint";
+import { HistoryEntry, HistoryItem, SlotCard, SlotPicture } from "slots.slint";
 import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, ProgressIndicator, ScrollView, Slider, Spinner, Switch } from "std-widgets.slint";
 
 export struct SidebarEntry { header: bool, key: string, name: string, initial: string, count: int, icon: image, has-icon: bool, tint: bool, glyph: string, expanded: bool, can-add: bool, editable: bool, note: bool }
@@ -1715,6 +1715,8 @@ component GamePage inherits FocusScope {
     callback play-slot(int);
     callback delete-slot(int);
     callback use-other-save();
+    in property <[HistoryEntry]> history;
+    in property <string> history-note;
     in property <[AchievementRow]> achievements;
     in property <string> achievements-summary;
     in property <int> achievements-hidden;
@@ -2134,6 +2136,23 @@ component GamePage inherits FocusScope {
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+                if root.history.length > 0 || root.history-note != "": VerticalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    SectionTitle { text: @tr("History"); }
+                    if root.history-note != "": Text { horizontal-alignment: Locale.start;
+                        text: root.history-note;
+                        font-size: Theme.font-small;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                    VerticalLayout {
+                        alignment: start;
+                        for entry in root.history: HistoryItem {
+                            entry: entry;
                         }
                     }
                 }
@@ -3507,6 +3526,8 @@ export component AppWindow inherits Window {
     in property <string> game-stats;
     in property <[SlotCard]> game-save-slots;
     in property <bool> game-slots-hardcore;
+    in property <[HistoryEntry]> game-history;
+    in property <string> game-history-note;
     callback play-slot(int);
     callback delete-slot(int);
     callback use-other-save();
@@ -3784,6 +3805,8 @@ export component AppWindow inherits Window {
             slots-hardcore: root.game-slots-hardcore;
             play-slot(slot) => { root.play-slot(slot); }
             delete-slot(slot) => { root.delete-slot(slot); }
+            history: root.game-history;
+            history-note: root.game-history-note;
             use-other-save => { root.use-other-save(); }
             achievements: root.game-achievements;
             achievements-summary: root.game-achievements-summary;

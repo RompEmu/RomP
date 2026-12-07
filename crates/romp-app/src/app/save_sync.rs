@@ -848,6 +848,9 @@ impl Controller {
                     if unreadable {
                         c.game_status(id, unreadable_text());
                     }
+                    if let Some(detail) = c.current_game().filter(|d| d.id == id) {
+                        c.show_history(&detail);
+                    }
                     c.sync_ended(token);
                 });
                 if !go_on {

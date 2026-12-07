@@ -2,6 +2,7 @@ mod achievements;
 mod activity;
 mod collections;
 mod game;
+mod history;
 mod installs;
 mod navigation;
 mod notifications;
@@ -120,6 +121,8 @@ struct Controller {
     pending_launch: RefCell<Option<save_sync::PendingLaunch>>,
     /// The game and another emulator's save its page offers to use.
     other_save: RefCell<Option<(i64, crate::saves::OtherSave)>>,
+    /// The game whose history its page shows, with the rows.
+    history: RefCell<Option<(i64, Vec<crate::channels::HistoryRow>)>>,
     playing: RefCell<Option<crate::store::GameDetail>>,
     syncing_game: Cell<Option<i64>>,
     syncs: RefCell<save_sync::Syncs>,
@@ -272,6 +275,7 @@ pub fn run() -> anyhow::Result<Option<std::path::PathBuf>> {
         download_fraction: Cell::new(0.0),
         pending_launch: RefCell::new(None),
         other_save: RefCell::new(None),
+        history: RefCell::new(None),
         playing: RefCell::new(None),
         syncing_game: Cell::new(None),
         syncs: RefCell::default(),

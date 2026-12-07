@@ -145,8 +145,6 @@ impl Client {
     }
 
     /// The newest `limit` snapshots of a channel; RomM serves at most 100 a page.
-    // The History section on a game's page calls this (plan Task 9).
-    #[allow(dead_code)]
     pub async fn snapshots(&self, channel_id: &str, limit: u32) -> Result<Vec<Snapshot>, Error> {
         self.get_json(
             "/api/snapshots",

@@ -13,6 +13,7 @@ impl Controller {
     /// The game page's saves: the in-game save, where you left off, then every filled slot.
     pub(super) fn show_save_slots(&self, detail: &GameDetail) {
         self.render_save_slots(detail, &ServerSaves::default());
+        self.show_history(detail);
         // The server is asked only when there's no save here, or no record of syncing it.
         let game = self.game_saves(detail);
         let local = game.as_ref().and_then(saves::local_md5);
@@ -238,8 +239,12 @@ impl Controller {
                 tracing::warn!("deleting {}'s save state on RomM: {e}", game.title);
             }
             let base = client.base().clone();
+            let rom_id = game.rom_id;
             on_ui(move |c| {
                 c.heard_channels(&base, channels);
+                if let Some(detail) = c.current_game().filter(|d| d.id == rom_id) {
+                    c.show_history(&detail);
+                }
             });
         });
     }
