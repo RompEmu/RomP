@@ -1048,8 +1048,15 @@ pub async fn sync_states(
                         && deleted.remote_updated_at.as_deref()
                             == Some(srv.updated_at.as_str()) =>
                 {
-                    client.delete_states(&[srv.id]).await?;
-                    true
+                    match client.delete_states(&[srv.id]).await {
+                        // RomM 5.5 keeps a state its web player holds until a new snapshot
+                        // drops it; the record keeps it deleted here until then.
+                        Err(Error::Conflict) => continue,
+                        result => {
+                            result?;
+                            true
+                        }
+                    }
                 }
                 // Saved on another device since, so it comes down below rather than being lost.
                 Some(_) => false,
@@ -3301,6 +3308,35 @@ mod tests {
             assert_eq!(report.uploaded, 1);
             let record = store.lock().unwrap().state_record(5, "slot-1").unwrap();
             assert_eq!(record.remote_id, Some(9));
+        }
+
+        #[tokio::test]
+        async fn a_state_romm_holds_stays_deleted_here() {
+            let server = MockServer::start().await;
+            remote(
+                &server,
+                json!([in_channel(state_json(3, "slot-1.snes9x.1-63.state", "t1"))]),
+            )
+            .await;
+            expect(&server, "POST", "/api/states/delete", 409, 1).await;
+            expect(&server, "POST", "/api/states", 200, 1).await;
+            no_downloads().mount(&server).await;
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("slot-2.state"), b"S2").unwrap();
+            let store = store();
+            store
+                .lock()
+                .unwrap()
+                .set_state_record(5, "slot-1", &deleted_here("t1"));
+            let report = sync_states(&client(&server), &store, &game(dir.path()), None)
+                .await
+                .unwrap();
+            assert_eq!(report.uploaded, 1, "the other slots still sync");
+            assert!(!dir.path().join("slot-1.state").exists());
+            assert_eq!(
+                store.lock().unwrap().state_record(5, "slot-1"),
+                Some(deleted_here("t1"))
+            );
         }
 
         /// Newer than any file written in a test, so that only the content can tell them apart.
