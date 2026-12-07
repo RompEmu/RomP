@@ -245,6 +245,10 @@ msgid "Updating {name}…"
 msgstr ""
 
 #: crates/romp-app/src/app/history.rs
+msgid "No earlier saves yet."
+msgstr ""
+
+#: crates/romp-app/src/app/history.rs
 msgid "Save history needs RomM 5.5 or newer."
 msgstr ""
 
@@ -257,6 +261,10 @@ msgid "Couldn't load this game's save history."
 msgstr ""
 
 #: crates/romp-app/src/app/history.rs
+msgid "The save on RomM was made in hardcore mode, so earlier saves can't be brought back here."
+msgstr ""
+
+#: crates/romp-app/src/app/history.rs
 msgid "Went back to the earlier save. What was here before is kept as a backup."
 msgstr ""
 
@@ -266,6 +274,14 @@ msgstr ""
 
 #: crates/romp-app/src/app/history.rs
 msgid "The save on RomM changed. Try again."
+msgstr ""
+
+#: crates/romp-app/src/app/history.rs
+msgid "This game's history on RomM has changed. Choose the save again."
+msgstr ""
+
+#: crates/romp-app/src/app/history.rs
+msgid "RomM no longer has all of that save."
 msgstr ""
 
 #: crates/romp-app/src/app/history.rs
@@ -1120,6 +1136,22 @@ msgstr ""
 
 #: crates/romp-app/src/details.rs
 msgid "{d} {month} {y}"
+msgstr ""
+
+#: crates/romp-app/src/details.rs
+msgid "Today {time}"
+msgstr ""
+
+#: crates/romp-app/src/details.rs
+msgid "Yesterday {time}"
+msgstr ""
+
+#: crates/romp-app/src/details.rs
+msgid "{d} {month} {time}"
+msgstr ""
+
+#: crates/romp-app/src/details.rs
+msgid "{d} {month} {y} {time}"
 msgstr ""
 
 #: crates/romp-app/src/details.rs

@@ -32,11 +32,17 @@ pub(super) const NOW_PLAYING_KEY: &str = "now-playing";
 pub(super) const BACKLOG_KEY: &str = "backlog";
 
 pub(super) enum DialogAction {
-    Create { add_game: Option<i64> },
+    Create {
+        add_game: Option<i64>,
+    },
     Rename(String),
     Delete(String),
     DeleteState(u8),
-    RestoreSnapshot { rom_id: i64, snapshot_id: i64 },
+    RestoreSnapshot {
+        rom_id: i64,
+        channel_id: String,
+        snapshot_id: i64,
+    },
     PlayUnsynced(Box<super::save_sync::Launch>),
 }
 
@@ -737,8 +743,9 @@ impl Controller {
             DialogAction::DeleteState(slot) => self.delete_state(slot),
             DialogAction::RestoreSnapshot {
                 rom_id,
+                channel_id,
                 snapshot_id,
-            } => self.restore_snapshot(rom_id, snapshot_id),
+            } => self.restore_snapshot(rom_id, channel_id, snapshot_id),
             DialogAction::PlayUnsynced(launch) => {
                 let super::save_sync::Launch {
                     detail,

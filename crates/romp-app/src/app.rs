@@ -122,7 +122,8 @@ struct Controller {
     /// The game and another emulator's save its page offers to use.
     other_save: RefCell<Option<(i64, crate::saves::OtherSave)>>,
     /// The game whose history its page shows, with the rows.
-    history: RefCell<Option<(i64, Vec<crate::channels::HistoryRow>)>>,
+    history: RefCell<Option<(i64, Vec<crate::channels::HistoryRow>, String)>>,
+    history_generation: Cell<u64>,
     playing: RefCell<Option<crate::store::GameDetail>>,
     syncing_game: Cell<Option<i64>>,
     syncs: RefCell<save_sync::Syncs>,
@@ -276,6 +277,7 @@ pub fn run() -> anyhow::Result<Option<std::path::PathBuf>> {
         pending_launch: RefCell::new(None),
         other_save: RefCell::new(None),
         history: RefCell::new(None),
+        history_generation: Cell::new(0),
         playing: RefCell::new(None),
         syncing_game: Cell::new(None),
         syncs: RefCell::default(),

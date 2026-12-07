@@ -1,6 +1,6 @@
 use super::save_sync::{known_or_ask, retry_later, unreadable_text, version_key};
 use super::{on_ui, Controller};
-use crate::channels::{self, HistoryRow, Outcome, Session};
+use crate::channels::{self, HistoryRow, Outcome, Refusal, RestoreError, Session};
 use crate::romm::client::{Client, Error};
 use crate::saves::GameSaves;
 use crate::store::{GameDetail, Store};
@@ -17,7 +17,8 @@ const HISTORY_LIMIT: u32 = 20;
 pub(super) enum History {
     /// Nothing: the game does not sync, or this device is not paired.
     Hidden,
-    Rows(Vec<HistoryRow>),
+    /// With whether the channel's current is hardcore, which nothing may be brought back over.
+    Rows(Vec<HistoryRow>, bool),
     NeedsNewer,
     Offline,
     Failed,
@@ -26,7 +27,10 @@ pub(super) enum History {
 impl History {
     pub(super) fn note(&self) -> String {
         match self {
-            History::Hidden | History::Rows(_) => String::new(),
+            History::Hidden => String::new(),
+            History::Rows(_, true) => hardcore_text(),
+            History::Rows(rows, false) if rows.is_empty() => tr!("No earlier saves yet."),
+            History::Rows(..) => String::new(),
             History::NeedsNewer => tr!("Save history needs RomM 5.5 or newer."),
             History::Offline => tr!("Connect to your server to see this game's save history."),
             History::Failed => tr!("Couldn't load this game's save history."),
@@ -35,7 +39,7 @@ impl History {
 
     pub(super) fn rows(&self) -> &[HistoryRow] {
         match self {
-            History::Rows(rows) => rows,
+            History::Rows(rows, _) => rows,
             _ => &[],
         }
     }
@@ -55,7 +59,7 @@ pub(super) async fn load_history(
         None => History::Failed,
         Some(false) => History::NeedsNewer,
         Some(true) => match listed_rows(client, store, device_id, game).await {
-            Ok(rows) => History::Rows(rows),
+            Ok((rows, hardcore)) => History::Rows(rows, hardcore),
             Err(e) => {
                 tracing::warn!("listing {}'s save history on RomM: {e}", game.title);
                 History::Failed
@@ -65,20 +69,25 @@ pub(super) async fn load_history(
     (channels, history)
 }
 
-/// The recorded channel's snapshots; none before this device has synced the game there.
+fn hardcore_text() -> String {
+    tr!("The save on RomM was made in hardcore mode, so earlier saves can't be brought back here.")
+}
+
+/// The recorded channel's snapshots, and whether its current is hardcore; none before this
+/// device has synced the game there.
 async fn listed_rows(
     client: &Client,
     store: &Mutex<Store>,
     device_id: &str,
     game: &GameSaves,
-) -> Result<Vec<HistoryRow>, Error> {
+) -> Result<(Vec<HistoryRow>, bool), Error> {
     let record = store.lock().unwrap().channel_record(
         game.rom_id,
         game.record_variant(),
         &game.save_emulator,
     );
     let Some(record) = record.filter(|r| r.held_snapshot_id.is_some()) else {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), false));
     };
     let snapshots = client.snapshots(&record.channel_id, HISTORY_LIMIT).await?;
     // The listing does not say which is current; the channel does, and another device may have
@@ -89,10 +98,14 @@ async fn listed_rows(
             .await?
             .into_iter()
             .find(|c| c.id == record.channel_id)
-            .and_then(|c| c.current.map(|s| s.id)),
-        None => record.held_snapshot_id,
+            .and_then(|c| c.current),
+        None => snapshots
+            .iter()
+            .find(|s| Some(s.id) == record.held_snapshot_id)
+            .cloned(),
     };
-    Ok(channels::history_rows(&snapshots, current, device_id))
+    let rows = channels::history_rows(&snapshots, current.as_ref(), &record.channel_id, device_id);
+    Ok((rows, current.is_some_and(|c| c.is_hardcore)))
 }
 
 /// Pins or unpins a snapshot, then marks its row as RomM now has it.
@@ -110,7 +123,7 @@ pub(super) async fn pin(
 }
 
 /// What a game's page says once going back to an earlier save is done.
-pub(super) fn restore_status(result: &Result<Outcome, Error>) -> String {
+pub(super) fn restore_status(result: &Result<Outcome, RestoreError>) -> String {
     match result {
         Ok(Outcome::InSync | Outcome::Uploaded | Outcome::Downloaded) => {
             tr!("Went back to the earlier save. What was here before is kept as a backup.")
@@ -119,28 +132,44 @@ pub(super) fn restore_status(result: &Result<Outcome, Error>) -> String {
             "The save here and the one on RomM differ. You'll be asked which to keep next time you play."
         ),
         Ok(Outcome::Unreadable) => unreadable_text(),
-        Err(Error::Conflict) => tr!("The save on RomM changed. Try again."),
-        Err(e) if retry_later(e) => tr!("Connect to your server to go back to an earlier save."),
-        Err(e) => tr!("Couldn't go back to that save: {e}.", e),
+        Err(RestoreError::Refused(refusal)) => match refusal {
+            // Only a running game has a session, and it would write the save over the one brought back.
+            Refusal::HardcoreSession => tr!("Close the running game first."),
+            Refusal::Moved => tr!("The save on RomM changed. Try again."),
+            Refusal::OtherChannel => {
+                tr!("This game's history on RomM has changed. Choose the save again.")
+            }
+            Refusal::HardcoreCurrent => hardcore_text(),
+            Refusal::Incomplete => tr!("RomM no longer has all of that save."),
+        },
+        Err(RestoreError::Failed(Error::Conflict)) => tr!("The save on RomM changed. Try again."),
+        Err(RestoreError::Failed(e)) if retry_later(e) => {
+            tr!("Connect to your server to go back to an earlier save.")
+        }
+        Err(RestoreError::Failed(e)) => tr!("Couldn't go back to that save: {e}.", e),
     }
 }
 
-fn entry(row: &HistoryRow, now: std::time::SystemTime) -> Option<HistoryEntry> {
+fn entry(row: &HistoryRow, now_ms: i64) -> Option<HistoryEntry> {
+    let Ok(id) = i32::try_from(row.id) else {
+        tracing::warn!(
+            snapshot = row.id,
+            "a snapshot id too large for the page is left out of the history"
+        );
+        return None;
+    };
     let when = crate::sync::parse_iso(&row.when).map_or_else(
         || row.when.clone(),
-        |ms| {
-            let at = std::time::UNIX_EPOCH
-                + std::time::Duration::from_millis(u64::try_from(ms).unwrap_or(0));
-            crate::slots::when(at, now)
-        },
+        |ms| crate::details::day_and_time(ms, now_ms, crate::sync::local_offset(ms / 1000)),
     );
     Some(HistoryEntry {
-        id: i32::try_from(row.id).ok()?,
+        id,
         when: when.into(),
         device: row.device.clone().into(),
         current: row.current,
         pinned: row.pinned,
         unused: row.unused,
+        restorable: row.restorable,
     })
 }
 
@@ -148,9 +177,12 @@ impl Controller {
     /// Loads the game's history on RomM into its page, keeping what is shown until it comes.
     pub(super) fn show_history(&self, detail: &GameDetail) {
         let id = detail.id;
-        if self.history.borrow().as_ref().map(|(shown, _)| *shown) != Some(id) {
+        if self.history.borrow().as_ref().map(|(shown, ..)| *shown) != Some(id) {
             self.render_history(id, History::Hidden);
         }
+        // Each load supersedes the ones before it, whose answers may come back later.
+        let generation = self.history_generation.get() + 1;
+        self.history_generation.set(generation);
         let game = self.game_saves(detail);
         let (Some(client), Some(device), Some(game)) =
             (self.client.borrow().clone(), self.sync_device(), game)
@@ -170,7 +202,7 @@ impl Controller {
             let base = client.base().clone();
             on_ui(move |c| {
                 c.heard_channels(&base, channels);
-                if c.current_game_id() == Some(id) {
+                if c.current_game_id() == Some(id) && c.history_generation.get() == generation {
                     c.render_history(id, history);
                 }
             });
@@ -183,26 +215,38 @@ impl Controller {
 
     fn show_history_rows(&self, id: i64, rows: Vec<HistoryRow>, note: String) {
         if let Some(ui) = self.ui() {
-            let now = std::time::SystemTime::now();
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
             let entries: Vec<HistoryEntry> = rows.iter().filter_map(|r| entry(r, now)).collect();
             ui.set_game_history(ModelRc::new(VecModel::from(entries)));
-            ui.set_game_history_note(note.into());
+            ui.set_game_history_note(note.clone().into());
         }
-        *self.history.borrow_mut() = Some((id, rows));
+        *self.history.borrow_mut() = Some((id, rows, note));
     }
 
     /// Asks first, as going back replaces the save files here.
     pub(super) fn ask_restore_snapshot(&self, snapshot_id: i32) {
-        let Some(detail) = self.current_game() else {
+        let snapshot_id = i64::from(snapshot_id);
+        let shown = self.history.borrow().clone();
+        let Some((rom_id, rows, _)) = shown.filter(|(id, ..)| Some(*id) == self.current_game_id())
+        else {
+            return;
+        };
+        let Some(row) = rows
+            .into_iter()
+            .find(|r| r.id == snapshot_id && r.restorable)
+        else {
             return;
         };
         self.open_dialog(super::collections::DialogAction::RestoreSnapshot {
-            rom_id: detail.id,
-            snapshot_id: i64::from(snapshot_id),
+            rom_id,
+            channel_id: row.channel_id,
+            snapshot_id,
         });
     }
 
-    pub(super) fn restore_snapshot(&self, rom_id: i64, snapshot_id: i64) {
+    pub(super) fn restore_snapshot(&self, rom_id: i64, channel_id: String, snapshot_id: i64) {
         let Some(detail) = self.current_game().filter(|d| d.id == rom_id) else {
             return;
         };
@@ -240,11 +284,20 @@ impl Controller {
                     hardcore: false,
                     core_version: version.as_deref(),
                 };
-                channels::restore(&client, &store, &device, &game, session, snapshot_id).await
+                channels::restore(
+                    &client,
+                    &store,
+                    &device,
+                    &game,
+                    session,
+                    &channel_id,
+                    snapshot_id,
+                )
+                .await
             }
             .await;
             if let Err(e) = &result {
-                tracing::warn!("going back to snapshot {snapshot_id} of {rom_id}: {e}");
+                tracing::warn!("going back to snapshot {snapshot_id} of {rom_id}: {e:?}");
             }
             on_ui(move |c| {
                 c.game_status(rom_id, restore_status(&result));
@@ -260,7 +313,7 @@ impl Controller {
         let Some(id) = self.current_game_id() else {
             return;
         };
-        let Some((shown, rows)) = self.history.borrow().clone() else {
+        let Some((shown, rows, _)) = self.history.borrow().clone() else {
             return;
         };
         let Some(client) = self.client.borrow().clone().filter(|_| shown == id) else {
@@ -277,12 +330,12 @@ impl Controller {
                         .iter()
                         .find(|r| r.id == snapshot_id)
                         .map(|r| r.pinned);
-                    if let (Some(pinned), Some((shown, mut rows))) = (pinned, shown) {
+                    if let (Some(pinned), Some((shown, mut rows, note))) = (pinned, shown) {
                         if shown == id && c.current_game_id() == Some(id) {
                             rows.iter_mut()
                                 .filter(|r| r.id == snapshot_id)
                                 .for_each(|r| r.pinned = pinned);
-                            c.show_history_rows(id, rows, String::new());
+                            c.show_history_rows(id, rows, note);
                         }
                     }
                 }
@@ -430,6 +483,45 @@ mod tests {
         assert_eq!(rows.len(), 2);
         assert!(rows[0].current && !rows[1].current);
         assert!(rows[1].pinned);
+        assert!(rows.iter().all(|r| r.channel_id == "c1"));
+    }
+
+    #[tokio::test]
+    async fn a_hardcore_current_offers_no_restore_and_says_why() {
+        let server = MockServer::start().await;
+        let mut current = snapshot(4, false);
+        current["is_hardcore"] = json!(true);
+        Mock::given(method("GET"))
+            .and(path("/api/channels"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+                {"id": "c1", "label": "default", "is_own": true, "is_hardcore": true,
+                 "rom_file_id": 7, "created_at": "2026-12-07T10:00:00+00:00",
+                 "current": current.clone()}
+            ])))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/snapshots"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(json!([current, snapshot(3, false)])),
+            )
+            .mount(&server)
+            .await;
+        let dir = tempfile::tempdir().unwrap();
+        let (_, history) = load_history(
+            &client(&server),
+            &store_holding_c1(),
+            "dev",
+            &game(dir.path()),
+            Some(true),
+        )
+        .await;
+        assert_eq!(history.rows().len(), 2);
+        assert!(history.rows().iter().all(|r| !r.restorable));
+        assert_eq!(
+            history.note(),
+            "The save on RomM was made in hardcore mode, so earlier saves can't be brought back here."
+        );
     }
 
     #[tokio::test]
@@ -445,7 +537,8 @@ mod tests {
             Some(true),
         )
         .await;
-        assert_eq!(history, History::Rows(Vec::new()));
+        assert_eq!(history.rows(), []);
+        assert_eq!(history.note(), "No earlier saves yet.");
         assert!(paths(&server).await.is_empty());
     }
 
@@ -483,14 +576,36 @@ mod tests {
             .await;
         let row = |id, pinned| HistoryRow {
             id,
+            channel_id: "c1".into(),
             when: String::new(),
             device: String::new(),
             current: false,
             pinned,
             unused: false,
+            restorable: true,
         };
         let rows = vec![row(4, false), row(3, false)];
         let rows = pin(&client(&server), rows, 3, true).await.unwrap();
         assert_eq!(rows, [row(4, false), row(3, true)]);
+    }
+
+    #[test]
+    fn every_refusal_is_said_in_a_sentence() {
+        use crate::channels::{Refusal, RestoreError};
+        let said = |refusal| restore_status(&Err(RestoreError::Refused(refusal)));
+        assert_eq!(
+            said(Refusal::HardcoreCurrent),
+            "The save on RomM was made in hardcore mode, so earlier saves can't be brought back here."
+        );
+        for refusal in [
+            Refusal::HardcoreSession,
+            Refusal::Moved,
+            Refusal::OtherChannel,
+            Refusal::Incomplete,
+        ] {
+            let text = said(refusal);
+            assert!(!text.contains("Couldn't go back"), "{text}");
+            assert!(!text.contains("Try again") || text.starts_with("The save on RomM changed"));
+        }
     }
 }

@@ -80,6 +80,43 @@ pub fn parse_iso(text: &str) -> Option<i64> {
     Some(seconds * 1000 + millis)
 }
 
+/// Seconds east of UTC on this computer's clock at `at_secs`, or 0 when the system can't say.
+#[cfg(unix)]
+// `time_t` and `tm_gmtoff` are 64 bits here but narrower on some targets RomP builds for.
+#[allow(clippy::useless_conversion)]
+pub fn local_offset(at_secs: i64) -> i64 {
+    let at: libc::time_t = at_secs.try_into().unwrap_or(0);
+    // SAFETY: `localtime_r` only writes the `tm` it is given, which lives for the call.
+    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    if unsafe { libc::localtime_r(&at, &mut tm) }.is_null() {
+        return 0;
+    }
+    i64::from(tm.tm_gmtoff)
+}
+
+/// Seconds east of UTC on this computer's clock now; Windows gives the zone's rules, not a
+/// lookup for a past moment, so a save from the other side of a clock change reads an hour off.
+#[cfg(windows)]
+pub fn local_offset(_at_secs: i64) -> i64 {
+    use windows_sys::Win32::System::Time::{GetTimeZoneInformation, TIME_ZONE_INFORMATION};
+    // `TIME_ZONE_ID_DAYLIGHT` in SystemServices, a module RomP has no other use for.
+    const DAYLIGHT: u32 = 2;
+    const INVALID: u32 = u32::MAX;
+    let mut info = TIME_ZONE_INFORMATION::default();
+    // SAFETY: the call only writes the struct it is given.
+    let zone = unsafe { GetTimeZoneInformation(&mut info) };
+    if zone == INVALID {
+        return 0;
+    }
+    let bias = info.Bias
+        + if zone == DAYLIGHT {
+            info.DaylightBias
+        } else {
+            info.StandardBias
+        };
+    -i64::from(bias) * 60
+}
+
 pub(crate) fn civil_from_days(days: i64) -> (i64, u32, u32) {
     let z = days + 719_468;
     let era = z.div_euclid(146_097);

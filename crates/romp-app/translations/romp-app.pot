@@ -1002,18 +1002,6 @@ msgid "No picture"
 msgstr ""
 
 #: crates/romp-app/ui/slots.slint
-msgid "Current"
-msgstr ""
-
-#: crates/romp-app/ui/slots.slint
-msgid "Pinned"
-msgstr ""
-
-#: crates/romp-app/ui/slots.slint
-msgid "Not used"
-msgstr ""
-
-#: crates/romp-app/ui/slots.slint
 msgid "Restore"
 msgstr ""
 
@@ -1023,4 +1011,16 @@ msgstr ""
 
 #: crates/romp-app/ui/slots.slint
 msgid "Pin"
+msgstr ""
+
+#: crates/romp-app/ui/slots.slint
+msgid "Current"
+msgstr ""
+
+#: crates/romp-app/ui/slots.slint
+msgid "Pinned"
+msgstr ""
+
+#: crates/romp-app/ui/slots.slint
+msgid "Not used"
 msgstr ""

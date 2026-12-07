@@ -1261,6 +1261,8 @@ async fn push_branch(
 #[derive(Debug, Clone, PartialEq)]
 pub struct HistoryRow {
     pub id: i64,
+    /// The channel the list was read from, which a restore checks it still syncs with.
+    pub channel_id: String,
     /// RomM's `created_at` as it came.
     pub when: String,
     pub device: String,
@@ -1268,18 +1270,26 @@ pub struct HistoryRow {
     pub pinned: bool,
     /// A branch: a save RomM kept beside the line the channel took.
     pub unused: bool,
+    pub restorable: bool,
 }
 
-/// Spec section 8, in RomM's order, which is newest first.
+/// Spec section 8, in RomM's order, which is newest first. A restore is never a hardcore push and
+/// never approves a downgrade, so a hardcore snapshot is not offered (it holds no states, and
+/// brought back without hardcore it would clear every state here), nor is anything while the
+/// current is hardcore (RomM refuses the downgrade).
 pub fn history_rows(
     snapshots: &[Snapshot],
-    current_id: Option<i64>,
+    current: Option<&Snapshot>,
+    channel_id: &str,
     device_id: &str,
 ) -> Vec<HistoryRow> {
+    let current_id = current.map(|c| c.id);
+    let hardcore_current = current.is_some_and(|c| c.is_hardcore);
     snapshots
         .iter()
         .map(|s| HistoryRow {
             id: s.id,
+            channel_id: channel_id.to_string(),
             when: s.created_at.clone(),
             device: match &s.device {
                 Some(d) if d.id.as_deref() == Some(device_id) => tr!("This computer"),
@@ -1289,26 +1299,52 @@ pub fn history_rows(
             current: Some(s.id) == current_id,
             pinned: s.is_pinned,
             unused: s.kind == "branch",
+            restorable: Some(s.id) != current_id && !s.is_hardcore && !hardcore_current,
         })
         .collect()
+}
+
+/// Why a restore did not go ahead, each said to the player in its own sentence.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Refusal {
+    HardcoreSession,
+    /// Another device pushed between the sync and the restore, or during it.
+    Moved,
+    /// The list was read from a channel this game no longer syncs with.
+    OtherChannel,
+    /// The channel's current is hardcore, which RomM keeps from being replaced without it.
+    HardcoreCurrent,
+    /// RomM no longer holds all of the chosen snapshot.
+    Incomplete,
+}
+
+#[derive(Debug)]
+pub enum RestoreError {
+    Refused(Refusal),
+    Failed(Error),
+}
+
+impl From<Error> for RestoreError {
+    fn from(e: Error) -> Self {
+        RestoreError::Failed(e)
+    }
 }
 
 /// Spec section 8: makes `snapshot_id` the channel's current, then takes it as a sync takes a
 /// change made on RomM, so every file it replaces is backed up first. Only a device that a sync
 /// leaves in step with RomM goes back: anything else comes back as that sync's outcome or error,
-/// with nothing here replaced.
+/// with nothing here replaced. `channel_id` is the channel the snapshot was listed from.
 pub async fn restore(
     client: &Client,
     store: &Mutex<Store>,
     device_id: &str,
     game: &GameSaves,
     session: Session<'_>,
+    channel_id: &str,
     snapshot_id: i64,
-) -> Result<Outcome, Error> {
+) -> Result<Outcome, RestoreError> {
     if session.hardcore {
-        return Err(Error::Decode(
-            "an earlier save is not restored during a hardcore session".into(),
-        ));
+        return Err(RestoreError::Refused(Refusal::HardcoreSession));
     }
     match sync_channel(client, store, device_id, game, session).await? {
         Outcome::InSync | Outcome::Uploaded | Outcome::Downloaded => {}
@@ -1323,8 +1359,11 @@ pub async fn restore(
         .as_ref()
         .filter(|c| record.adopted && record.held_snapshot_id == Some(c.id))
     else {
-        return Err(Error::Conflict);
+        return Err(RestoreError::Refused(Refusal::Moved));
     };
+    if target.id != channel_id {
+        return Err(RestoreError::Refused(Refusal::OtherChannel));
+    }
     let manifest = Manifest {
         rom_file_id: file_id,
         channel_id: target.id.clone(),
@@ -1342,12 +1381,16 @@ pub async fn restore(
         .await?
     {
         Pushed::Created(s) | Pushed::Unchanged(s) => s,
-        Pushed::Branched { .. } | Pushed::HardcoreRefused => return Err(Error::Conflict),
+        Pushed::Branched { .. } => return Err(RestoreError::Refused(Refusal::Moved)),
+        Pushed::HardcoreRefused => return Err(RestoreError::Refused(Refusal::HardcoreCurrent)),
         Pushed::Missing(names) => {
-            return Err(Error::Decode(format!(
-                "RomM lacks {} of that save",
+            tracing::warn!(
+                rom_id = game.rom_id,
+                snapshot_id,
+                "RomM lacks {} of the snapshot to go back to",
                 names.join(", ")
-            )))
+            );
+            return Err(RestoreError::Refused(Refusal::Incomplete));
         }
     };
     let target = Target {
@@ -1718,49 +1761,69 @@ mod tests {
         }
     }
 
+    fn row(id: i64, when: &str, device: &str) -> HistoryRow {
+        HistoryRow {
+            id,
+            channel_id: "c1".into(),
+            when: when.into(),
+            device: device.into(),
+            current: false,
+            pinned: false,
+            unused: false,
+            restorable: true,
+        }
+    }
+
     #[test]
     fn history_rows_table() {
+        let mut hardcore = listed_snap(1, "channel", None, false);
+        hardcore.is_hardcore = true;
         let snapshots = [
             listed_snap(5, "channel", Some(("dev", Some("Mac"))), false),
             listed_snap(4, "channel", Some(("tv", Some("Living room PC"))), false),
             listed_snap(3, "channel", Some(("web", None)), true),
             listed_snap(2, "branch", None, false),
+            hardcore,
         ];
-        let rows = history_rows(&snapshots, Some(5), "dev");
-        let row = |id, when: &str, device: &str, current, pinned, unused| HistoryRow {
-            id,
-            when: when.into(),
-            device: device.into(),
-            current,
-            pinned,
-            unused,
-        };
+        let rows = history_rows(&snapshots, Some(&snapshots[0]), "c1", "dev");
         assert_eq!(
             rows,
             [
-                row(
-                    5,
-                    "2026-12-05T10:00:00+00:00",
-                    "This computer",
-                    true,
-                    false,
-                    false
-                ),
-                row(
-                    4,
-                    "2026-12-04T10:00:00+00:00",
-                    "Living room PC",
-                    false,
-                    false,
-                    false
-                ),
-                row(3, "2026-12-03T10:00:00+00:00", "", false, true, false),
-                row(2, "2026-12-02T10:00:00+00:00", "", false, false, true),
+                HistoryRow {
+                    current: true,
+                    restorable: false,
+                    ..row(5, "2026-12-05T10:00:00+00:00", "This computer")
+                },
+                row(4, "2026-12-04T10:00:00+00:00", "Living room PC"),
+                HistoryRow {
+                    pinned: true,
+                    ..row(3, "2026-12-03T10:00:00+00:00", "")
+                },
+                HistoryRow {
+                    unused: true,
+                    ..row(2, "2026-12-02T10:00:00+00:00", "")
+                },
+                // A hardcore snapshot holds no states; brought back without hardcore it would
+                // clear every state here.
+                HistoryRow {
+                    restorable: false,
+                    ..row(1, "2026-12-01T10:00:00+00:00", "")
+                },
             ]
         );
-        assert!(history_rows(&snapshots, None, "dev")
-            .iter()
-            .all(|r| !r.current));
+        let none = history_rows(&snapshots, None, "c1", "dev");
+        assert!(none.iter().all(|r| !r.current));
+        assert_eq!(none.iter().filter(|r| r.restorable).count(), 4);
+    }
+
+    #[test]
+    fn nothing_is_restorable_under_a_hardcore_current() {
+        let mut current = listed_snap(5, "channel", None, false);
+        current.is_hardcore = true;
+        let snapshots = [current.clone(), listed_snap(4, "channel", None, false)];
+        let rows = history_rows(&snapshots, Some(&current), "c1", "dev");
+        assert!(rows.iter().all(|r| !r.restorable), "{rows:?}");
+        assert!(rows[0].current);
     }
 
     fn snap(emulator: Option<&str>, core: Option<&str>, format: Option<&str>) -> Snapshot {
@@ -3452,13 +3515,14 @@ mod sync_tests {
         store: &Mutex<Store>,
         dir: &Path,
         snapshot_id: i64,
-    ) -> Result<Outcome, Error> {
+    ) -> Result<Outcome, RestoreError> {
         restore(
             &client(server),
             store,
             "dev",
             &game(dir),
             Session::default(),
+            "c1",
             snapshot_id,
         )
         .await
@@ -3549,7 +3613,10 @@ mod sync_tests {
         put(dir.path(), SRAM_FILE, b"S2");
         push_answers(&server, 500, json!({})).await;
         let result = restore_to(&server, &store, dir.path(), 3).await;
-        assert!(matches!(result, Err(Error::Status(500))), "{result:?}");
+        assert!(
+            matches!(result, Err(RestoreError::Failed(Error::Status(500)))),
+            "{result:?}"
+        );
         let sent = pushes(&server).await;
         assert_eq!(sent.len(), 1);
         assert!(sent[0].manifest.get("parent_snapshot_id").is_none());
@@ -3566,31 +3633,51 @@ mod sync_tests {
                 hardcore: true,
                 core_version: None,
             },
+            "c1",
             3,
         )
         .await;
-        assert!(refused.is_err());
+        assert!(
+            matches!(
+                refused,
+                Err(RestoreError::Refused(Refusal::HardcoreSession))
+            ),
+            "{refused:?}"
+        );
         assert_eq!(pushes(&server).await.len(), 1);
     }
 
     #[tokio::test]
     async fn a_restore_the_server_refuses_replaces_nothing() {
         let answers = [
-            (409, json!({"hardcore_downgrade": true})),
+            (
+                409,
+                json!({"hardcore_downgrade": true}),
+                "Refused(HardcoreCurrent)",
+            ),
             (
                 409,
                 json!({"branch": snap(6, Some(b"S0"), &[]), "current": snap(7, Some(b"S9"), &[])}),
+                "Refused(Moved)",
             ),
-            (400, json!({"missing": ["save"]})),
-            (404, json!({"detail": "parent snapshot"})),
+            (400, json!({"missing": ["save"]}), "Refused(Incomplete)"),
+            (
+                404,
+                json!({"detail": "parent snapshot"}),
+                "Failed(Status(404))",
+            ),
         ];
-        for (status, body) in answers {
+        for (status, body, want) in answers {
             let server = MockServer::start().await;
             let (dir, store) = in_sync_at_five(&server).await;
             let before = record(&store);
             push_answers(&server, status, body.clone()).await;
             let result = restore_to(&server, &store, dir.path(), 3).await;
-            assert!(result.is_err(), "{status} {body}: {result:?}");
+            assert_eq!(
+                format!("{:?}", result.unwrap_err()),
+                want,
+                "{status} {body}"
+            );
             assert_eq!(pushes(&server).await.len(), 1, "{status} {body}");
             untouched(dir.path());
             assert_eq!(record(&store), before, "{status} {body}");
@@ -3603,6 +3690,30 @@ mod sync_tests {
                 .count();
             assert_eq!(downloads, 0, "{status} {body}");
         }
+    }
+
+    #[tokio::test]
+    async fn a_restore_from_another_channels_list_is_refused() {
+        let server = MockServer::start().await;
+        let (dir, store) = in_sync_at_five(&server).await;
+        no_push(&server).await;
+        let before = record(&store);
+        let result = restore(
+            &client(&server),
+            &store,
+            "dev",
+            &game(dir.path()),
+            Session::default(),
+            "c0",
+            3,
+        )
+        .await;
+        assert!(
+            matches!(result, Err(RestoreError::Refused(Refusal::OtherChannel))),
+            "{result:?}"
+        );
+        untouched(dir.path());
+        assert_eq!(record(&store), before);
     }
 
     #[test]

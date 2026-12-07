@@ -46,6 +46,28 @@ pub fn release_date(ms: i64) -> Option<String> {
     ))
 }
 
+/// When a save was made, as this computer's clock reads it: "Today 14:02", "Yesterday 09:15",
+/// "3 Dec 19:30", with the year when it isn't this one. `offset` is seconds east of UTC.
+pub fn day_and_time(at_ms: i64, now_ms: i64, offset: i64) -> String {
+    let local = |ms: i64| ms.div_euclid(1000) + offset;
+    let (at, now) = (local(at_ms), local(now_ms));
+    let (day, today) = (at.div_euclid(86_400), now.div_euclid(86_400));
+    let secs = at.rem_euclid(86_400);
+    let time = format!("{:02}:{:02}", secs / 3600, secs % 3600 / 60);
+    let (y, m, d) = crate::sync::civil_from_days(day);
+    let (this_year, _, _) = crate::sync::civil_from_days(today);
+    let month = crate::i18n::translate(MONTHS[m as usize - 1]);
+    if day == today {
+        tr!("Today {time}", time)
+    } else if day + 1 == today {
+        tr!("Yesterday {time}", time)
+    } else if y == this_year {
+        tr!("{d} {month} {time}", d, month, time)
+    } else {
+        tr!("{d} {month} {y} {time}", d, month, y, time)
+    }
+}
+
 pub fn players(count: &str) -> Option<String> {
     match count.trim() {
         "" => None,
@@ -261,6 +283,27 @@ mod tests {
             meta,
             screenshots: Vec::new(),
             version_file: None,
+        }
+    }
+
+    #[test]
+    fn a_save_says_its_day_and_time_on_this_computer() {
+        let at = |iso: &str| crate::sync::parse_iso(iso).unwrap();
+        let now = at("2026-12-07T15:00:00Z");
+        let rows = [
+            ("2026-12-07T14:02:00Z", 0, "Today 14:02"),
+            ("2026-12-07T00:00:00Z", 0, "Today 00:00"),
+            ("2026-12-06T09:15:00Z", 0, "Yesterday 09:15"),
+            ("2026-12-03T19:30:00Z", 0, "3 Dec 19:30"),
+            ("2025-12-03T19:30:00Z", 0, "3 Dec 2025 19:30"),
+            // An hour east of UTC, late on the 6th is just after midnight today.
+            ("2026-12-06T23:30:00Z", 3_600, "Today 00:30"),
+            // Five hours west, early on the 7th is still the evening before.
+            ("2026-12-07T02:00:00Z", -18_000, "Yesterday 21:00"),
+            ("2026-01-01T08:05:00Z", 0, "1 Jan 08:05"),
+        ];
+        for (iso, offset, want) in rows {
+            assert_eq!(day_and_time(at(iso), now, offset), want, "{iso} {offset}");
         }
     }
 

@@ -2153,6 +2153,7 @@ component GamePage inherits FocusScope {
                     }
                     VerticalLayout {
                         alignment: start;
+                        max-width: 720px;
                         for entry in root.history: HistoryItem {
                             entry: entry;
                             enabled: !root.busy;
