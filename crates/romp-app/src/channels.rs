@@ -200,6 +200,8 @@ pub enum Outcome {
     Downloaded,
     Conflict(ChannelConflict),
     Unreadable,
+    /// The old sync's save conflict, asked with the old prompt before the channel is touched.
+    OldConflict(crate::saves::SramConflict),
 }
 
 /// RomM refuses a part whose bytes do not hash to the manifest's value (`_store_part` in
@@ -760,10 +762,27 @@ pub async fn sync_channel(
         session,
         file_id: channel_file_id(game)?,
     };
+    // Before the channel is read, as an upload on the old routes can move its current.
+    let mut old_synced = false;
+    if !adopted(store, game) {
+        if let Some(conflict) = old_sync(&run).await? {
+            return Ok(Outcome::OldConflict(conflict));
+        }
+        old_synced = true;
+    }
     let mut read_again = false;
     loop {
         let target = find_channel(client, device_id, game, run.file_id).await?;
-        match sync_target(&run, &target).await? {
+        let record = load_record(store, game, &target.id);
+        if !record.adopted && !old_synced {
+            // The record was for another channel, so this one has not been adopted yet.
+            if let Some(conflict) = old_sync(&run).await? {
+                return Ok(Outcome::OldConflict(conflict));
+            }
+            old_synced = true;
+            continue;
+        }
+        match sync_target(&run, &target, record).await? {
             Some(outcome) => return Ok(outcome),
             // The channel moved between reading and pushing; RomM kept the push as a branch.
             None if !read_again => read_again = true,
@@ -772,7 +791,42 @@ pub async fn sync_channel(
     }
 }
 
-/// The three-way comparison of what is here with the channel's current and the record.
+fn adopted(store: &Mutex<Store>, game: &GameSaves) -> bool {
+    store
+        .lock()
+        .unwrap()
+        .channel_record(game.rom_id, game.record_variant(), &game.save_emulator)
+        .is_some_and(|r| r.adopted)
+}
+
+/// Spec section 7 step 1, as `sync_game` runs it on a server without channels. The save
+/// conflict it finds, if any, is asked with the old prompt before anything else happens.
+async fn old_sync(run: &Run<'_>) -> Result<Option<crate::saves::SramConflict>, Error> {
+    let Run {
+        client,
+        store,
+        device_id,
+        game,
+        session,
+        ..
+    } = *run;
+    let last = store
+        .lock()
+        .unwrap()
+        .in_game_save_record(game.rom_id, game.record_variant());
+    let sram = crate::saves::sync_sram(client, device_id, game, last.as_ref()).await?;
+    crate::saves::remember_outcome(store, game, &sram);
+    if let crate::saves::SramOutcome::Conflict(conflict) = sram {
+        return Ok(Some(conflict));
+    }
+    if session.core_version.is_some() {
+        crate::saves::sync_states(client, store, game, Some(device_id)).await?;
+    }
+    Ok(None)
+}
+
+/// The decision for a sync: the three-way comparison once the channel is adopted, before that
+/// the adoption's, which has no held record to compare with.
 fn decision_for(
     game: &GameSaves,
     target: &Target,
@@ -780,23 +834,40 @@ fn decision_for(
     here: &Content,
 ) -> Decision {
     let core = game.emulator.as_str();
-    let (held_remote, held_local) = held_contents(record, core);
-    let theirs = theirs_of(target.current.as_ref(), record, core);
-    let decision = decide(&held_remote, &held_local, here, &theirs);
+    let decision = if record.adopted {
+        let (held_remote, held_local) = held_contents(record, core);
+        let theirs = theirs_of(target.current.as_ref(), record, core);
+        decide(&held_remote, &held_local, here, &theirs)
+    } else {
+        decide_adoption(here, &content_of(target.current.as_ref(), core))
+    };
     tracing::info!(
         rom_id = game.rom_id,
         channel = %target.id,
         current = ?target.current.as_ref().map(|c| c.id),
+        adopted = record.adopted,
         ?decision,
         "channel sync"
     );
     decision
 }
 
+/// Marks the channel adopted once a sync or answer on it has gone through.
+fn adopt(store: &Mutex<Store>, game: &GameSaves, record: &mut ChannelRecord, outcome: &Outcome) {
+    if record.adopted || matches!(outcome, Outcome::Conflict(_) | Outcome::OldConflict(_)) {
+        return;
+    }
+    record.adopted = true;
+    save_record(store, game, record);
+}
+
 /// One sync against the channel as read; None when the push landed as a branch.
-async fn sync_target(run: &Run<'_>, target: &Target) -> Result<Option<Outcome>, Error> {
+async fn sync_target(
+    run: &Run<'_>,
+    target: &Target,
+    mut record: ChannelRecord,
+) -> Result<Option<Outcome>, Error> {
     let game = run.game;
-    let mut record = load_record(run.store, game, &target.id);
     let here = Local::read(game)?.content();
     let decision = decision_for(game, target, &record, &here);
     if !decision.conflicts.is_empty() {
@@ -807,7 +878,11 @@ async fn sync_target(run: &Run<'_>, target: &Target) -> Result<Option<Outcome>, 
             false,
         )));
     }
-    carry_out(run, target, decision, &mut record, false).await
+    let outcome = carry_out(run, target, decision, &mut record, false).await?;
+    if let Some(outcome) = &outcome {
+        adopt(run.store, game, &mut record, outcome);
+    }
+    Ok(outcome)
 }
 
 /// Takes `decision.take` from the current, then pushes `decision.push` onto it; None when the
@@ -864,7 +939,9 @@ async fn carry_out(
     }
     let mut manifest = manifest(game, session, file_id, target, &local, push_items);
     manifest.approve_hardcore_downgrade = approve_hardcore_downgrade;
-    match push(client, device_id, game, &manifest, &local, push_items).await? {
+    // RomM finds by hash what an older RomP uploaded, so the adoption sends only what it asks for.
+    let sent: &[Item] = if record.adopted { push_items } else { &[] };
+    match push(client, device_id, game, &manifest, &local, sent).await? {
         Pushing::Done(snapshot, created) => {
             record_pushed(record, game, &snapshot, &local);
             save_record(store, game, record);
@@ -915,7 +992,10 @@ pub async fn resolve_channel(
                 conflicts: Vec::new(),
             };
             match carry_out(&run, &target, keep_here, &mut record, conflict.hardcore).await? {
-                Some(outcome) => Ok(outcome),
+                Some(outcome) => {
+                    adopt(store, game, &mut record, &outcome);
+                    Ok(outcome)
+                }
                 // The channel moved again; what is here is on RomM as a branch, and the next
                 // sync asks again about the newer current.
                 None => Err(Error::Conflict),
@@ -944,6 +1024,7 @@ pub async fn resolve_channel(
             .await
             {
                 record_pushed(&mut record, game, &snapshot, &local);
+                record.adopted = true;
                 save_record(store, game, &record);
                 return Ok(Outcome::Uploaded);
             }
@@ -965,13 +1046,15 @@ pub async fn resolve_channel(
                 keep_theirs.push.clear();
             }
             let took = !keep_theirs.take.is_empty();
-            match carry_out(&run, &target, keep_theirs, &mut record, false).await? {
-                Some(Outcome::Uploaded | Outcome::InSync) if took => Ok(Outcome::Downloaded),
-                None if took => Ok(Outcome::Downloaded),
-                Some(outcome) => Ok(outcome),
+            let outcome = match carry_out(&run, &target, keep_theirs, &mut record, false).await? {
+                Some(Outcome::Uploaded | Outcome::InSync) if took => Outcome::Downloaded,
+                None if took => Outcome::Downloaded,
+                Some(outcome) => outcome,
                 // The channel moved again; the change made only here stays here for the next sync.
-                None => Err(Error::Conflict),
-            }
+                None => return Err(Error::Conflict),
+            };
+            adopt(store, game, &mut record, &outcome);
+            Ok(outcome)
         }
     }
 }
@@ -1549,6 +1632,47 @@ mod sync_tests {
             .await;
     }
 
+    /// RomM's routes from before channels, holding `saves` for the in-game save and no states.
+    async fn old_routes(server: &MockServer, saves: Value) {
+        Mock::given(method("GET"))
+            .and(path("/api/saves"))
+            .and(query_param("device_id", "dev"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(saves))
+            .mount(server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/states"))
+            .and(query_param("rom_id", "5"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+            .mount(server)
+            .await;
+    }
+
+    /// A save an older RomP left on RomM's old routes.
+    fn old_save(id: i64, bytes: &[u8]) -> Value {
+        json!({"id": id, "rom_id": 5, "file_name": "Zelda.srm", "slot": "autosave",
+               "updated_at": AT, "content_hash": h(bytes), "emulator": CORE})
+    }
+
+    async fn old_uploads(server: &MockServer, status: u16, times: u64) {
+        Mock::given(method("POST"))
+            .and(path("/api/saves"))
+            .respond_with(ResponseTemplate::new(status).set_body_json(old_save(21, b"")))
+            .expect(times)
+            .mount(server)
+            .await;
+    }
+
+    async fn requests_to(server: &MockServer, at: &str) -> usize {
+        server
+            .received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .filter(|r| r.url.path() == at)
+            .count()
+    }
+
     async fn push_answers(server: &MockServer, status: u16, body: Value) {
         Mock::given(method("POST"))
             .and(path("/api/snapshots"))
@@ -1629,7 +1753,7 @@ mod sync_tests {
                 CORE.to_string(),
                 states.iter().map(|(s, b)| (s.to_string(), h(b))).collect(),
             )]),
-            adopted: false,
+            adopted: true,
         };
         store
             .lock()
@@ -1682,7 +1806,14 @@ mod sync_tests {
     #[tokio::test]
     async fn a_first_push_creates_the_channel() {
         let server = MockServer::start().await;
+        old_routes(&server, json!([old_save(20, b"S")])).await;
         listed(&server, json!([])).await;
+        first_push_answers(
+            &server,
+            400,
+            json!({"missing": ["save", "state:nestopia:auto"]}),
+        )
+        .await;
         push_answers(&server, 201, snap(10, Some(b"S"), &[("auto", b"A")])).await;
         let dir = tempfile::tempdir().unwrap();
         put(dir.path(), SRAM_FILE, b"S");
@@ -1693,8 +1824,10 @@ mod sync_tests {
             Outcome::Uploaded
         );
         let pushes = pushes(&server).await;
-        assert_eq!(pushes.len(), 1);
-        let m = &pushes[0].manifest;
+        assert_eq!(pushes.len(), 2);
+        assert!(pushes[0].parts.is_empty());
+        assert_eq!(pushes[1].manifest, pushes[0].manifest);
+        let m = &pushes[1].manifest;
         let id = m["channel_id"].as_str().unwrap();
         assert!(is_uuid(id), "{id}");
         assert_eq!(m["label"], "default");
@@ -1708,9 +1841,10 @@ mod sync_tests {
         assert_eq!(m["emulator"], CORE);
         assert_eq!(m["core"], CORE);
         assert_eq!(m["is_hardcore"], false);
-        assert_eq!(pushes[0].parts, ["save", "state:nestopia:auto"]);
+        assert_eq!(pushes[1].parts, ["save", "state:nestopia:auto"]);
         let record = record(&store).unwrap();
         assert_eq!(record.channel_id, id);
+        assert!(record.adopted);
         assert_eq!(record.held_snapshot_id, Some(10));
         assert_eq!(record.held_save_hash, Some(h(b"S")));
         assert_eq!(record.local_save_hash, Some(h(b"S")));
@@ -2052,7 +2186,14 @@ mod sync_tests {
     #[tokio::test]
     async fn a_channel_deleted_on_romm_is_made_again() {
         let server = MockServer::start().await;
+        old_routes(&server, json!([old_save(20, b"S")])).await;
         listed(&server, json!([])).await;
+        first_push_answers(
+            &server,
+            400,
+            json!({"missing": ["save", "state:nestopia:auto"]}),
+        )
+        .await;
         push_answers(&server, 201, snap(9, Some(b"S"), &[("auto", b"A")])).await;
         let dir = tempfile::tempdir().unwrap();
         put(dir.path(), SRAM_FILE, b"S");
@@ -2071,10 +2212,13 @@ mod sync_tests {
         let id = m["channel_id"].as_str().unwrap();
         assert!(is_uuid(id) && id != "gone", "{id}");
         assert!(m["expected_current_id"].is_null());
-        assert_eq!(pushes[0].parts, ["save", "state:nestopia:auto"]);
+        assert!(pushes[0].parts.is_empty());
+        assert_eq!(pushes[1].parts, ["save", "state:nestopia:auto"]);
         let record = record(&store).unwrap();
         assert_eq!(record.channel_id, id);
+        assert!(record.adopted);
         assert_eq!(record.held_snapshot_id, Some(9));
+        assert_eq!(requests_to(&server, "/api/saves").await, 1);
     }
 
     #[tokio::test]
@@ -2083,6 +2227,7 @@ mod sync_tests {
         let mut current = snap(4, Some(b"F"), &[]);
         current["save"]["emulator"] = json!("fceumm");
         current["save"]["core"] = json!("fceumm");
+        old_routes(&server, json!([old_save(20, b"S")])).await;
         listed(&server, json!([channel("c1", "default", Some(current))])).await;
         serves(&server, b"F", 0).await;
         push_answers(&server, 201, snap(6, Some(b"S"), &[])).await;
@@ -2740,6 +2885,218 @@ mod sync_tests {
         assert_eq!(read(dir.path(), "slot-1.state").unwrap(), b"B1");
         assert!(backups(dir.path()).is_empty());
         assert_eq!(record(&store), before);
+    }
+
+    #[tokio::test]
+    async fn adoption_runs_the_old_sync_once() {
+        let server = MockServer::start().await;
+        old_routes(&server, json!([old_save(20, b"S")])).await;
+        let current = snap(3, Some(b"S"), &[]);
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        holds(&server, 3, 1).await;
+        no_push(&server).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S");
+        let store = store();
+        let session = Session {
+            hardcore: false,
+            core_version: Some("1.2"),
+        };
+        assert_eq!(
+            sync_with(&server, &store, dir.path(), session)
+                .await
+                .unwrap(),
+            Outcome::InSync
+        );
+        let first: Vec<String> = server
+            .received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .map(|r| r.url.path().to_string())
+            .collect();
+        assert_eq!(
+            first[..3],
+            ["/api/saves", "/api/states", "/api/channels"].map(String::from)
+        );
+        let record_now = record(&store).unwrap();
+        assert!(record_now.adopted);
+        assert_eq!(record_now.held_snapshot_id, Some(3));
+        assert_eq!(
+            sync_with(&server, &store, dir.path(), session)
+                .await
+                .unwrap(),
+            Outcome::InSync
+        );
+        assert_eq!(requests_to(&server, "/api/saves").await, 1);
+        assert_eq!(requests_to(&server, "/api/states").await, 1);
+        assert_eq!(requests_to(&server, "/api/channels").await, 2);
+    }
+
+    #[tokio::test]
+    async fn an_old_conflict_waits() {
+        let server = MockServer::start().await;
+        old_routes(&server, json!([old_save(20, b"S0")])).await;
+        old_uploads(&server, 409, 1).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S1");
+        let store = store();
+        store
+            .lock()
+            .unwrap()
+            .set_in_game_save_record(5, "", &h(b"S0"), 0);
+        let Outcome::OldConflict(conflict) = sync(&server, &store, dir.path()).await.unwrap()
+        else {
+            panic!("expected the old sync's conflict");
+        };
+        assert_eq!(conflict.save_id, Some(20));
+        assert_eq!(conflict.server_updated_at.as_deref(), Some(AT));
+        assert_eq!(requests_to(&server, "/api/channels").await, 0);
+        assert_eq!(requests_to(&server, "/api/snapshots").await, 0);
+        assert_eq!(record(&store), None);
+        assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), b"S1");
+        assert!(backups(dir.path()).is_empty());
+    }
+
+    #[tokio::test]
+    async fn adoption_pushes_states_that_differ_without_asking() {
+        let server = MockServer::start().await;
+        old_routes(&server, json!([old_save(20, b"S")])).await;
+        let current = snap(4, Some(b"S"), &[("auto", b"A0")]);
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        serves(&server, b"A0", 0).await;
+        push_answers(&server, 201, snap(5, Some(b"S"), &[("auto", b"A1")])).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S");
+        put(dir.path(), "auto.state", b"A1");
+        let store = store();
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::Uploaded
+        );
+        let pushes = pushes(&server).await;
+        assert_eq!(pushes.len(), 1);
+        let m = &pushes[0].manifest;
+        assert_eq!(m["channel_id"], "c1");
+        assert_eq!(m["expected_current_id"], 4);
+        assert!(m.get("save").is_none());
+        assert_eq!(m["states"], json!({CORE: {"auto": h(b"A1")}}));
+        assert_eq!(read(dir.path(), "auto.state").unwrap(), b"A1");
+        assert!(backups(dir.path()).is_empty());
+        let record = record(&store).unwrap();
+        assert!(record.adopted);
+        assert_eq!(record.held_snapshot_id, Some(5));
+        assert_eq!(slots(&record), BTreeMap::from([("auto".into(), h(b"A1"))]));
+    }
+
+    #[tokio::test]
+    async fn adoption_asks_when_the_save_differs() {
+        let server = MockServer::start().await;
+        old_routes(&server, json!([old_save(20, b"S1")])).await;
+        old_uploads(&server, 500, 0).await;
+        let current = snap(4, Some(b"S2"), &[]);
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        serves(&server, b"S2", 0).await;
+        no_push(&server).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S1");
+        let store = store();
+        for _ in 0..2 {
+            let Outcome::Conflict(conflict) = sync(&server, &store, dir.path()).await.unwrap()
+            else {
+                panic!("expected a conflict");
+            };
+            assert!(!conflict.hardcore);
+            assert_eq!(conflict.server_at.as_deref(), Some(AT));
+            assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), b"S1");
+            assert!(backups(dir.path()).is_empty());
+            assert!(!record(&store).is_some_and(|r| r.adopted));
+        }
+    }
+
+    #[tokio::test]
+    async fn answering_the_adoptions_conflict_adopts() {
+        let server = MockServer::start().await;
+        old_routes(&server, json!([old_save(20, b"S1")])).await;
+        old_uploads(&server, 500, 0).await;
+        let current = snap(4, Some(b"S2"), &[]);
+        listed(
+            &server,
+            json!([channel("c1", "default", Some(current.clone()))]),
+        )
+        .await;
+        push_answers(
+            &server,
+            409,
+            json!({"branch": snap(7, Some(b"S1"), &[]), "current": current, "reason": "moved"}),
+        )
+        .await;
+        serves(&server, b"S2", 1).await;
+        holds(&server, 4, 1).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S1");
+        let store = store();
+        assert!(matches!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::Conflict(_)
+        ));
+        assert_eq!(
+            resolve(
+                &server,
+                &store,
+                dir.path(),
+                false,
+                crate::saves::Keep::Server
+            )
+            .await
+            .unwrap(),
+            Outcome::Downloaded
+        );
+        let sent = pushes(&server).await;
+        assert_eq!(sent.len(), 1);
+        let m = &sent[0].manifest;
+        assert!(m.get("expected_current_id").is_some_and(Value::is_null));
+        assert!(m.get("parent_snapshot_id").is_some_and(Value::is_null));
+        assert_eq!(m["save"]["hash"], h(b"S1"));
+        assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), b"S2");
+        assert_eq!(
+            backups(dir.path()),
+            [(SRAM_FILE.to_string(), b"S1".to_vec())]
+        );
+        let record_now = record(&store).unwrap();
+        assert!(record_now.adopted);
+        assert_eq!(record_now.held_snapshot_id, Some(4));
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::InSync
+        );
+        assert_eq!(requests_to(&server, "/api/saves").await, 1);
+    }
+
+    #[tokio::test]
+    async fn adoption_uploads_nothing_romm_already_has() {
+        let server = MockServer::start().await;
+        old_routes(&server, json!([old_save(20, b"S")])).await;
+        listed(&server, json!([])).await;
+        push_answers(&server, 201, snap(6, Some(b"S"), &[("slot-1", b"N")])).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S");
+        put(dir.path(), "slot-1.state", b"N");
+        put(dir.path(), "slot-1.png", b"P");
+        let store = store();
+        assert_eq!(
+            sync(&server, &store, dir.path()).await.unwrap(),
+            Outcome::Uploaded
+        );
+        let pushes = pushes(&server).await;
+        assert_eq!(pushes.len(), 1);
+        assert!(pushes[0].parts.is_empty());
+        let m = &pushes[0].manifest;
+        assert_eq!(m["save"]["hash"], h(b"S"));
+        assert_eq!(m["states"], json!({CORE: {"slot-1": h(b"N")}}));
+        let record = record(&store).unwrap();
+        assert!(record.adopted);
+        assert_eq!(record.held_snapshot_id, Some(6));
     }
 
     #[test]
