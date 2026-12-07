@@ -15,6 +15,7 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 - The AppImage can also be updated by AppImageUpdate, Gear Lever and other AppImage tools, which download only what changed. The nightly AppImage updates to the next nightly.
 - Games on RomM's Videopac+ G7400 platform play, on O2EM, the emulator that already plays the Odyssey 2 and Videopac G7000. RomP starts them with the best BIOS in that platform's firmware on RomM: g7400.bin, then jopac.bin, c52.bin and o2rom.bin. ([#74](https://github.com/RompEmu/RomP/issues/74))
 - Brazilian Portuguese joins the languages RomP is being translated into on [Crowdin](https://crowdin.com/project/romp), and can be chosen under Language in the General part of Settings. Strings not translated yet show in English.
+- On RomM 5.5, a save from another emulator arrives converted for RomP's own, for Nintendo DS, Game Boy Advance, Mega Drive, Master System and Game Gear.
 
 ### Changed
 
@@ -26,6 +27,8 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 - On a Mac, emulators can find the cache folder macOS keeps for each user, where graphics drivers store the shaders they have compiled. The sandbox refused the two system services that say where that folder is, so a driver could ask many times a second and never get an answer. ([#75](https://github.com/RompEmu/RomP/issues/75))
 - On Linux, a graphics driver can write its shader cache when `XDG_CACHE_HOME` puts the cache folder somewhere other than `~/.cache`. The sandbox allowed only `~/.cache`.
 - PS2 games on a Mac that start where you left off are given a few seconds to start first, without picture or sound, before RomP puts them back there. ARMSX2 took the saved state while the PS2 was still starting, which left some games, such as Jak and Daxter, on a black screen until they were reset. ([#73](https://github.com/RompEmu/RomP/issues/73))
+- Arcade games in folders named `fbneo`, `fba`, `mame`, `naomi` or `atomiswave`, and Super Game Boy games in `sgb`, play again on RomM 5.5, which files them as platforms of their own.
+- Save states sync beside RomM 5.5's web player: saving over or deleting a state the web player made no longer stops the sync, and its states are ordered by when they were made whatever the server's time zone. A state the web player made that RomM won't delete stays deleted on this computer.
 
 ## [0.23.1] - 2026-12-01
 
