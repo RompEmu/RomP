@@ -1469,7 +1469,10 @@ mod tests {
             assert_eq!(result.unwrap(), Synced::Sram(SramOutcome::InSync));
             let requests = server.received_requests().await.unwrap();
             assert_eq!(listed_files(&requests), ["9", "7"]);
-            assert_eq!(channel_file(&store.lock().unwrap(), 5).map(|f| f.id), Some(7));
+            assert_eq!(
+                channel_file(&store.lock().unwrap(), 5).map(|f| f.id),
+                Some(7)
+            );
         }
 
         #[tokio::test]
@@ -1512,8 +1515,14 @@ mod tests {
             let result = sync_game(&client, &store, "dev", &game, Some(true), session(None)).await;
             assert!(matches!(result, Err(Error::Status(404))), "{result:?}");
             let paths = paths(&server).await;
-            assert!(!paths.iter().any(|p| p.starts_with("/api/roms")), "{paths:?}");
-            assert_eq!(listed_files(&server.received_requests().await.unwrap()), ["7"]);
+            assert!(
+                !paths.iter().any(|p| p.starts_with("/api/roms")),
+                "{paths:?}"
+            );
+            assert_eq!(
+                listed_files(&server.received_requests().await.unwrap()),
+                ["7"]
+            );
         }
 
         fn rom_detail_json() -> Value {
