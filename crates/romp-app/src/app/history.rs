@@ -150,9 +150,10 @@ pub(super) fn restore_status(result: &Result<Outcome, RestoreError>) -> String {
             tr!("Connect to your server to go back to an earlier save.")
         }
         Err(RestoreError::Failed(e)) => tr!("Couldn't go back to that save: {e}.", e),
-        Err(RestoreError::NotTaken(_)) => {
-            tr!("RomM went back to that save. It comes to this computer at the next sync.")
-        }
+        Err(RestoreError::NotTaken(e)) => tr!(
+            "RomM went back to that save, but it couldn't be brought here: {e}. The next sync tries again.",
+            e
+        ),
     }
 }
 
