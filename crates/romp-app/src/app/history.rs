@@ -1,6 +1,6 @@
-use super::save_sync::known_or_ask;
+use super::save_sync::{known_or_ask, retry_later, unreadable_text, version_key};
 use super::{on_ui, Controller};
-use crate::channels::{self, HistoryRow};
+use crate::channels::{self, HistoryRow, Outcome, Session};
 use crate::romm::client::{Client, Error};
 use crate::saves::GameSaves;
 use crate::store::{GameDetail, Store};
@@ -95,6 +95,22 @@ async fn listed_rows(
     Ok(channels::history_rows(&snapshots, current, device_id))
 }
 
+/// What a game's page says once going back to an earlier save is done.
+pub(super) fn restore_status(result: &Result<Outcome, Error>) -> String {
+    match result {
+        Ok(Outcome::InSync | Outcome::Uploaded | Outcome::Downloaded) => {
+            tr!("Went back to the earlier save. What was here before is kept as a backup.")
+        }
+        Ok(Outcome::Conflict(_) | Outcome::OldConflict(_)) => tr!(
+            "The save here and the one on RomM differ. You'll be asked which to keep next time you play."
+        ),
+        Ok(Outcome::Unreadable) => unreadable_text(),
+        Err(Error::Conflict) => tr!("The save on RomM changed. Try again."),
+        Err(e) if retry_later(e) => tr!("Connect to your server to go back to an earlier save."),
+        Err(e) => tr!("Couldn't go back to that save: {e}.", e),
+    }
+}
+
 fn entry(row: &HistoryRow, now: std::time::SystemTime) -> Option<HistoryEntry> {
     let when = crate::sync::parse_iso(&row.when).map_or_else(
         || row.when.clone(),
@@ -159,6 +175,71 @@ impl Controller {
             ui.set_game_history_note(note.into());
         }
         *self.history.borrow_mut() = Some((id, rows));
+    }
+
+    /// Asks first, as going back replaces the save files here.
+    pub(super) fn ask_restore_snapshot(&self, snapshot_id: i32) {
+        let Some(detail) = self.current_game() else {
+            return;
+        };
+        self.open_dialog(super::collections::DialogAction::RestoreSnapshot {
+            rom_id: detail.id,
+            snapshot_id: i64::from(snapshot_id),
+        });
+    }
+
+    pub(super) fn restore_snapshot(&self, rom_id: i64, snapshot_id: i64) {
+        let Some(detail) = self.current_game().filter(|d| d.id == rom_id) else {
+            return;
+        };
+        // The emulator writes the save again when the game closes, over the one brought back.
+        if self.running.borrow().is_some() || self.preparing.get() {
+            return self.game_status(rom_id, tr!("Close the running game first."));
+        }
+        if self.syncing_game.get() == Some(rom_id) || self.syncs.borrow().syncing(rom_id) {
+            return self.game_status(
+                rom_id,
+                tr!("Still syncing your saves. Try again in a moment."),
+            );
+        }
+        let (Some(client), Some(device), Some(game)) = (
+            self.client.borrow().clone(),
+            self.sync_device(),
+            self.game_saves(&detail),
+        ) else {
+            return;
+        };
+        if self.offline.get() || self.channels.get() != Some(true) {
+            return self.game_status(
+                rom_id,
+                tr!("Connect to your server to go back to an earlier save."),
+            );
+        }
+        self.game_status(rom_id, tr!("Going back to the earlier save…"));
+        let store = self.shared.store.clone();
+        let version = store.lock().unwrap().get(&version_key(&game));
+        let token = self.syncs.borrow_mut().begin(rom_id, detail.title.clone());
+        self.shared.rt.spawn(async move {
+            let result = async {
+                let game = super::save_sync::with_channel_file(&client, &store, &game).await?;
+                let session = Session {
+                    hardcore: false,
+                    core_version: version.as_deref(),
+                };
+                channels::restore(&client, &store, &device, &game, session, snapshot_id).await
+            }
+            .await;
+            if let Err(e) = &result {
+                tracing::warn!("going back to snapshot {snapshot_id} of {rom_id}: {e}");
+            }
+            on_ui(move |c| {
+                c.game_status(rom_id, restore_status(&result));
+                c.sync_ended(token);
+                if let Some(detail) = c.current_game().filter(|d| d.id == rom_id) {
+                    c.show_save_slots(&detail);
+                }
+            });
+        });
     }
 }
 

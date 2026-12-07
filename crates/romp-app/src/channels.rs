@@ -1293,6 +1293,90 @@ pub fn history_rows(
         .collect()
 }
 
+/// Spec section 8: makes `snapshot_id` the channel's current, then takes it as a sync takes a
+/// change made on RomM, so every file it replaces is backed up first. Only a device that a sync
+/// leaves in step with RomM goes back: anything else comes back as that sync's outcome or error,
+/// with nothing here replaced.
+pub async fn restore(
+    client: &Client,
+    store: &Mutex<Store>,
+    device_id: &str,
+    game: &GameSaves,
+    session: Session<'_>,
+    snapshot_id: i64,
+) -> Result<Outcome, Error> {
+    if session.hardcore {
+        return Err(Error::Decode(
+            "an earlier save is not restored during a hardcore session".into(),
+        ));
+    }
+    match sync_channel(client, store, device_id, game, session).await? {
+        Outcome::InSync | Outcome::Uploaded | Outcome::Downloaded => {}
+        outcome => return Ok(outcome),
+    }
+    let file_id = channel_file_id(game)?;
+    let target = find_channel(client, device_id, game, file_id).await?;
+    let mut record = load_record(store, game, &target.id);
+    // RomM moved on since the sync, so going back now would pass over a save this device never saw.
+    let Some(current) = target
+        .current
+        .as_ref()
+        .filter(|c| record.adopted && record.held_snapshot_id == Some(c.id))
+    else {
+        return Err(Error::Conflict);
+    };
+    let manifest = Manifest {
+        rom_file_id: file_id,
+        channel_id: target.id.clone(),
+        label: target.label.clone(),
+        expected_current_id: Some(Some(current.id)),
+        parent_snapshot_id: Some(Some(snapshot_id)),
+        emulator: Some(game.save_emulator.clone()),
+        core: Some(game.emulator.clone()),
+        core_version: session.core_version.map(String::from),
+        ..Manifest::default()
+    };
+    // Sent with no parts: RomM holds all of the snapshot already, and nothing from here belongs in it.
+    let restored = match client
+        .push_snapshot(device_id, &manifest, Vec::new())
+        .await?
+    {
+        Pushed::Created(s) | Pushed::Unchanged(s) => s,
+        Pushed::Branched { .. } | Pushed::HardcoreRefused => return Err(Error::Conflict),
+        Pushed::Missing(names) => {
+            return Err(Error::Decode(format!(
+                "RomM lacks {} of that save",
+                names.join(", ")
+            )))
+        }
+    };
+    let target = Target {
+        current: Some(restored.clone()),
+        ..target
+    };
+    let here = Local::read(game)?.content();
+    let decision = decision_for(game, &target, &record, &here);
+    if !decision.conflicts.is_empty() {
+        return Ok(conflict(game, Some(&restored), &decision.conflicts, false));
+    }
+    let took = !decision.take.is_empty();
+    match bring_down(
+        client,
+        store,
+        device_id,
+        game,
+        &restored,
+        &decision,
+        &mut record,
+    )
+    .await?
+    {
+        None => Ok(Outcome::Unreadable),
+        Some(_) if took => Ok(Outcome::Downloaded),
+        Some(_) => Ok(Outcome::InSync),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3361,6 +3445,164 @@ mod sync_tests {
         let record = record(&store).unwrap();
         assert!(record.adopted);
         assert_eq!(record.held_snapshot_id, Some(6));
+    }
+
+    async fn restore_to(
+        server: &MockServer,
+        store: &Mutex<Store>,
+        dir: &Path,
+        snapshot_id: i64,
+    ) -> Result<Outcome, Error> {
+        restore(
+            &client(server),
+            store,
+            "dev",
+            &game(dir),
+            Session::default(),
+            snapshot_id,
+        )
+        .await
+    }
+
+    /// A device in sync with current 5: save S1 and auto A1 here and on RomM.
+    async fn in_sync_at_five(server: &MockServer) -> (tempfile::TempDir, Mutex<Store>) {
+        let current = snap(5, Some(b"S1"), &[("auto", b"A1")]);
+        listed(server, json!([channel("c1", "default", Some(current))])).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S1");
+        put(dir.path(), "auto.state", b"A1");
+        let store = store();
+        held(&store, "c1", 5, Some(b"S1"), &[("auto", b"A1")]);
+        (dir, store)
+    }
+
+    fn untouched(dir: &Path) {
+        assert_eq!(read(dir, SRAM_FILE).unwrap(), b"S1");
+        assert_eq!(read(dir, "auto.state").unwrap(), b"A1");
+        assert!(backups(dir).is_empty());
+    }
+
+    #[tokio::test]
+    async fn restore_pushes_the_old_snapshot_as_the_new_current() {
+        let server = MockServer::start().await;
+        let (dir, store) = in_sync_at_five(&server).await;
+        push_answers(&server, 201, snap(6, Some(b"S0"), &[("auto", b"A0")])).await;
+        serves(&server, b"S0", 1).await;
+        serves(&server, b"A0", 1).await;
+        holds(&server, 6, 1).await;
+        assert_eq!(
+            restore_to(&server, &store, dir.path(), 3).await.unwrap(),
+            Outcome::Downloaded
+        );
+        let pushes = pushes(&server).await;
+        assert_eq!(pushes.len(), 1);
+        let m = &pushes[0].manifest;
+        assert_eq!(m["parent_snapshot_id"], 3);
+        assert_eq!(m["expected_current_id"], 5);
+        assert_eq!(m["channel_id"], "c1");
+        assert_eq!(m["label"], "default");
+        assert_eq!(m["rom_file_id"], 7);
+        assert!(m.get("save").is_none(), "{m}");
+        assert!(m.get("states").is_none(), "{m}");
+        assert!(pushes[0].parts.is_empty());
+        assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), b"S0");
+        assert_eq!(read(dir.path(), "auto.state").unwrap(), b"A0");
+        assert_eq!(
+            backups(dir.path()),
+            [
+                ("auto.state".to_string(), b"A1".to_vec()),
+                (SRAM_FILE.to_string(), b"S1".to_vec()),
+            ]
+        );
+        let record = record(&store).unwrap();
+        assert_eq!(record.held_snapshot_id, Some(6));
+        assert_eq!(record.held_save_hash, Some(h(b"S0")));
+        assert_eq!(slots(&record), BTreeMap::from([("auto".into(), h(b"A0"))]));
+    }
+
+    #[tokio::test]
+    async fn restore_stops_at_a_conflict() {
+        let server = MockServer::start().await;
+        listed(
+            &server,
+            json!([channel("c1", "default", Some(snap(5, Some(b"S2"), &[])))]),
+        )
+        .await;
+        no_push(&server).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"S1");
+        let store = store();
+        held(&store, "c1", 4, Some(b"S0"), &[]);
+        let before = record(&store);
+        let outcome = restore_to(&server, &store, dir.path(), 3).await.unwrap();
+        assert!(matches!(outcome, Outcome::Conflict(_)), "{outcome:?}");
+        assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), b"S1");
+        assert!(backups(dir.path()).is_empty());
+        assert_eq!(record(&store), before);
+    }
+
+    #[tokio::test]
+    async fn restore_is_refused_while_this_device_is_out_of_sync() {
+        let server = MockServer::start().await;
+        let (dir, store) = in_sync_at_five(&server).await;
+        // A save made here that RomM fails to take.
+        put(dir.path(), SRAM_FILE, b"S2");
+        push_answers(&server, 500, json!({})).await;
+        let result = restore_to(&server, &store, dir.path(), 3).await;
+        assert!(matches!(result, Err(Error::Status(500))), "{result:?}");
+        let sent = pushes(&server).await;
+        assert_eq!(sent.len(), 1);
+        assert!(sent[0].manifest.get("parent_snapshot_id").is_none());
+        assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), b"S2");
+        assert!(backups(dir.path()).is_empty());
+        assert_eq!(record(&store).unwrap().held_snapshot_id, Some(5));
+
+        let refused = restore(
+            &client(&server),
+            &store,
+            "dev",
+            &game(dir.path()),
+            Session {
+                hardcore: true,
+                core_version: None,
+            },
+            3,
+        )
+        .await;
+        assert!(refused.is_err());
+        assert_eq!(pushes(&server).await.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_restore_the_server_refuses_replaces_nothing() {
+        let answers = [
+            (409, json!({"hardcore_downgrade": true})),
+            (
+                409,
+                json!({"branch": snap(6, Some(b"S0"), &[]), "current": snap(7, Some(b"S9"), &[])}),
+            ),
+            (400, json!({"missing": ["save"]})),
+            (404, json!({"detail": "parent snapshot"})),
+        ];
+        for (status, body) in answers {
+            let server = MockServer::start().await;
+            let (dir, store) = in_sync_at_five(&server).await;
+            let before = record(&store);
+            push_answers(&server, status, body.clone()).await;
+            let result = restore_to(&server, &store, dir.path(), 3).await;
+            assert!(result.is_err(), "{status} {body}: {result:?}");
+            assert_eq!(pushes(&server).await.len(), 1, "{status} {body}");
+            untouched(dir.path());
+            assert_eq!(record(&store), before, "{status} {body}");
+            let downloads = server
+                .received_requests()
+                .await
+                .unwrap()
+                .iter()
+                .filter(|r| r.url.path().starts_with("/api/dl/"))
+                .count();
+            assert_eq!(downloads, 0, "{status} {body}");
+        }
     }
 
     #[test]

@@ -180,7 +180,7 @@ msgstr ""
 msgid "RomP is updating. Play once it has restarted."
 msgstr ""
 
-#: crates/romp-app/src/app/game.rs
+#: crates/romp-app/src/app/game.rs crates/romp-app/src/app/history.rs
 msgid "Still syncing your saves. Try again in a moment."
 msgstr ""
 
@@ -220,7 +220,7 @@ msgstr ""
 msgid "Installing the PS3 system software…"
 msgstr ""
 
-#: crates/romp-app/src/app/game.rs crates/romp-app/src/app/settings.rs crates/romp-app/src/app/slots.rs
+#: crates/romp-app/src/app/game.rs crates/romp-app/src/app/history.rs crates/romp-app/src/app/settings.rs crates/romp-app/src/app/slots.rs
 msgid "Close the running game first."
 msgstr ""
 
@@ -254,6 +254,30 @@ msgstr ""
 
 #: crates/romp-app/src/app/history.rs
 msgid "Couldn't load this game's save history."
+msgstr ""
+
+#: crates/romp-app/src/app/history.rs
+msgid "Went back to the earlier save. What was here before is kept as a backup."
+msgstr ""
+
+#: crates/romp-app/src/app/history.rs crates/romp-app/src/app/save_sync.rs
+msgid "The save here and the one on RomM differ. You'll be asked which to keep next time you play."
+msgstr ""
+
+#: crates/romp-app/src/app/history.rs
+msgid "The save on RomM changed. Try again."
+msgstr ""
+
+#: crates/romp-app/src/app/history.rs
+msgid "Connect to your server to go back to an earlier save."
+msgstr ""
+
+#: crates/romp-app/src/app/history.rs
+msgid "Couldn't go back to that save: {e}."
+msgstr ""
+
+#: crates/romp-app/src/app/history.rs
+msgid "Going back to the earlier save…"
 msgstr ""
 
 #: crates/romp-app/src/installs.rs
@@ -380,10 +404,6 @@ msgstr ""
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "The save on the server was made in hardcore mode. {0}"
-msgstr ""
-
-#: crates/romp-app/src/app/save_sync.rs
-msgid "The save here and the one on RomM differ. You'll be asked which to keep next time you play."
 msgstr ""
 
 #: crates/romp-app/src/app/save_sync.rs
@@ -764,6 +784,18 @@ msgstr ""
 
 #: crates/romp-app/src/app/collections.rs
 msgid "The save state is removed from this computer and from your RomM server. A backup stays in the game's save folder."
+msgstr ""
+
+#: crates/romp-app/src/app/collections.rs
+msgid "Go back to this save?"
+msgstr ""
+
+#: crates/romp-app/src/app/collections.rs
+msgid "What is here now is kept as a backup."
+msgstr ""
+
+#: crates/romp-app/src/app/collections.rs
+msgid "Restore"
 msgstr ""
 
 #: crates/romp-app/src/app/collections.rs

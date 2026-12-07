@@ -1,4 +1,5 @@
 import { Locale, Row, Theme } from "theme.slint";
+import { Button } from "std-widgets.slint";
 
 export struct SlotCard { slot: int, label: string, detail: string, thumbnail: image, has-thumbnail: bool, empty: bool, current: bool, in-game: bool, offer: bool }
 
@@ -33,6 +34,8 @@ export struct HistoryEntry { id: int, when: string, device: string, current: boo
 /// One earlier save of a game on RomM, as its history lists it.
 export component HistoryItem inherits Row {
     in property <HistoryEntry> entry;
+    in property <bool> enabled: true;
+    callback restore();
     alignment: start;
     spacing: 12px;
     padding-top: 6px;
@@ -60,5 +63,11 @@ export component HistoryItem inherits Row {
         font-size: Theme.font-small;
         color: Theme.text-muted;
         overflow: elide;
+    }
+    Button {
+        text: @tr("Restore");
+        visible: !root.entry.current;
+        enabled: root.enabled && !root.entry.current;
+        clicked => { root.restore(); }
     }
 }

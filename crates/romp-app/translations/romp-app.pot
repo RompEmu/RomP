@@ -1012,3 +1012,7 @@ msgstr ""
 #: crates/romp-app/ui/slots.slint
 msgid "Not used"
 msgstr ""
+
+#: crates/romp-app/ui/slots.slint
+msgid "Restore"
+msgstr ""

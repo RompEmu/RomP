@@ -36,6 +36,7 @@ pub(super) enum DialogAction {
     Rename(String),
     Delete(String),
     DeleteState(u8),
+    RestoreSnapshot { rom_id: i64, snapshot_id: i64 },
     PlayUnsynced(Box<super::save_sync::Launch>),
 }
 
@@ -676,6 +677,14 @@ impl Controller {
                 tr!("Delete"),
                 true,
             ),
+            DialogAction::RestoreSnapshot { .. } => (
+                tr!("Go back to this save?"),
+                tr!("What is here now is kept as a backup."),
+                false,
+                String::new(),
+                tr!("Restore"),
+                false,
+            ),
         };
         ui.set_dialog_title(title.into());
         ui.set_dialog_message(message.into());
@@ -726,6 +735,10 @@ impl Controller {
             DialogAction::Rename(key) if !name.is_empty() => self.rename(key, name),
             DialogAction::Delete(key) => self.delete(key),
             DialogAction::DeleteState(slot) => self.delete_state(slot),
+            DialogAction::RestoreSnapshot {
+                rom_id,
+                snapshot_id,
+            } => self.restore_snapshot(rom_id, snapshot_id),
             DialogAction::PlayUnsynced(launch) => {
                 let super::save_sync::Launch {
                     detail,

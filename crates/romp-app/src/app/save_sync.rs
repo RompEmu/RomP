@@ -247,7 +247,7 @@ pub(super) fn remember_channel_file(store: &Mutex<Store>, rom: &RomDetail) {
 }
 
 /// `game` with its channel file, read from RomM when no page of the game was ever opened.
-async fn with_channel_file(
+pub(super) async fn with_channel_file(
     client: &Client,
     store: &Mutex<Store>,
     game: &GameSaves,
