@@ -150,7 +150,15 @@ pub(super) fn restore_status(result: &Result<Outcome, RestoreError>) -> String {
             tr!("Connect to your server to go back to an earlier save.")
         }
         Err(RestoreError::Failed(e)) => tr!("Couldn't go back to that save: {e}.", e),
+        Err(RestoreError::NotTaken(_)) => {
+            tr!("RomM went back to that save. It comes to this computer at the next sync.")
+        }
     }
+}
+
+/// The earlier save is RomM's current already, so the game's next sync brings it here.
+fn left_for_the_queue(result: &Result<Outcome, RestoreError>) -> bool {
+    matches!(result, Err(RestoreError::NotTaken(_)))
 }
 
 fn entry(row: &HistoryRow, now_ms: i64) -> Option<HistoryEntry> {
@@ -313,6 +321,9 @@ impl Controller {
                 tracing::warn!("going back to snapshot {snapshot_id} of {rom_id}: {e:?}");
             }
             on_ui(move |c| {
+                if left_for_the_queue(&result) {
+                    c.shared.store.lock().unwrap().add_pending(rom_id);
+                }
                 c.game_status(rom_id, restore_status(&result));
                 c.sync_ended(token);
                 if let Some(detail) = c.current_game().filter(|d| d.id == rom_id) {
@@ -600,6 +611,20 @@ mod tests {
         let rows = vec![row(4, false), row(3, false)];
         let rows = pin(&client(&server), rows, 3, true).await.unwrap();
         assert_eq!(rows, [row(4, false), row(3, true)]);
+    }
+
+    #[test]
+    fn only_a_restore_romm_took_is_left_for_the_queue() {
+        assert!(left_for_the_queue(&Err(RestoreError::NotTaken(
+            Error::Unreachable
+        ))));
+        assert!(!left_for_the_queue(&Err(RestoreError::Failed(
+            Error::Unreachable
+        ))));
+        assert!(!left_for_the_queue(&Err(RestoreError::Refused(
+            Refusal::Moved
+        ))));
+        assert!(!left_for_the_queue(&Ok(Outcome::Downloaded)));
     }
 
     #[test]

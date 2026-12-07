@@ -1352,6 +1352,8 @@ pub enum Refusal {
 pub enum RestoreError {
     Refused(Refusal),
     Failed(Error),
+    /// RomM made the snapshot current, but bringing it here failed.
+    NotTaken(Error),
 }
 
 impl From<Error> for RestoreError {
@@ -1442,7 +1444,8 @@ pub async fn restore(
         &decision,
         &mut record,
     )
-    .await?
+    .await
+    .map_err(RestoreError::NotTaken)?
     {
         None => Ok(Outcome::Unreadable),
         Some(_) if took => Ok(Outcome::Downloaded),
@@ -3667,6 +3670,25 @@ mod sync_tests {
         assert_eq!(record.held_snapshot_id, Some(6));
         assert_eq!(record.held_save_hash, Some(h(b"S0")));
         assert_eq!(slots(&record), BTreeMap::from([("auto".into(), h(b"A0"))]));
+    }
+
+    #[tokio::test]
+    async fn a_restore_romm_took_but_this_device_did_not_says_so() {
+        let server = MockServer::start().await;
+        let (dir, store) = in_sync_at_five(&server).await;
+        push_answers(&server, 201, snap(6, Some(b"S0"), &[("auto", b"A1")])).await;
+        Mock::given(method("GET"))
+            .and(path(format!("/api/dl/{}", h(b"S0"))))
+            .respond_with(ResponseTemplate::new(500))
+            .mount(&server)
+            .await;
+        let result = restore_to(&server, &store, dir.path(), 3).await;
+        assert!(
+            matches!(result, Err(RestoreError::NotTaken(Error::Status(500)))),
+            "{result:?}"
+        );
+        untouched(dir.path());
+        assert_eq!(record(&store).unwrap().held_snapshot_id, Some(5));
     }
 
     #[tokio::test]
