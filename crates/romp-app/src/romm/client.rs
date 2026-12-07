@@ -858,6 +858,29 @@ impl Client {
         Ok(resp.bytes().await.map_err(|_| Error::Unreachable)?.to_vec())
     }
 
+    /// A save as the files `core` reads, which RomM 5.5 converts it to.
+    pub async fn download_save_for_core(
+        &self,
+        save_id: i64,
+        device_id: &str,
+        core: &str,
+    ) -> Result<Vec<u8>, Error> {
+        let resp = self
+            .send(
+                self.request(
+                    reqwest::Method::GET,
+                    &format!("/api/saves/{save_id}/content"),
+                )
+                .query(&[
+                    ("device_id", device_id),
+                    ("optimistic", "true"),
+                    ("core", core),
+                ]),
+            )
+            .await?;
+        Ok(resp.bytes().await.map_err(|_| Error::Unreachable)?.to_vec())
+    }
+
     pub async fn states(&self, rom_id: i64) -> Result<Vec<RemoteState>, Error> {
         self.get_json("/api/states", &[("rom_id", rom_id.to_string())])
             .await

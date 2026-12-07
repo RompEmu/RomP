@@ -7,6 +7,9 @@ pub struct Heartbeat {
     /// From RomM 5.4: whether games can be sent to devices.
     #[serde(rename = "DEVICE_INSTALL", default)]
     pub device_install: Option<DeviceInstall>,
+    /// From RomM 5.5, which converts saves between emulators.
+    #[serde(rename = "SAVE_SYNC", default)]
+    pub save_sync: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]

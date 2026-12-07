@@ -628,6 +628,43 @@ pub fn adapt_other_save(platform_slug: &str, bytes: Vec<u8>) -> Option<Vec<u8>> 
     }
 }
 
+/// Systems whose saves RomM 5.5 converts for the core that reads them.
+pub const SAVES_ROMM_CONVERTS: [&str; 5] = ["nds", "gba", "genesis", "sms", "gamegear"];
+
+const ZIP_MAGIC: &[u8] = b"PK\x03\x04";
+
+/// Another emulator's save ready to install for `core`, or None when it isn't one this emulator
+/// can read. Anything short of a single converted file falls back to the save as stored, which
+/// is what RomP took before RomM could convert.
+pub async fn other_save_bytes(
+    client: &Client,
+    device_id: &str,
+    platform_slug: &str,
+    core: &str,
+    save_id: i64,
+) -> Result<Option<Vec<u8>>, Error> {
+    if SAVES_ROMM_CONVERTS.contains(&platform_slug)
+        && client
+            .heartbeat()
+            .await
+            .is_ok_and(|h| h.save_sync.is_some())
+    {
+        match client
+            .download_save_for_core(save_id, device_id, core)
+            .await
+        {
+            // Several files come zipped, and RomP installs exactly one.
+            Ok(bytes) if !bytes.is_empty() && !bytes.starts_with(ZIP_MAGIC) => {
+                return Ok(Some(bytes));
+            }
+            Ok(_) | Err(Error::Conflict | Error::Status(400 | 422 | 500 | 503)) => {}
+            Err(e) => return Err(e),
+        }
+    }
+    let bytes = client.download_save(save_id, device_id, None).await?;
+    Ok(adapt_other_save(platform_slug, bytes))
+}
+
 /// Remembers the save when a sync left it matching RomM's.
 pub fn remember_outcome(
     store: &std::sync::Mutex<crate::store::Store>,
@@ -2457,6 +2494,163 @@ mod tests {
                 std::fs::read(dir.path().join(SRAM_FILE)).unwrap(),
                 b"server"
             );
+        }
+    }
+
+    mod other_emulator {
+        use super::super::*;
+        use crate::romm::client::tests::base_of;
+        use serde_json::json;
+        use wiremock::matchers::{method, path, query_param, query_param_is_missing};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        const GBA_CORE: &str = "mgba";
+
+        fn client(server: &MockServer) -> Client {
+            Client::new(base_of(server, "/")).with_token("t".into())
+        }
+
+        async fn heartbeat(server: &MockServer, body: serde_json::Value) {
+            Mock::given(method("GET"))
+                .and(path("/api/heartbeat"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(body))
+                .mount(server)
+                .await;
+        }
+
+        async fn romm_5_5(server: &MockServer) {
+            heartbeat(
+                server,
+                json!({"SYSTEM": {"VERSION": "5.5.0"}, "SAVE_SYNC": {"SNAPSHOT_RETENTION": 10}}),
+            )
+            .await;
+        }
+
+        async fn converted(server: &MockServer, core: &str, reply: ResponseTemplate) {
+            Mock::given(method("GET"))
+                .and(path("/api/saves/8/content"))
+                .and(query_param("core", core))
+                .and(query_param("device_id", "dev"))
+                .and(query_param("optimistic", "true"))
+                .respond_with(reply)
+                .expect(1)
+                .mount(server)
+                .await;
+        }
+
+        async fn plain(server: &MockServer, bytes: &[u8], times: u64) {
+            Mock::given(method("GET"))
+                .and(path("/api/saves/8/content"))
+                .and(query_param_is_missing("core"))
+                .and(query_param("device_id", "dev"))
+                .respond_with(ResponseTemplate::new(200).set_body_bytes(bytes.to_vec()))
+                .expect(times)
+                .mount(server)
+                .await;
+        }
+
+        #[tokio::test]
+        async fn another_emulators_save_comes_converted_from_romm_5_5() {
+            let server = MockServer::start().await;
+            romm_5_5(&server).await;
+            converted(
+                &server,
+                GBA_CORE,
+                ResponseTemplate::new(200).set_body_bytes(b"converted".to_vec()),
+            )
+            .await;
+            plain(&server, b"plain", 0).await;
+            let bytes = other_save_bytes(&client(&server), "dev", "gba", GBA_CORE, 8)
+                .await
+                .unwrap();
+            assert_eq!(bytes.as_deref(), Some(&b"converted"[..]));
+        }
+
+        #[tokio::test]
+        async fn an_older_romm_is_not_asked_to_convert() {
+            let server = MockServer::start().await;
+            heartbeat(&server, json!({"SYSTEM": {"VERSION": "5.4.0"}})).await;
+            plain(&server, b"plain", 1).await;
+            let bytes = other_save_bytes(&client(&server), "dev", "gba", GBA_CORE, 8)
+                .await
+                .unwrap();
+            assert_eq!(bytes, adapt_other_save("gba", b"plain".to_vec()));
+        }
+
+        #[tokio::test]
+        async fn a_save_romm_wont_convert_is_fetched_plain() {
+            for status in [400, 409, 422, 500, 503] {
+                let server = MockServer::start().await;
+                romm_5_5(&server).await;
+                converted(&server, GBA_CORE, ResponseTemplate::new(status)).await;
+                plain(&server, b"plain", 1).await;
+                let bytes = other_save_bytes(&client(&server), "dev", "gba", GBA_CORE, 8)
+                    .await
+                    .unwrap();
+                assert_eq!(
+                    bytes,
+                    adapt_other_save("gba", b"plain".to_vec()),
+                    "status {status}"
+                );
+            }
+        }
+
+        #[tokio::test]
+        async fn a_converted_save_that_isnt_one_file_is_fetched_plain() {
+            for body in [&b"PK\x03\x04zipped"[..], &b""[..]] {
+                let server = MockServer::start().await;
+                romm_5_5(&server).await;
+                converted(
+                    &server,
+                    GBA_CORE,
+                    ResponseTemplate::new(200).set_body_bytes(body.to_vec()),
+                )
+                .await;
+                plain(&server, b"plain", 1).await;
+                let bytes = other_save_bytes(&client(&server), "dev", "gba", GBA_CORE, 8)
+                    .await
+                    .unwrap();
+                assert_eq!(bytes, adapt_other_save("gba", b"plain".to_vec()));
+            }
+        }
+
+        #[tokio::test]
+        async fn platforms_romm_doesnt_convert_are_fetched_plain() {
+            let card = vec![7; PS1_CARD_BYTES];
+            for (platform, core) in [("psx", "mednafen_psx_hw"), ("snes", "snes9x")] {
+                let server = MockServer::start().await;
+                romm_5_5(&server).await;
+                plain(&server, &card, 1).await;
+                let bytes = other_save_bytes(&client(&server), "dev", platform, core, 8)
+                    .await
+                    .unwrap();
+                assert_eq!(bytes, adapt_other_save(platform, card.clone()));
+            }
+        }
+
+        #[tokio::test]
+        async fn a_heartbeat_out_of_reach_means_a_plain_download() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path("/api/heartbeat"))
+                .respond_with(ResponseTemplate::new(500))
+                .mount(&server)
+                .await;
+            plain(&server, b"plain", 1).await;
+            let bytes = other_save_bytes(&client(&server), "dev", "gba", GBA_CORE, 8)
+                .await
+                .unwrap();
+            assert_eq!(bytes, adapt_other_save("gba", b"plain".to_vec()));
+        }
+
+        #[tokio::test]
+        async fn a_save_gone_from_romm_is_not_converted_or_fetched_plain() {
+            let server = MockServer::start().await;
+            romm_5_5(&server).await;
+            converted(&server, GBA_CORE, ResponseTemplate::new(404)).await;
+            plain(&server, b"plain", 0).await;
+            let result = other_save_bytes(&client(&server), "dev", "gba", GBA_CORE, 8).await;
+            assert!(matches!(result, Err(Error::Status(404))));
         }
     }
 

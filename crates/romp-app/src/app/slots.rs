@@ -149,8 +149,15 @@ impl Controller {
         let store = self.shared.store.clone();
         self.shared.rt.spawn(async move {
             let result = async {
-                let bytes = client.download_save(other.id, &device, None).await?;
-                let Some(bytes) = saves::adapt_other_save(&detail.platform_slug, bytes) else {
+                let Some(bytes) = saves::other_save_bytes(
+                    &client,
+                    &device,
+                    &detail.platform_slug,
+                    &game.save_emulator,
+                    other.id,
+                )
+                .await?
+                else {
                     return Ok(false);
                 };
                 saves::install_download(&game, &bytes)?;
