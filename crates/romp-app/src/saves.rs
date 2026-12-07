@@ -1165,7 +1165,6 @@ pub async fn sync_states(
                     .unwrap()
                     .set_state_record(game.rom_id, &key, &same);
             }
-            remove_superseded(client, game, &remote, slot, Some(srv.id), device_id).await;
             continue;
         }
         let local_changed =
@@ -1183,11 +1182,7 @@ pub async fn sync_states(
                 let server_time = server.and_then(|s| crate::sync::parse_iso(&s.updated_at));
                 local_time.unwrap_or(i64::MIN) > server_time.unwrap_or(i64::MIN)
             }
-            (false, false) => {
-                let kept = record.as_ref().and_then(|r| r.remote_id);
-                remove_superseded(client, game, &remote, slot, kept, device_id).await;
-                continue;
-            }
+            (false, false) => continue,
         };
         let recorded = if upload {
             if let Some(srv) = server.filter(|_| remote_changed) {
@@ -1301,7 +1296,11 @@ pub async fn sync_states(
             .lock()
             .unwrap()
             .set_state_record(game.rom_id, &key, &recorded);
-        remove_superseded(client, game, &remote, slot, recorded.remote_id, device_id).await;
+        // Only a state this device has just put up is known to be newer than its own older
+        // ones: a state that won by ranking may have won on another device's clock.
+        if upload {
+            remove_superseded(client, game, &remote, slot, recorded.remote_id, device_id).await;
+        }
     }
     Ok(report)
 }
@@ -3763,25 +3762,33 @@ mod tests {
                 .collect()
         }
 
-        /// This computer has state 3, as last synced.
-        fn synced_with_held(dir: &Path, store: &Mutex<Store>) {
-            std::fs::write(dir.join("slot-1.state"), b"BEFORE").unwrap();
+        /// This computer saved over state 3 since it last synced, so RomM, which holds 3,
+        /// gets a new state 9 beside it.
+        async fn saved_over_held(server: &MockServer, dir: &Path, store: &Mutex<Store>) {
+            expect(server, "PUT", "/api/states/3", 409, 1).await;
+            Mock::given(method("POST"))
+                .and(path("/api/states"))
+                .respond_with(ResponseTemplate::new(201).set_body_json(state_json(9, "n", "t3")))
+                .expect(1)
+                .mount(server)
+                .await;
+            std::fs::write(dir.join("slot-1.state"), b"AFTER").unwrap();
             linked(store, "2026-12-06T00:00:00+00:00");
         }
 
         #[tokio::test]
-        async fn this_devices_superseded_states_are_removed_from_romm() {
+        async fn this_devices_superseded_states_are_removed_once_it_saves_the_slot() {
             let server = MockServer::start().await;
             remote(&server, json!(superseded_beside_held())).await;
             deletes(&server, 200).await;
             no_downloads().mount(&server).await;
             let dir = tempfile::tempdir().unwrap();
             let store = store();
-            synced_with_held(dir.path(), &store);
+            saved_over_held(&server, dir.path(), &store).await;
             let report = sync_states(&client(&server), &store, &game(dir.path()), Some("dev"))
                 .await
                 .unwrap();
-            assert_eq!(report, StateReport::default());
+            assert_eq!(report.uploaded, 1);
             assert_eq!(deleted(&server).await, vec![json!({"states": [4, 5]})]);
         }
 
@@ -3795,7 +3802,7 @@ mod tests {
             deletes(&server, 200).await;
             let dir = tempfile::tempdir().unwrap();
             let store = store();
-            synced_with_held(dir.path(), &store);
+            saved_over_held(&server, dir.path(), &store).await;
             sync_states(&client(&server), &store, &game(dir.path()), Some("dev"))
                 .await
                 .unwrap();
@@ -3806,18 +3813,10 @@ mod tests {
         async fn a_failed_clean_up_still_syncs() {
             let server = MockServer::start().await;
             remote(&server, json!(superseded_beside_held())).await;
-            expect(&server, "PUT", "/api/states/3", 409, 1).await;
-            Mock::given(method("POST"))
-                .and(path("/api/states"))
-                .respond_with(ResponseTemplate::new(201).set_body_json(state_json(9, "n", "t3")))
-                .expect(1)
-                .mount(&server)
-                .await;
             deletes(&server, 500).await;
             let dir = tempfile::tempdir().unwrap();
             let store = store();
-            synced_with_held(dir.path(), &store);
-            std::fs::write(dir.path().join("slot-1.state"), b"AFTER").unwrap();
+            saved_over_held(&server, dir.path(), &store).await;
             let report = sync_states(&client(&server), &store, &game(dir.path()), Some("dev"))
                 .await
                 .unwrap();
@@ -3834,11 +3833,112 @@ mod tests {
             deletes(&server, 200).await;
             let dir = tempfile::tempdir().unwrap();
             let store = store();
-            synced_with_held(dir.path(), &store);
+            saved_over_held(&server, dir.path(), &store).await;
             sync_states(&client(&server), &store, &game(dir.path()), None)
                 .await
                 .unwrap();
             assert!(deleted(&server).await.is_empty());
+        }
+
+        /// Slot 1 on RomM: this device's 4 and 5 beside another device's 8, which ranks
+        /// newest, perhaps only because that device's clock runs ahead.
+        fn behind_another_devices() -> serde_json::Value {
+            json!([
+                from_device(
+                    state_json(5, "Zelda [2026-11-30_00-00-00-000].state0", "t"),
+                    "dev"
+                ),
+                from_device(
+                    state_json(4, "Zelda [2026-12-01_00-00-00-000].state0", "t"),
+                    "dev"
+                ),
+                from_device(
+                    state_json(
+                        8,
+                        "Zelda [2026-12-05_00-00-00-000].state0",
+                        "2026-12-05T00:00:00+00:00"
+                    ),
+                    "other"
+                ),
+            ])
+        }
+
+        fn linked_to_4(store: &Mutex<Store>) {
+            store.lock().unwrap().set_state_record(
+                5,
+                "slot-1",
+                &StateRecord {
+                    local_md5: md5_hex(b"BEFORE"),
+                    remote_id: Some(4),
+                    remote_updated_at: Some("t".into()),
+                },
+            );
+        }
+
+        #[tokio::test]
+        async fn a_slot_brought_down_from_romm_removes_nothing() {
+            let server = MockServer::start().await;
+            remote(&server, behind_another_devices()).await;
+            content(&server, 8, b"OTHER").await;
+            deletes(&server, 200).await;
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("slot-1.state"), b"BEFORE").unwrap();
+            let store = store();
+            linked_to_4(&store);
+            let report = sync_states(&client(&server), &store, &game(dir.path()), Some("dev"))
+                .await
+                .unwrap();
+            assert_eq!(report.downloaded, 1);
+            assert!(deleted(&server).await.is_empty());
+        }
+
+        #[tokio::test]
+        async fn a_slot_already_equal_to_romms_removes_nothing() {
+            let server = MockServer::start().await;
+            let mut states = behind_another_devices();
+            states[2]["content_hash"] = json!(md5_hex(b"BEFORE"));
+            remote(&server, states).await;
+            no_downloads().mount(&server).await;
+            deletes(&server, 200).await;
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("slot-1.state"), b"BEFORE").unwrap();
+            let store = store();
+            linked_to_4(&store);
+            let report = sync_states(&client(&server), &store, &game(dir.path()), Some("dev"))
+                .await
+                .unwrap();
+            assert_eq!(report, StateReport::default());
+            assert!(deleted(&server).await.is_empty());
+        }
+
+        #[tokio::test]
+        async fn the_state_this_device_just_saved_over_stays_on_romm() {
+            let server = MockServer::start().await;
+            remote(&server, behind_another_devices()).await;
+            content(&server, 8, b"OTHER").await;
+            Mock::given(method("PUT"))
+                .and(path("/api/states/4"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(state_json(4, "n", "t2")))
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("PUT"))
+                .and(path("/api/states/4/file-name"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(state_json(4, "n", "t2")))
+                .expect(1)
+                .mount(&server)
+                .await;
+            expect(&server, "POST", "/api/states", 200, 0).await;
+            deletes(&server, 200).await;
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("slot-1.state"), b"AFTER").unwrap();
+            let store = store();
+            linked_to_4(&store);
+            let report = sync_states(&client(&server), &store, &game(dir.path()), Some("dev"))
+                .await
+                .unwrap();
+            assert_eq!(report.uploaded, 1);
+            assert_eq!(deleted(&server).await, vec![json!({"states": [5]})]);
         }
 
         /// Newer than any file written in a test, so that only the content can tell them apart.
