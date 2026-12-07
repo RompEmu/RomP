@@ -1338,7 +1338,8 @@ impl Store {
                  DELETE FROM play_sessions; DELETE FROM recommendations;
                  DELETE FROM pending_screenshots;
                  DELETE FROM collections; DELETE FROM collection_roms; DELETE FROM siblings;
-                 DELETE FROM kv WHERE key = 'last_sync_at';",
+                 DELETE FROM kv WHERE key = 'last_sync_at';
+                 DELETE FROM kv WHERE key LIKE 'channel\\_file:%' ESCAPE '\\';",
             )
             .expect("clear library");
     }
@@ -2132,6 +2133,16 @@ mod tests {
         assert_eq!(s.channel_record(7, "", "retroarch"), Some(bare));
         s.delete_channel_record(7, "", "retroarch");
         assert_eq!(s.channel_record(7, "", "retroarch"), None);
+    }
+
+    #[test]
+    fn clear_library_forgets_channel_files() {
+        let mut s = Store::open_in_memory().unwrap();
+        s.set("channel_file:7", r#"{"id":9,"name":null}"#);
+        s.set("channelXfile:7", "kept");
+        s.clear_library();
+        assert_eq!(s.get("channel_file:7"), None);
+        assert_eq!(s.get("channelXfile:7").as_deref(), Some("kept"));
     }
 
     #[test]
