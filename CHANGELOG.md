@@ -17,7 +17,7 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 - Brazilian Portuguese joins the languages RomP is being translated into on [Crowdin](https://crowdin.com/project/romp), and can be chosen under Language in the General part of Settings. Strings not translated yet show in English.
 - On RomM 5.5, a save from another emulator arrives converted for RomP's own, for Nintendo DS, Game Boy Advance, Mega Drive, Master System and Game Gear.
 - NAOMI and Atomiswave arcade games play, on Flycast, from folders RomM 5.5 files as `naomi`, `naomi2`, `naomigd` or `atomiswave`.
-- On RomM 5.5, a game's in-game save and its save states sync together, and when two devices changed a save, RomP keeps both instead of asking which to keep.
+- On RomM 5.5, a game's in-game save and its save states sync together. When two devices changed a save, RomP still asks which to keep, and the one not chosen stays in the game's history on RomM.
 - On RomM 5.5, a game's page shows its save history, where an earlier save can be restored or pinned. Older RomM versions keep working as before, without it.
 - Update RomP on every device that syncs with a RomM 5.5 server: save states no longer reach older versions of RomP there.
 
