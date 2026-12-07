@@ -1,5 +1,5 @@
 use anyhow::{anyhow, Context, Result};
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use tracing::info;
 
@@ -34,6 +34,7 @@ pub fn open_rom(
     need_fullpath: bool,
     valid_extensions: &str,
     opens_zips: bool,
+    unpacking: &mut dyn FnMut(u8),
 ) -> Result<LoadedRom> {
     let ext = rom_path
         .extension()
@@ -45,7 +46,7 @@ pub fn open_rom(
             // A zip holding only a disc is unpacked anyway: Beetle Saturn, for one, takes zips
             // only as arcade (ST-V) sets and otherwise boots with no disc.
             if let Some(disc) = disc_only_zip(rom_path)? {
-                return extract_disc_image_archive(rom_path, ext_str, session_id, disc);
+                return extract_disc_image_archive(rom_path, ext_str, session_id, disc, unpacking);
             }
             info!(
                 archive = %rom_path.display(),
@@ -66,7 +67,7 @@ pub fn open_rom(
             });
         }
         if let Some(disc) = detect_disc_image_kind(rom_path, ext_str)? {
-            return extract_disc_image_archive(rom_path, ext_str, session_id, disc);
+            return extract_disc_image_archive(rom_path, ext_str, session_id, disc, unpacking);
         }
         match ext_str {
             "zip" => return open_zip(rom_path, session_id, need_fullpath, valid_extensions),
@@ -415,6 +416,7 @@ fn extract_disc_image_archive(
     archive_ext: &str,
     session_id: &str,
     kind: DiscImageKind,
+    unpacking: &mut dyn FnMut(u8),
 ) -> Result<LoadedRom> {
     let base = scratch_dir(session_id);
     std::fs::create_dir_all(&base).with_context(|| format!("mkdir {}", base.display()))?;
@@ -431,8 +433,13 @@ fn extract_disc_image_archive(
         .to_owned();
     let primary_out_path = base.join(&primary_basename);
 
-    let extracted =
-        extract_disc_entries_single_pass(archive_path, archive_ext, &base, &primary_entry_name)?;
+    let extracted = extract_disc_entries_single_pass(
+        archive_path,
+        archive_ext,
+        &base,
+        &primary_entry_name,
+        unpacking,
+    )?;
 
     let renamed = match &kind {
         DiscImageKind::Cue(_) => {
@@ -471,14 +478,26 @@ fn extract_disc_entries_single_pass(
     archive_ext: &str,
     base: &Path,
     primary_entry: &str,
+    unpacking: &mut dyn FnMut(u8),
 ) -> Result<Vec<(String, PathBuf)>> {
     let mut extracted: Vec<(String, PathBuf)> = Vec::new();
+    let mut done = 0u64;
+    unpacking(0);
     match archive_ext {
         "zip" => {
             let f = std::fs::File::open(archive_path)
                 .with_context(|| format!("open archive {}", archive_path.display()))?;
             let mut archive = zip::ZipArchive::new(f)
                 .with_context(|| format!("read zip {}", archive_path.display()))?;
+            let mut total = 0u64;
+            for i in 0..archive.len() {
+                let entry = archive
+                    .by_index(i)
+                    .with_context(|| format!("read zip entry {i}"))?;
+                if !entry.is_dir() && is_disc_relevant_entry(&entry.name()?, primary_entry) {
+                    total += entry.size();
+                }
+            }
             for i in 0..archive.len() {
                 let mut entry = archive
                     .by_index(i)
@@ -497,7 +516,7 @@ fn extract_disc_entries_single_pass(
                 let out_path = base.join(&basename);
                 let mut out = std::fs::File::create(&out_path)
                     .with_context(|| format!("create {}", out_path.display()))?;
-                std::io::copy(&mut entry, &mut out)
+                copy_counted(&mut entry, &mut out, &mut done, total, unpacking)
                     .with_context(|| format!("decompress zip entry {name}"))?;
                 extracted.push((name, out_path));
             }
@@ -506,6 +525,13 @@ fn extract_disc_entries_single_pass(
             let mut reader =
                 sevenz_rust2::ArchiveReader::open(archive_path, sevenz_rust2::Password::empty())
                     .with_context(|| format!("read 7z {}", archive_path.display()))?;
+            let total = reader
+                .archive()
+                .files
+                .iter()
+                .filter(|e| !e.is_directory() && is_disc_relevant_entry(e.name(), primary_entry))
+                .map(sevenz_rust2::ArchiveEntry::size)
+                .sum();
             reader
                 .for_each_entries(|entry, r| {
                     let name = entry.name().to_string();
@@ -523,7 +549,7 @@ fn extract_disc_entries_single_pass(
                     let mut out = std::fs::File::create(&out_path).map_err(|e| {
                         std::io::Error::other(format!("create {}: {e}", out_path.display()))
                     })?;
-                    std::io::copy(r, &mut out)?;
+                    copy_counted(r, &mut out, &mut done, total, unpacking)?;
                     extracted.push((name, out_path));
                     Ok(true)
                 })
@@ -532,6 +558,30 @@ fn extract_disc_entries_single_pass(
         _ => return Err(anyhow!("unsupported archive ext: {archive_ext}")),
     }
     Ok(extracted)
+}
+
+/// Copies one entry out, saying each new whole percent of the disc's bytes that is now unpacked.
+fn copy_counted(
+    from: &mut dyn Read,
+    to: &mut dyn Write,
+    done: &mut u64,
+    total: u64,
+    unpacking: &mut dyn FnMut(u8),
+) -> std::io::Result<()> {
+    let percent = |done: u64| (done.min(total) * 100).checked_div(total).unwrap_or(100) as u8;
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let n = from.read(&mut buf)?;
+        if n == 0 {
+            return Ok(());
+        }
+        to.write_all(&buf[..n])?;
+        let before = percent(*done);
+        *done += n as u64;
+        if percent(*done) != before {
+            unpacking(percent(*done));
+        }
+    }
 }
 
 fn is_disc_relevant_entry(entry_name: &str, primary_entry: &str) -> bool {
@@ -741,9 +791,33 @@ mod tests {
         let archive = tmp.path().join("game.7z");
         sevenz_rust2::compress_to_path(&src, &archive).unwrap();
 
-        let rom = open_rom(&archive, "test-7z", false, "sfc|smc", false).unwrap();
+        let rom = open_rom(&archive, "test-7z", false, "sfc|smc", false, &mut |_| {}).unwrap();
         assert_eq!(rom.bytes.as_deref(), Some(&b"the whole game"[..]));
         assert_eq!(rom.effective_path, tmp.path().join("game.sfc"));
+    }
+
+    #[test]
+    fn unpacking_a_disc_from_a_7z_says_how_far_it_is() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("src");
+        std::fs::create_dir(&src).unwrap();
+        std::fs::write(src.join("readme.txt"), b"not the disc").unwrap();
+        let disc: Vec<u8> = (0..5_000_000u32).map(|i| (i % 251) as u8).collect();
+        std::fs::write(src.join("Game.iso"), &disc).unwrap();
+        let archive = tmp.path().join("Game.7z");
+        sevenz_rust2::compress_to_path(&src, &archive).unwrap();
+        let session = format!("test-7z-disc-{}", std::process::id());
+
+        let mut said = Vec::new();
+        let rom = open_rom(&archive, &session, true, "iso|chd", false, &mut |percent| {
+            said.push(percent);
+        })
+        .unwrap();
+        assert_eq!(std::fs::read(&rom.effective_path).unwrap(), disc);
+        let _ = std::fs::remove_dir_all(scratch_dir(&session));
+        assert_eq!(said.first(), Some(&0));
+        assert_eq!(said.last(), Some(&100));
+        assert!(said.len() > 2 && said.is_sorted(), "{said:?}");
     }
 
     #[test]
@@ -789,7 +863,7 @@ mod tests {
         let archive = tmp.path().join("Game.zip");
         zip_of(&archive, &[("Game.3ds", game), ("readme.txt", b"hi")]);
         let session = format!("test-3ds-{}", game[0x4200]);
-        let rom = open_rom(&archive, &session, true, "3ds|cci|cxi", false).unwrap();
+        let rom = open_rom(&archive, &session, true, "3ds|cci|cxi", false, &mut |_| {}).unwrap();
         let out = std::fs::read(&rom.effective_path).unwrap();
         let _ = std::fs::remove_dir_all(scratch_dir(&session));
         out
@@ -824,14 +898,19 @@ mod tests {
             &[("Game.cue", CUE), ("Game (Track 01).bin", b"track")],
         );
 
+        let mut said = Vec::new();
         let rom = open_rom(
             &archive,
             "test-disc-zip",
             true,
             "cue|ccd|chd|toc|m3u|zip",
             true,
+            &mut |percent| said.push(percent),
         )
         .unwrap();
+        assert_eq!(said.first(), Some(&0));
+        assert_eq!(said.last(), Some(&100));
+        assert!(said.is_sorted());
         assert_eq!(rom.effective_path.file_name().unwrap(), "Game.cue");
         assert!(rom
             .effective_path
@@ -852,7 +931,15 @@ mod tests {
             ],
         );
 
-        let rom = open_rom(&archive, "test-dos-zip", true, "zip|dosz|exe|cue|iso", true).unwrap();
+        let rom = open_rom(
+            &archive,
+            "test-dos-zip",
+            true,
+            "zip|dosz|exe|cue|iso",
+            true,
+            &mut |_| {},
+        )
+        .unwrap();
         assert_eq!(rom.effective_path, archive);
     }
 
@@ -868,7 +955,15 @@ mod tests {
             ],
         );
 
-        let rom = open_rom(&archive, "test-atari-zip", true, "xfd|atr|zip|xex", false).unwrap();
+        let rom = open_rom(
+            &archive,
+            "test-atari-zip",
+            true,
+            "xfd|atr|zip|xex",
+            false,
+            &mut |_| {},
+        )
+        .unwrap();
         assert_eq!(rom.effective_path.file_name().unwrap(), "Game - Disk 1.atr");
         assert_eq!(std::fs::read(&rom.effective_path).unwrap(), b"disk one");
     }

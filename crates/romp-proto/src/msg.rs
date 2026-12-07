@@ -177,4 +177,9 @@ pub enum RunnerMsg {
     VulkanFailed {
         reason: String,
     },
+    /// The game's disc is being unpacked from its archive before the core can start, and how far
+    /// along that is.
+    Unpacking {
+        percent: u8,
+    },
 }

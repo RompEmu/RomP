@@ -1559,6 +1559,10 @@ msgid "Your keyboard goes to the game. Press {key} for the menu."
 msgstr ""
 
 #: crates/romp-app/src/play.rs
+msgid "Unpacking the disc… {percent}%"
+msgstr ""
+
+#: crates/romp-app/src/play.rs
 msgid "Saved to slot {slot}"
 msgstr ""
 

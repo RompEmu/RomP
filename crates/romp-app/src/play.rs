@@ -2073,6 +2073,16 @@ fn wire(window: &GameWindow, game: &Rc<Game>, bottom_half: bool) {
     });
 }
 
+/// What the game window says while the runner unpacks a disc; once it is all out the core is
+/// starting, as for a game that needed no unpacking.
+fn unpacking_text(percent: u8) -> String {
+    if percent >= 100 {
+        tr!("Starting…")
+    } else {
+        tr!("Unpacking the disc… {percent}%", percent)
+    }
+}
+
 fn handle_event(
     ui: &GameWindow,
     event: SessionEvent,
@@ -2108,6 +2118,9 @@ fn handle_event(
                 tr!("Slot {slot} is empty or unreadable", slot)
             },
         ),
+        SessionEvent::Runner(RunnerMsg::Unpacking { percent }) => {
+            ui.set_status(unpacking_text(percent).into());
+        }
         SessionEvent::Runner(RunnerMsg::Exited { error: Some(error) }) => {
             ui.set_status(error.into());
         }

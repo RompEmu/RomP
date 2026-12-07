@@ -213,6 +213,7 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
         sys.need_fullpath,
         &sys.valid_extensions,
         archive::opens_zips(&args.core),
+        &mut |percent| link.send(&RunnerMsg::Unpacking { percent }),
     )?;
     if !archive::plays(&sys.valid_extensions, &rom.effective_path) {
         let ext = rom
