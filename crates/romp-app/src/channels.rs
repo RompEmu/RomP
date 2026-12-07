@@ -2,7 +2,7 @@ use crate::romm::client::{Client, Error};
 use crate::romm::snapshots::{
     Channel, Manifest, ManifestSave, Part, Pushed, Snapshot, SnapshotSave,
 };
-use crate::saves::{card_game, is_card, owns, GameSaves, STATE_SLOTS};
+use crate::saves::{card_game, is_card, is_zip, owns, GameSaves, STATE_SLOTS};
 use crate::store::{ChannelRecord, Store};
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -296,10 +296,6 @@ fn romm_hash(bytes: &[u8]) -> String {
     } else {
         crate::saves::md5_hex(bytes)
     }
-}
-
-fn is_zip(bytes: &[u8]) -> bool {
-    bytes.starts_with(b"PK\x03\x04") || bytes.starts_with(b"PK\x05\x06")
 }
 
 /// A version 4 UUID, which RomM takes as the id of a channel the first push makes.

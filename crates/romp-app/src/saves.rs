@@ -713,7 +713,10 @@ fn gamecube_checksum(bytes: &[u8]) -> (u16, u16) {
 /// Systems whose saves RomM 5.5 converts for the core that reads them.
 pub const SAVES_ROMM_CONVERTS: [&str; 5] = ["nds", "gba", "genesis", "sms", "gamegear"];
 
-const ZIP_MAGIC: &[u8] = b"PK\x03\x04";
+/// An empty archive starts with its end record rather than a file, so it counts as well.
+pub fn is_zip(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"PK\x03\x04") || bytes.starts_with(b"PK\x05\x06")
+}
 
 /// Another emulator's save ready to install for `core`, or None when it isn't one this emulator
 /// can read. Anything short of a single converted file falls back to the save as stored, which
@@ -739,7 +742,7 @@ pub async fn other_save_bytes(
             // emulators read. A reply RomM names no file for is the save as stored.
             Ok((bytes, Some(save_path)))
                 if !bytes.is_empty()
-                    && !bytes.starts_with(ZIP_MAGIC)
+                    && !is_zip(&bytes)
                     && save_path.to_ascii_lowercase().ends_with(".srm") =>
             {
                 return Ok(Some(bytes));
@@ -1477,7 +1480,7 @@ mod tests {
     #[test]
     fn is_card_table() {
         let zip = {
-            let mut z = ZIP_MAGIC.to_vec();
+            let mut z = b"PK\x03\x04".to_vec();
             z.resize(131_072, 0);
             z
         };
