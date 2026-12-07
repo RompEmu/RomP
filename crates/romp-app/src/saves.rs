@@ -664,13 +664,18 @@ pub fn is_card(platform_slug: &str, bytes: &[u8]) -> bool {
 fn is_ps2_card(bytes: &[u8]) -> bool {
     const PAGE: usize = 512;
     const PAGE_WITH_ECC: usize = PAGE + 16;
+    let sizes = [1, 2, 4, 8].map(|n| n * PS2_CARD_BYTES);
+    // Both cores create a card as erased flash and format it only at the game's first save, so a
+    // game quit before saving leaves one; a cut unit is never all 0xFF.
+    if sizes.contains(&bytes.len()) && bytes.iter().all(|&b| b == 0xFF) {
+        return true;
+    }
     if !bytes.starts_with(b"Sony PS2 Memory Card Format ") || bytes.len() < PAGE {
         return false;
     }
     let le16 = |at: usize| u16::from_le_bytes([bytes[at], bytes[at + 1]]) as usize;
     let le32 = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
     let (page_len, pages_per_cluster, clusters) = (le16(0x28), le16(0x2A), le32(0x30));
-    let sizes = [1, 2, 4, 8].map(|n| n * PS2_CARD_BYTES);
     page_len == PAGE
         && (1..=16).contains(&pages_per_cluster)
         && clusters.checked_mul(pages_per_cluster * PAGE_WITH_ECC) == Some(bytes.len())
@@ -1497,6 +1502,15 @@ mod tests {
             c[0x30..0x34].copy_from_slice(&16_384u32.to_le_bytes());
             c
         };
+        let ps2_blank = vec![0xFF; 8_650_752];
+        let ps2_blank_16 = vec![0xFF; 17_301_504];
+        let ps2_blank_wrong_size = vec![0xFF; 8_388_608];
+        let ps2_zeros = vec![0; 8_650_752];
+        let ps2_blank_but_one = {
+            let mut c = ps2_blank.clone();
+            c[4_000_000] = 0;
+            c
+        };
         let gc_59 = gamecube_card(64);
         let gc_2043 = gamecube_card(2048);
         let gc_bad_sum = {
@@ -1531,6 +1545,16 @@ mod tests {
             ("ps2", "4 MB", &ps2_odd_size, false),
             ("ps2", "header says 16 MB", &ps2_says_16, false),
             ("ps2", "zip", &zip, false),
+            ("ps2", "never formatted", &ps2_blank, true),
+            ("ps2", "never formatted 16 MB", &ps2_blank_16, true),
+            (
+                "ps2",
+                "never formatted, wrong size",
+                &ps2_blank_wrong_size,
+                false,
+            ),
+            ("ps2", "zeros", &ps2_zeros, false),
+            ("ps2", "blank but one byte", &ps2_blank_but_one, false),
             ("ps2", "ps1 card", &ps1, false),
             ("ngc", "59 blocks", &gc_59, true),
             ("ngc", "2043 blocks", &gc_2043, true),

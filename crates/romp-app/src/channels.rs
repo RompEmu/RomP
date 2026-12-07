@@ -20,6 +20,8 @@ struct CardLayout {
     /// `{stem}` is the channel file's stem (see `channel_stem`). Unset, pcsx2's options give the
     /// card every game shares, which is the same card format as RomP's own.
     container_path: &'static str,
+    /// The extension of the single file a conversion answers with when it is the card.
+    extension: &'static str,
     /// Options for a conversion with no card here: RomM refuses to convert into a card every game
     /// shares (`SharedContainerRequired`), and these make the layout's card this game's own.
     /// PlayStation's layouts keep a per-game `{stem}.srm` by default.
@@ -33,24 +35,28 @@ const CARD_LAYOUTS: [CardLayout; 4] = [
         romp_core: "mednafen_psx_hw",
         core: "mednafen_psx_hw",
         container_path: "{stem}.srm",
+        extension: "srm",
         own_card: &[],
     },
     CardLayout {
         romp_core: "swanstation",
         core: "swanstation",
         container_path: "{stem}.srm",
+        extension: "srm",
         own_card: &[],
     },
     CardLayout {
         romp_core: "pcsx2",
         core: "pcsx2",
         container_path: "Mcd001.ps2",
+        extension: "ps2",
         own_card: PCSX2_OWN_CARD,
     },
     CardLayout {
         romp_core: "armsx2",
         core: "pcsx2",
         container_path: "Mcd001.ps2",
+        extension: "ps2",
         own_card: PCSX2_OWN_CARD,
     },
 ];
@@ -574,7 +580,8 @@ async fn card_from_romm(
     );
     let here = crate::saves::read_save(game)
         .ok()
-        .filter(|bytes| is_card(slug, bytes));
+        // A card never formatted holds nothing to keep, and RomM can't read one to merge into.
+        .filter(|bytes| is_card(slug, bytes) && !bytes.iter().all(|&b| b == 0xFF));
     let reply = match here {
         Some(card) => {
             client
@@ -586,22 +593,12 @@ async fn card_from_romm(
             // it after the channel file (`{stem}.ps2`, `{stem}.srm`) where RomP's is its own name
             // (`<file>.ps2`, ARMSX2's `Mcd001.ps2`, `game.srm`); it is the same card format, so it
             // goes in under RomP's name.
-            let extension = path
-                .rsplit('.')
-                .next()
-                .unwrap_or_default()
-                .to_ascii_lowercase();
+            let extension = format!(".{}", layout.extension);
             client
                 .download_save_converted(save.id, device_id, core, layout.own_card)
                 .await
                 .map(|(bytes, named)| match named {
-                    Some(named)
-                        if named
-                            .to_ascii_lowercase()
-                            .ends_with(&format!(".{extension}")) =>
-                    {
-                        bytes
-                    }
+                    Some(named) if named.to_ascii_lowercase().ends_with(&extension) => bytes,
                     _ => Vec::new(),
                 })
         }
@@ -3840,6 +3837,59 @@ mod sync_tests {
                 };
                 assert_eq!(channel_stem(&game), want, "{name:?}");
             }
+        }
+
+        #[tokio::test]
+        async fn a_never_formatted_card_here_is_replaced_not_merged_into() {
+            let server = MockServer::start().await;
+            let (blank, converted) = (vec![0xFF; 8_650_752], ps2_card(3));
+            listed(
+                &server,
+                json!([channel(
+                    "c1",
+                    "default",
+                    Some(card_snap_as("pcsx2", 4, UNIT, "neutral"))
+                )]),
+            )
+            .await;
+            Mock::given(method("GET"))
+                .and(path("/api/saves/50/content"))
+                .and(query_param("option", "pcsx2_shared_memory_cards:disabled"))
+                .respond_with(
+                    ResponseTemplate::new(200)
+                        .set_body_bytes(converted.clone())
+                        .insert_header("X-Save-Path", "Zelda.ps2"),
+                )
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("POST"))
+                .and(path("/api/saves/50/content"))
+                .respond_with(ResponseTemplate::new(422))
+                .expect(0)
+                .mount(&server)
+                .await;
+            holds(&server, 4, 1).await;
+            no_push(&server).await;
+            let dir = tempfile::tempdir().unwrap();
+            put(dir.path(), "Zelda.ps2", &blank);
+            let store = store();
+            held_as(&store, "pcsx2", 3, Some(h(b"old")), Some(h(&blank)));
+            let game = GameSaves {
+                emulator: "pcsx2".into(),
+                save_emulator: "pcsx2".into(),
+                save_file: "Zelda.ps2".into(),
+                platform_slug: "ps2".into(),
+                ..game(dir.path())
+            };
+            assert_eq!(
+                sync_channel(&client(&server), &store, "dev", &game, Session::default())
+                    .await
+                    .unwrap(),
+                Outcome::Downloaded
+            );
+            assert_eq!(read(dir.path(), "Zelda.ps2").unwrap(), converted);
+            assert_eq!(backups(dir.path()), [("Zelda.ps2".to_string(), blank)]);
         }
     }
 }
