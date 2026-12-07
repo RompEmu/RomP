@@ -1049,7 +1049,7 @@ pub async fn sync_states(
             let saved = match linked {
                 Some(old) => {
                     client
-                        .update_state(old.id, &name, bytes.clone(), picture.clone())
+                        .update_state(old.id, &name, bytes.clone(), picture.clone(), None)
                         .await?;
                     match client.rename_state(old.id, &name).await {
                         Ok(renamed) => renamed,
@@ -1058,7 +1058,14 @@ pub async fn sync_states(
                         Err(e) => {
                             tracing::info!("renaming a save state on RomM: {e}; replacing it");
                             let new = client
-                                .upload_state(game.rom_id, &game.emulator, &name, bytes, picture)
+                                .upload_state(
+                                    game.rom_id,
+                                    &game.emulator,
+                                    &name,
+                                    bytes,
+                                    picture,
+                                    None,
+                                )
                                 .await?;
                             client.delete_states(&[old.id]).await?;
                             new
@@ -1067,7 +1074,7 @@ pub async fn sync_states(
                 }
                 None => {
                     client
-                        .upload_state(game.rom_id, &game.emulator, &name, bytes, picture)
+                        .upload_state(game.rom_id, &game.emulator, &name, bytes, picture, None)
                         .await?
                 }
             };

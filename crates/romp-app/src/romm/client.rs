@@ -32,6 +32,13 @@ pub enum Hello {
     Other(Error),
 }
 
+fn device_query(device_id: Option<&str>) -> Vec<(&'static str, String)> {
+    device_id
+        .map(|d| ("device_id", d.to_string()))
+        .into_iter()
+        .collect()
+}
+
 fn untrusted(error: &(dyn std::error::Error + 'static)) -> bool {
     if let Some(tls) = error.downcast_ref::<rustls::Error>() {
         return matches!(tls, rustls::Error::InvalidCertificate(_));
@@ -858,6 +865,7 @@ impl Client {
         file_name: &str,
         bytes: Vec<u8>,
         picture: Option<(String, Vec<u8>)>,
+        device_id: Option<&str>,
     ) -> Result<RemoteState, Error> {
         let part = reqwest::multipart::Part::bytes(bytes).file_name(file_name.to_string());
         let mut form = reqwest::multipart::Form::new().part("stateFile", part);
@@ -876,6 +884,7 @@ impl Client {
                         // RomM 5.5 keeps the core apart; older versions ignore it.
                         ("core", emulator.to_string()),
                     ])
+                    .query(&device_query(device_id))
                     .multipart(form),
             )
             .await?;
@@ -889,6 +898,7 @@ impl Client {
         file_name: &str,
         bytes: Vec<u8>,
         picture: Option<(String, Vec<u8>)>,
+        device_id: Option<&str>,
     ) -> Result<RemoteState, Error> {
         let part = reqwest::multipart::Part::bytes(bytes).file_name(file_name.to_string());
         let mut form = reqwest::multipart::Form::new().part("stateFile", part);
@@ -901,6 +911,7 @@ impl Client {
         let resp = self
             .send(
                 self.request(reqwest::Method::PUT, &format!("/api/states/{id}"))
+                    .query(&device_query(device_id))
                     .multipart(form),
             )
             .await?;
@@ -2080,7 +2091,14 @@ pub(crate) mod tests {
         assert_eq!(client.states(5).await.unwrap()[0].id, 3);
         assert_eq!(
             client
-                .upload_state(5, "snes9x", "slot-1.snes9x.1.63.state", b"S".to_vec(), None)
+                .upload_state(
+                    5,
+                    "snes9x",
+                    "slot-1.snes9x.1.63.state",
+                    b"S".to_vec(),
+                    None,
+                    None
+                )
                 .await
                 .unwrap()
                 .id,
@@ -2107,10 +2125,66 @@ pub(crate) mod tests {
             .mount(&server)
             .await;
         let state = authed(&server)
-            .upload_state(5, "snes9x", "Z.state0", b"S".to_vec(), None)
+            .upload_state(5, "snes9x", "Z.state0", b"S".to_vec(), None, None)
             .await
             .unwrap();
         assert_eq!(state.emulator.as_deref(), Some("snes9x"));
+    }
+
+    #[tokio::test]
+    async fn an_uploaded_state_names_its_device_only_when_there_is_one() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/api/states"))
+            .and(query_param("device_id", "dev"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(zelda_state("Z.state0")))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/api/states"))
+            .and(wiremock::matchers::query_param_is_missing("device_id"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(zelda_state("Z.state0")))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client = authed(&server);
+        client
+            .upload_state(5, "snes9x", "Z.state0", b"S".to_vec(), None, Some("dev"))
+            .await
+            .unwrap();
+        client
+            .upload_state(5, "snes9x", "Z.state0", b"S".to_vec(), None, None)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_updated_state_names_its_device_only_when_there_is_one() {
+        let server = MockServer::start().await;
+        Mock::given(method("PUT"))
+            .and(path("/api/states/3"))
+            .and(query_param("device_id", "dev"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(zelda_state("Z.state0")))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("PUT"))
+            .and(path("/api/states/3"))
+            .and(wiremock::matchers::query_param_is_missing("device_id"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(zelda_state("Z.state0")))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let client = authed(&server);
+        client
+            .update_state(3, "Z.state0", b"S".to_vec(), None, Some("dev"))
+            .await
+            .unwrap();
+        client
+            .update_state(3, "Z.state0", b"S".to_vec(), None, None)
+            .await
+            .unwrap();
     }
 
     #[tokio::test]
@@ -2140,6 +2214,7 @@ pub(crate) mod tests {
                 name,
                 b"S".to_vec(),
                 Some(("s.png".into(), b"P".to_vec())),
+                None,
             )
             .await
             .unwrap();

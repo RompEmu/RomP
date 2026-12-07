@@ -419,6 +419,11 @@ pub struct RemoteState {
     pub emulator: Option<String>,
     #[serde(default)]
     pub screenshot: Option<RemoteScreenshot>,
+    /// RomM 5.5's save-state channel; absent on older servers.
+    #[serde(default)]
+    pub channel_id: Option<String>,
+    #[serde(default)]
+    pub content_hash: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -451,6 +456,27 @@ pub(crate) fn rom(id: i64, platform_id: i64, name: &str, updated_at: &str) -> Ro
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_state_reads_its_channel_and_hash_from_romm_5_5_and_does_without_before() {
+        let new: RemoteState = serde_json::from_value(serde_json::json!({
+            "id": 3, "rom_id": 5, "file_name": "Z [2026-12-06_10-00-00-000].state",
+            "updated_at": "2026-12-06T10:00:00+00:00", "emulator": "snes9x",
+            "channel_id": "0193a1c2-0000-7000-8000-000000000001", "content_hash": "abc",
+            "origin_device_id": "dev"
+        }))
+        .unwrap();
+        assert_eq!(
+            new.channel_id.as_deref(),
+            Some("0193a1c2-0000-7000-8000-000000000001")
+        );
+        assert_eq!(new.content_hash.as_deref(), Some("abc"));
+        let old: RemoteState = serde_json::from_value(serde_json::json!({
+            "id": 3, "rom_id": 5, "file_name": "Z.state", "updated_at": "t"
+        }))
+        .unwrap();
+        assert_eq!((old.channel_id, old.content_hash), (None, None));
+    }
+
     use super::*;
 
     #[test]
