@@ -1360,6 +1360,7 @@ mod tests {
             category: None,
             abbreviation: String::new(),
             alternative_names: Vec::new(),
+            first_release_year: None,
         }
     }
 

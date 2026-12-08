@@ -128,6 +128,9 @@ pub struct Platform {
     pub abbreviation: String,
     #[serde(default)]
     pub alternative_names: Vec<String>,
+    /// From RomM 5.5.
+    #[serde(default)]
+    pub first_release_year: Option<i32>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

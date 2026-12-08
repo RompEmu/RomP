@@ -1571,7 +1571,8 @@ pub(crate) mod tests {
             .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([
                 {"id": 47, "slug": "zxs", "display_name": "ZX Spectrum", "rom_count": 3, "name": "ZX Spectrum"},
                 {"id": 3, "slug": "genesis", "display_name": "Sega Genesis", "rom_count": 9,
-                 "abbreviation": "MD", "alternative_names": ["Mega Drive"]}
+                 "abbreviation": "MD", "alternative_names": ["Mega Drive"],
+                 "first_release_year": 1988}
             ])))
             .mount(&server)
             .await;
@@ -1588,6 +1589,9 @@ pub(crate) mod tests {
         assert!(platforms[0].alternative_names.is_empty());
         assert_eq!(platforms[1].abbreviation, "MD");
         assert_eq!(platforms[1].alternative_names, ["Mega Drive"]);
+        // Only RomM 5.5 and newer send a console's release year.
+        assert_eq!(platforms[0].first_release_year, None);
+        assert_eq!(platforms[1].first_release_year, Some(1988));
         assert_eq!(client.rom_ids().await.unwrap(), vec![1, 2, 3]);
     }
 
