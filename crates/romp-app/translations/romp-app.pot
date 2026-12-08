@@ -520,6 +520,28 @@ msgid "Dark"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+msgid "Console order"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid ""
+"The order of consoles in the sidebar. Release years come from RomM 5.5 or "
+"newer; a console with no year comes last."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "By name"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Oldest first"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Newest first"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "Check for updates"
 msgstr ""
 
