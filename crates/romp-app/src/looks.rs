@@ -160,7 +160,7 @@ const TELEVISION: [&str; 28] = [
 
 /// Consoles drawn in 3D, which emulators render above their native resolution: edge smoothing
 /// made for pixel art would find no pixels to follow.
-const THREE_D: [&str; 14] = [
+const THREE_D: [&str; 16] = [
     "psx",
     "n64",
     "ps2",
@@ -174,6 +174,8 @@ const THREE_D: [&str; 14] = [
     "saturn",
     "psp",
     "nds",
+    "3ds",
+    "new-nintendo-3ds",
     "psvita",
 ];
 
@@ -715,7 +717,7 @@ mod tests {
         assert_eq!(choice, default_choice("snes"));
     }
 
-    const THREE_D_CONSOLES: [&str; 14] = [
+    const THREE_D_CONSOLES: [&str; 16] = [
         "psx",
         "n64",
         "ps2",
@@ -729,6 +731,8 @@ mod tests {
         "saturn",
         "psp",
         "nds",
+        "3ds",
+        "new-nintendo-3ds",
         "psvita",
     ];
 
