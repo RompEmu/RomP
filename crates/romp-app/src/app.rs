@@ -454,6 +454,7 @@ impl Controller {
         });
         ui.on_choose_pico8_program(|| with_controller(|c| c.choose_pico8_program()));
         ui.on_clear_pico8_program(|| with_controller(|c| c.set_pico8_program(None)));
+        ui.on_pico8_emulator_changed(|index| with_controller(|c| c.set_plays_in_pico8(index == 1)));
         ui.on_prefs_changed(|| with_controller(|c| c.prefs_changed()));
         ui.on_controller_options_changed(|| with_controller(|c| c.controller_options_changed()));
         ui.on_customize(|device| with_controller(|c| c.customize(device.to_string())));

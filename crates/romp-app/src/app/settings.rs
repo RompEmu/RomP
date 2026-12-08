@@ -958,16 +958,31 @@ impl Controller {
 
     fn show_pico8_program(&self) {
         let Some(ui) = self.ui() else { return };
-        let chosen = self.shared.store.lock().unwrap().pico8_program();
-        let note = match &chosen {
-            Some(program) if crate::pico8::executable(program).is_none() => {
+        let (set, plays) = {
+            let store = self.shared.store.lock().unwrap();
+            (store.pico8_program(), store.plays_in_pico8())
+        };
+        let program = self.pico8_program();
+        let usable = program
+            .as_deref()
+            .is_some_and(|p| crate::pico8::executable(p).is_some());
+        let note = match &set {
+            Some(_) if !usable => {
                 tr!("RomP can't find PICO-8 there. Until it can, PICO-8 games play in FAKE-08.")
             }
             _ => String::new(),
         };
-        let shown = chosen.map(|p| p.to_string_lossy().into_owned());
+        let shown = program.map(|p| p.to_string_lossy().into_owned());
         ui.set_settings_pico8_program(shown.unwrap_or_default().into());
+        ui.set_settings_pico8_set(set.is_some());
+        ui.set_settings_pico8_usable(usable);
+        ui.set_settings_pico8_plays(i32::from(plays && usable));
         ui.set_settings_pico8_note(note.into());
+    }
+
+    pub(super) fn set_plays_in_pico8(&self, plays: bool) {
+        self.shared.store.lock().unwrap().set_plays_in_pico8(plays);
+        self.show_pico8_program();
     }
 
     /// Asks where the player's copy of PICO-8 is, with the system's own file dialog.

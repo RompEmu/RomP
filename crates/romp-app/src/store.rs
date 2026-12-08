@@ -859,6 +859,19 @@ impl Store {
         }
     }
 
+    /// Whether PICO-8 games are to start in the player's own PICO-8 rather than FAKE-08.
+    pub fn plays_in_pico8(&self) -> bool {
+        self.get("pico8_plays").is_some()
+    }
+
+    pub fn set_plays_in_pico8(&self, plays: bool) {
+        if plays {
+            self.set("pico8_plays", "1");
+        } else {
+            self.remove("pico8_plays");
+        }
+    }
+
     /// RomM's library folder on this computer, for one server: games found in it play from it.
     pub fn library_folder(&self, server: &str) -> Option<PathBuf> {
         self.get(&library_folder_key(server)).map(PathBuf::from)
@@ -2033,6 +2046,11 @@ mod tests {
         );
         s.set_pico8_program(None);
         assert_eq!(s.pico8_program(), None);
+        assert!(!s.plays_in_pico8());
+        s.set_plays_in_pico8(true);
+        assert!(s.plays_in_pico8());
+        s.set_plays_in_pico8(false);
+        assert!(!s.plays_in_pico8());
     }
 
     #[test]

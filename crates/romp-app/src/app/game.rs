@@ -838,8 +838,7 @@ impl Controller {
             return self.play_with_rpcs3(detail, rom);
         }
         if detail.platform_slug == pico8::PLATFORM && pico8::loads(&rom) {
-            let chosen = self.shared.store.lock().unwrap().pico8_program();
-            if let Some(exe) = chosen.as_deref().and_then(pico8::executable) {
+            if let Some(exe) = self.pico8_to_play_in() {
                 return self.play_with_pico8(detail, &rom, &exe);
             }
         }
@@ -1074,6 +1073,20 @@ impl Controller {
                 tr!("Could not start {name}: {e}", name = "xemu", e),
             ),
         }
+    }
+
+    /// Where the player's PICO-8 is: where they said, or else where it is usually installed.
+    pub(super) fn pico8_program(&self) -> Option<PathBuf> {
+        let set = self.shared.store.lock().unwrap().pico8_program();
+        set.or_else(pico8::guess)
+    }
+
+    /// The player's PICO-8, when they chose to play in it and it can be started.
+    fn pico8_to_play_in(&self) -> Option<PathBuf> {
+        if !self.shared.store.lock().unwrap().plays_in_pico8() {
+            return None;
+        }
+        pico8::executable(&self.pico8_program()?)
     }
 
     fn play_with_pico8(&self, detail: GameDetail, cart: &Path, exe: &Path) {
