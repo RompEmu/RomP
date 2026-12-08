@@ -6,7 +6,7 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ### Added
 
-- If you own PICO-8, RomP can start your PICO-8 games in it instead of FAKE-08, for carts FAKE-08 doesn't run well. Choose its program under **Your own PICO-8** in the Consoles part of Settings. It opens in a window of its own: RomP's looks, menu and save sync don't reach it, and what its games save is kept apart from FAKE-08's. Leave it with Ctrl+Q, or Alt+F4 on Windows.
+- If you own PICO-8, RomP can start your PICO-8 games in it instead of FAKE-08, for carts FAKE-08 doesn't run well. Set **Emulator** to PICO-8 under **PICO-8** in the Consoles part of Settings. RomP looks for PICO-8 where it is usually installed, and you can say where it is if it's somewhere else. It opens in a window of its own: RomP's looks, menu and save sync don't reach it, and what its games save is kept apart from FAKE-08's. Leave it with Ctrl+Q, or Alt+F4 on Windows.
 - PS Vita games play, on Vita3K, straight from their zip or .vpk. RomP fetches the Vita's system software from RomM and installs it on the first play; in-game saves sync with RomM. On Apple Silicon Macs the core comes from RomP's own build, as for PS2. .pkg games aren't supported.
 - RPCS3 and xemu keep themselves up to date: when you play, RomP installs a newer version first if there is one, checking once a day, and removes the old one. If the update fails, the game plays with the version you have.
 - Saves that fail to reach RomM are tried again until they do, every few minutes and the next time RomP starts, also after quitting in the middle of a sync. Quitting while a save is uploading waits for it, showing which game is syncing, with a button to quit at once.
