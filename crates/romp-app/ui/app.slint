@@ -2400,6 +2400,11 @@ component SettingsPage inherits FocusScope {
     callback set-library-folder(string);
     callback choose-library-folder();
     callback clear-library-folder();
+    in property <string> pico8-program;
+    in property <string> pico8-note;
+    callback set-pico8-program(string);
+    callback choose-pico8-program();
+    callback clear-pico8-program();
     callback show-folder();
     callback section-changed(int);
 
@@ -2757,6 +2762,30 @@ component SettingsPage inherits FocusScope {
                             text: @tr("None of the emulators on this computer has settings yet.");
                             color: Theme.text-muted;
                         }
+                        Rectangle { height: 8px; }
+                        Text { horizontal-alignment: Locale.start; text: @tr("Your own PICO-8"); font-size: Theme.font-body-large; font-weight: 700; }
+                        WrappedText {
+                            text: @tr("If you own PICO-8, choose its program here and your PICO-8 games start in it instead of FAKE-08. It opens in a window of its own, so RomP's looks, menu and save sync don't reach it, and what its games save is kept apart from FAKE-08's. Leave it with Ctrl+Q, or Alt+F4 on Windows.");
+                            font-size: Theme.font-small;
+                            text-color: Theme.text-muted;
+                        }
+                        Row {
+                            spacing: 10px;
+                            // Typed as well as chosen: not every Linux desktop has a file dialog.
+                            LineEdit {
+                                horizontal-stretch: 1;
+                                text: root.pico8-program;
+                                placeholder-text: @tr("Not set");
+                                accessible-label: @tr("Your own PICO-8");
+                                accepted(text) => { root.set-pico8-program(text); }
+                                // Typing ends the binding above, so a program chosen or cleared is put back by hand.
+                                changed shown => { self.text = self.shown; }
+                                property <string> shown: root.pico8-program;
+                            }
+                            Button { text: @tr("Choose program…"); clicked => { root.choose-pico8-program(); } }
+                            Button { text: @tr("Clear"); enabled: root.pico8-program != ""; clicked => { root.clear-pico8-program(); } }
+                        }
+                        if root.pico8-note != "": WrappedText { text: root.pico8-note; font-size: Theme.font-small; text-color: Theme.warning; }
                     }
                     if root.section == 5: VerticalLayout {
                         spacing: 16px;
@@ -3477,6 +3506,11 @@ export component AppWindow inherits Window {
     callback clear-images();
     in property <string> settings-library-folder;
     in property <string> settings-library-note;
+    in property <string> settings-pico8-program;
+    in property <string> settings-pico8-note;
+    callback set-pico8-program(string);
+    callback choose-pico8-program();
+    callback clear-pico8-program();
     callback set-library-folder(string);
     callback choose-library-folder();
     callback clear-library-folder();
@@ -3947,6 +3981,11 @@ export component AppWindow inherits Window {
             set-library-folder(folder) => { root.set-library-folder(folder); }
             choose-library-folder => { root.choose-library-folder(); }
             clear-library-folder => { root.clear-library-folder(); }
+            pico8-program: root.settings-pico8-program;
+            pico8-note: root.settings-pico8-note;
+            set-pico8-program(program) => { root.set-pico8-program(program); }
+            choose-pico8-program => { root.choose-pico8-program(); }
+            clear-pico8-program => { root.clear-pico8-program(); }
             show-folder => { root.show-folder(); }
             section-changed(i) => { root.settings-section-changed(i); }
         }

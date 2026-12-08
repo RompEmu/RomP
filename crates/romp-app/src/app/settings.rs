@@ -255,6 +255,7 @@ impl Controller {
         }
         if section == SECTION_CONSOLES {
             self.show_consoles();
+            self.show_pico8_program();
         }
         if section == SECTION_LOOKS {
             self.show_looks();
@@ -953,6 +954,44 @@ impl Controller {
                 }
             });
         });
+    }
+
+    fn show_pico8_program(&self) {
+        let Some(ui) = self.ui() else { return };
+        let chosen = self.shared.store.lock().unwrap().pico8_program();
+        let note = match &chosen {
+            Some(program) if crate::pico8::executable(program).is_none() => {
+                tr!("RomP can't find PICO-8 there. Until it can, PICO-8 games play in FAKE-08.")
+            }
+            _ => String::new(),
+        };
+        let shown = chosen.map(|p| p.to_string_lossy().into_owned());
+        ui.set_settings_pico8_program(shown.unwrap_or_default().into());
+        ui.set_settings_pico8_note(note.into());
+    }
+
+    /// Asks where the player's copy of PICO-8 is, with the system's own file dialog.
+    pub(super) fn choose_pico8_program(&self) {
+        if self.choosing_pico8.replace(true) {
+            return;
+        }
+        self.shared.rt.spawn(async move {
+            let program = rfd::AsyncFileDialog::new()
+                .pick_file()
+                .await
+                .map(|f| f.path().to_path_buf());
+            on_ui(move |c| {
+                c.choosing_pico8.set(false);
+                if let Some(program) = program {
+                    c.set_pico8_program(Some(&program));
+                }
+            });
+        });
+    }
+
+    pub(super) fn set_pico8_program(&self, program: Option<&std::path::Path>) {
+        self.shared.store.lock().unwrap().set_pico8_program(program);
+        self.show_pico8_program();
     }
 
     /// Sets where RomM's library is on this computer, or clears it.

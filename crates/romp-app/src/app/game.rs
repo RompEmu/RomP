@@ -6,6 +6,7 @@ use crate::details;
 use crate::download::DownloadError;
 use crate::fetch::download_files;
 use crate::paths;
+use crate::pico8;
 use crate::play::{self, CoreIdentity, GameOptions};
 use crate::restore::{game_window_key, Placement};
 use crate::romm::client::Error;
@@ -836,6 +837,12 @@ impl Controller {
         if detail.platform_slug == rpcs3::PLATFORM {
             return self.play_with_rpcs3(detail, rom);
         }
+        if detail.platform_slug == pico8::PLATFORM && pico8::loads(&rom) {
+            let chosen = self.shared.store.lock().unwrap().pico8_program();
+            if let Some(exe) = chosen.as_deref().and_then(pico8::executable) {
+                return self.play_with_pico8(detail, &rom, &exe);
+            }
+        }
         let Some(core) =
             crate::console_settings::chosen_core(&self.console_choices(), &detail.platform_slug)
         else {
@@ -1065,6 +1072,36 @@ impl Controller {
             Err(e) => self.game_status(
                 detail.id,
                 tr!("Could not start {name}: {e}", name = "xemu", e),
+            ),
+        }
+    }
+
+    fn play_with_pico8(&self, detail: GameDetail, cart: &Path, exe: &Path) {
+        let prefs = self.prefs.get();
+        let home = paths::data_dir().join("pico8");
+        let config = pico8::LaunchConfig {
+            home: &home,
+            cart,
+            fullscreen: prefs.fullscreen,
+            volume: prefs.volume,
+        };
+        let id = detail.id;
+        let on_exit = move |code: Option<i32>, log: Vec<String>| {
+            let _ = slint::invoke_from_event_loop(move || {
+                with_controller(|c| c.external_closed(id, pico8::NAME, code, log));
+            });
+        };
+        match pico8::launch(exe, &config, on_exit) {
+            Ok(running) => {
+                *self.running.borrow_mut() = Some(play::RunningGame::External(running));
+                self.game_status(detail.id, String::new());
+                self.record_play(detail.id);
+                *self.playing.borrow_mut() = Some(detail);
+                self.show_update();
+            }
+            Err(e) => self.game_status(
+                detail.id,
+                tr!("Could not start {name}: {e}", name = pico8::NAME, e),
             ),
         }
     }

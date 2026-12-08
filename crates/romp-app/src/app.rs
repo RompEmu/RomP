@@ -149,6 +149,7 @@ struct Controller {
     install_starting: Cell<bool>,
     dosbox_firmware_checked: Cell<bool>,
     choosing_library_folder: Cell<bool>,
+    choosing_pico8: Cell<bool>,
     downloaded_choice: Cell<bool>,
     icon_requests: RefCell<HashSet<String>>,
     running: RefCell<Option<crate::play::RunningGame>>,
@@ -293,6 +294,7 @@ pub fn run() -> anyhow::Result<Option<std::path::PathBuf>> {
         install_starting: Cell::new(false),
         dosbox_firmware_checked: Cell::new(false),
         choosing_library_folder: Cell::new(false),
+        choosing_pico8: Cell::new(false),
         downloaded_choice: Cell::new(false),
         icon_requests: RefCell::default(),
         running: RefCell::new(None),
@@ -444,6 +446,14 @@ impl Controller {
         });
         ui.on_choose_library_folder(|| with_controller(|c| c.choose_library_folder()));
         ui.on_clear_library_folder(|| with_controller(|c| c.set_library_folder(None)));
+        ui.on_set_pico8_program(|program| {
+            let program = program.trim().to_string();
+            with_controller(move |c| {
+                c.set_pico8_program((!program.is_empty()).then(|| Path::new(&program)));
+            });
+        });
+        ui.on_choose_pico8_program(|| with_controller(|c| c.choose_pico8_program()));
+        ui.on_clear_pico8_program(|| with_controller(|c| c.set_pico8_program(None)));
         ui.on_prefs_changed(|| with_controller(|c| c.prefs_changed()));
         ui.on_controller_options_changed(|| with_controller(|c| c.controller_options_changed()));
         ui.on_customize(|device| with_controller(|c| c.customize(device.to_string())));
