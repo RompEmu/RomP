@@ -82,12 +82,29 @@ pub fn create_core_cache_dirs(core_path: &Path, system_dir: &Path) -> std::io::R
     Ok(())
 }
 
+/// The folders beside this game's kept disc: other games' kept discs, which a run on Windows has
+/// to close again, as a label outlives the run that set it.
+#[cfg(any(windows, test))]
+pub fn other_kept_discs(dir: &Path) -> Vec<PathBuf> {
+    let Some(entries) = dir.parent().and_then(|p| std::fs::read_dir(p).ok()) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .map(|e| e.path())
+        .filter(|p| p != dir)
+        .collect()
+}
+
 pub struct SandboxParams<'a> {
     pub rom_path: &'a Path,
     pub core_path: &'a Path,
     pub socket_path: &'a Path,
     pub system_dir: &'a Path,
     pub save_dir: &'a Path,
+    /// Where this game's disc is kept unpacked between launches, if the player keeps them.
+    pub disc_cache: Option<&'a Path>,
     pub home_dir: &'a Path,
     pub vulkan_library: Option<&'a Path>,
     pub needs_jit: bool,
@@ -152,6 +169,7 @@ fn build_profile(p: &SandboxParams<'_>) -> String {
     let core_cache = writable_system_dir(p)
         .map(|dir| format!("  (subpath {})\n", sbpl_string(&dir)))
         .unwrap_or_default();
+    let disc_cache = kept_disc_rule(p);
     format!(
         r#"(version 1)
 (deny default)
@@ -165,7 +183,7 @@ fn build_profile(p: &SandboxParams<'_>) -> String {
 (allow file-write*
   (subpath {save})
   (subpath {caches})
-{core_cache}  (subpath "/private/tmp")
+{core_cache}{disc_cache}  (subpath "/private/tmp")
   (subpath "/private/var/folders"))
 (allow file-write-data
   (literal "/dev/null")
@@ -186,6 +204,13 @@ fn build_profile(p: &SandboxParams<'_>) -> String {
 }
 
 #[cfg(target_os = "macos")]
+fn kept_disc_rule(p: &SandboxParams<'_>) -> String {
+    p.disc_cache
+        .map(|dir| format!("  (subpath {})\n", sbpl_string(dir)))
+        .unwrap_or_default()
+}
+
+#[cfg(target_os = "macos")]
 fn tightened_file_read(p: &SandboxParams<'_>) -> String {
     let parent = |path: &Path| sbpl_string(path.parent().unwrap_or(path));
     let home = p.home_dir;
@@ -198,7 +223,7 @@ fn tightened_file_read(p: &SandboxParams<'_>) -> String {
   (subpath {system})
   {vulkan}
   (subpath {save})
-  (subpath "/System")
+{disc_cache}  (subpath "/System")
   (subpath "/usr/lib")
   (subpath "/usr/share")
   (subpath "/Library/Frameworks")
@@ -231,6 +256,7 @@ fn tightened_file_read(p: &SandboxParams<'_>) -> String {
             .map(|l| format!("(literal {})", sbpl_string(l)))
             .unwrap_or_default(),
         save = sbpl_string(p.save_dir),
+        disc_cache = kept_disc_rule(p),
         prefs = sbpl_string(&home.join("Library/Preferences")),
         caches = sbpl_string(&home.join("Library/Caches")),
         fonts = sbpl_string(&home.join("Library/Fonts")),
@@ -317,6 +343,7 @@ mod tests {
             socket_path: Path::new("/tmp/romp-1.sock"),
             system_dir: system,
             save_dir: save,
+            disc_cache: None,
             home_dir: Path::new("/Users/t"),
             vulkan_library: None,
             needs_jit: jit,
@@ -350,6 +377,29 @@ mod tests {
         assert!(!writes.contains("cores"));
     }
 
+    #[test]
+    fn a_kept_disc_folder_is_writable_and_readable_only_when_given() {
+        let kept = Path::new("/Users/t/Library/Application Support/Romp/unpacked/7");
+        let writes = |p: &str| {
+            let writes = &p[p.find("(allow file-write*").unwrap()..];
+            writes[..writes.find("))").unwrap()].to_string()
+        };
+        let reads = |p: &str| {
+            let reads = &p[p.find("(allow file-read*").unwrap()..];
+            reads[..reads.find("))").unwrap()].to_string()
+        };
+        let without = profile();
+        assert!(!without.contains("unpacked"));
+        let with = build_profile(&SandboxParams {
+            disc_cache: Some(kept),
+            ..dosbox(false)
+        });
+        assert!(writes(&with)
+            .contains("(subpath \"/Users/t/Library/Application Support/Romp/unpacked/7\")"));
+        assert!(reads(&with)
+            .contains("(subpath \"/Users/t/Library/Application Support/Romp/unpacked/7\")"));
+    }
+
     #[cfg(target_os = "macos")]
     #[test]
     fn only_the_cores_own_cache_folder_is_writable_in_the_system_folder() {
@@ -361,6 +411,7 @@ mod tests {
             socket_path: Path::new("/tmp/romp-1.sock"),
             system_dir: Path::new("/Users/t/Library/Application Support/Romp/system"),
             save_dir: Path::new("/Users/t/Library/Application Support/Romp/saves/1"),
+            disc_cache: None,
             home_dir: Path::new("/Users/t"),
             vulkan_library: None,
             needs_jit: true,
@@ -381,6 +432,7 @@ mod tests {
             socket_path: Path::new("/tmp/romp-1.sock"),
             system_dir: Path::new("/s"),
             save_dir: Path::new("/saves/1"),
+            disc_cache: None,
             home_dir: Path::new("/Users/t"),
             vulkan_library: None,
             needs_jit: false,
@@ -440,6 +492,7 @@ mod tests {
             socket_path: Path::new("/tmp/romp-1.sock"),
             system_dir: Path::new("/Users/t/Library/Application Support/Romp/system"),
             save_dir: Path::new("/Users/t/Library/Application Support/Romp/saves/1"),
+            disc_cache: None,
             home_dir: Path::new("/Users/t"),
             vulkan_library: None,
             needs_jit: true,
@@ -574,6 +627,7 @@ mod folder_tests {
             socket_path: Path::new("/tmp/romp-1.sock"),
             system_dir: Path::new("/s"),
             save_dir: Path::new("/v"),
+            disc_cache: None,
             home_dir: Path::new("/h"),
             vulkan_library: None,
             needs_jit: false,
@@ -627,6 +681,21 @@ mod folder_tests {
                 Some(PathBuf::from(folder))
             );
         }
+    }
+
+    #[test]
+    fn the_other_games_kept_discs_are_the_folders_beside_this_ones() {
+        let unpacked = tempfile::tempdir().unwrap();
+        for game in ["7", "8", "9"] {
+            std::fs::create_dir(unpacked.path().join(game)).unwrap();
+        }
+        std::fs::write(unpacked.path().join("stray"), b"").unwrap();
+        let mut others = other_kept_discs(&unpacked.path().join("8"));
+        others.sort();
+        assert_eq!(
+            others,
+            [unpacked.path().join("7"), unpacked.path().join("9")]
+        );
     }
 
     #[test]

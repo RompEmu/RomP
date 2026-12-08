@@ -43,18 +43,26 @@ pub fn apply(params: &SandboxParams<'_>) -> anyhow::Result<()> {
             label_tree(&dir, MEDIUM_INTEGRITY_LABEL, MEDIUM_FILE_LABEL);
         }
     }
+    if let Some(dir) = params.disc_cache {
+        for other in crate::sandbox::other_kept_discs(dir) {
+            label(&other, MEDIUM_INTEGRITY_LABEL)?;
+            label_tree(&other, MEDIUM_INTEGRITY_LABEL, MEDIUM_FILE_LABEL);
+        }
+    }
     for dir in [
         Some(params.save_dir),
         Some(scratch.as_path()),
         cache.as_deref(),
+        params.disc_cache,
     ]
     .into_iter()
     .flatten()
     {
         label(dir, LOW_INTEGRITY_LABEL)?;
     }
-    // What a run of another core closed in this core's folder is opened again.
-    if let Some(dir) = cache.as_deref() {
+    // What a run of another core closed in this core's folder is opened again, and so is what
+    // another game's run closed of this game's kept disc.
+    for dir in [cache.as_deref(), params.disc_cache].into_iter().flatten() {
         label_tree(dir, LOW_INTEGRITY_LABEL, LOW_FILE_LABEL);
     }
     // In a run that installs a system the core may change the disks made on this computer, and

@@ -54,6 +54,9 @@ pub fn apply(params: &SandboxParams<'_>) -> anyhow::Result<()> {
     if let Some(rt) = std::env::var_os("XDG_RUNTIME_DIR") {
         rw.push(PathBuf::from(rt));
     }
+    if let Some(dir) = params.disc_cache {
+        rw.push(dir.to_path_buf());
+    }
     // Cores that keep a cache in the system folder may write only inside their own subfolder.
     if let Some(dir) = crate::sandbox::writable_system_dir(params) {
         rw.push(dir);

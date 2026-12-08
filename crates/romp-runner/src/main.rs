@@ -174,6 +174,9 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
     std::fs::create_dir_all(&args.save_dir)?;
     std::fs::create_dir_all(&args.states_dir)?;
     std::fs::create_dir_all(&args.system_dir)?;
+    if let Some(dir) = &args.disc_cache {
+        std::fs::create_dir_all(dir)?;
+    }
     sandbox::create_core_cache_dirs(&args.core, &args.system_dir)
         .context("creating the core's cache folder")?;
     let system_dir = sandbox::core_system_dir(&args.core, &args.system_dir);
@@ -607,12 +610,14 @@ fn apply_sandbox(args: &Args, vulkan_library: Option<&std::path::Path>) -> anyho
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("/"));
+    let disc_cache = args.disc_cache.as_ref().map(canon);
     sandbox::apply(&sandbox::SandboxParams {
         rom_path: &canon(&args.rom),
         core_path: &canon(&args.core),
         socket_path: &args.socket,
         system_dir: &canon(&args.system_dir),
         save_dir: &canon(&args.save_dir),
+        disc_cache: disc_cache.as_deref(),
         home_dir: &home,
         vulkan_library,
         needs_jit: args.jit,
