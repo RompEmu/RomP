@@ -1743,6 +1743,7 @@ impl Controller {
             .then(|| self.graphics_notice.take())
             .flatten();
         self.end_session();
+        self.drop_unpacked_discs();
         self.pump_installs();
         self.save_players();
         let playing = self.playing.borrow_mut().take();

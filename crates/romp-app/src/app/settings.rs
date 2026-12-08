@@ -175,6 +175,9 @@ impl Controller {
         if prefs.check_updates != before.check_updates {
             self.check_for_updates();
         }
+        if before.keep_unpacked_discs && !prefs.keep_unpacked_discs {
+            self.drop_unpacked_discs();
+        }
         if prefs.accept_installs != before.accept_installs {
             self.refresh_installs();
         }
@@ -969,6 +972,20 @@ impl Controller {
                 .set_library_folder(&server, folder);
         }
         self.show_library_folder();
+    }
+
+    /// Frees the room kept discs take, once the player no longer keeps them. A running game may
+    /// be reading its disc, so it's left until that game closes.
+    pub(super) fn drop_unpacked_discs(&self) {
+        if self.prefs.get().keep_unpacked_discs
+            || self.running.borrow().is_some()
+            || self.preparing.get()
+        {
+            return;
+        }
+        self.shared.rt.spawn_blocking(|| {
+            let _ = std::fs::remove_dir_all(paths::unpacked_dir());
+        });
     }
 
     pub(super) fn clear_images(&self) {
