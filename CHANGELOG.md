@@ -33,6 +33,7 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
+- A game added to RomM as a physical copy, or one whose file has gone missing on the server, no longer offers a Download that could only fail. Its page says why there is nothing to download, and a game sent to RomP from RomM with no file is turned down with that reason. A game downloaded before its file went missing still plays.
 - A save from another emulator that was uploaded to RomM as a zip is no longer copied in still zipped, where the game couldn't read it. RomP says it can't read that save and leaves yours alone. RomM 5.5 unpacks such a save itself.
 - PS2 games keep the shaders they have compiled between launches, instead of compiling them again every time and stuttering in each new area. The sandbox refused the emulator's cache folder; it can now write there, and still not to the BIOS beside it. Nintendo 64 games get the same for Mupen64Plus-Next's own files. ([#72](https://github.com/RompEmu/RomP/issues/72))
 - On a Mac, emulators can find the cache folder macOS keeps for each user, where graphics drivers store the shaders they have compiled. The sandbox refused the two system services that say where that folder is, so a driver could ask many times a second and never get an answer. ([#75](https://github.com/RompEmu/RomP/issues/75))
