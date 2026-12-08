@@ -622,7 +622,9 @@ pub fn server_saves(
 
 /// Another emulator's save in the form RomP's emulator reads, or None when it can't be used.
 pub fn adapt_other_save(platform_slug: &str, bytes: Vec<u8>) -> Option<Vec<u8>> {
-    if !SAVES_CARRY_OVER.contains(&platform_slug) || bytes.is_empty() {
+    // Some clients upload a save zipped, which RomM older than 5.5 hands back as it is; no
+    // emulator here reads its save from a zip.
+    if !SAVES_CARRY_OVER.contains(&platform_slug) || bytes.is_empty() || is_zip(&bytes) {
         return None;
     }
     match platform_slug {
@@ -1726,6 +1728,8 @@ mod tests {
             Some(b"raw".to_vec())
         );
         assert_eq!(adapt_other_save("gba", Vec::new()), None);
+        assert_eq!(adapt_other_save("gba", b"PK\x03\x04zipped".to_vec()), None);
+        assert_eq!(adapt_other_save("sega32", b"PK\x05\x06".to_vec()), None);
         assert_eq!(
             adapt_other_save("psx", vec![0; 131_072]).map(|b| b.len()),
             Some(131_072)
