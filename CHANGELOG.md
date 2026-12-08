@@ -22,6 +22,7 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 - On RomM 5.5, a game's page shows its save history, where an earlier save can be restored or pinned. Older RomM versions keep working as before, without it.
 - Update RomP on every device that syncs with a RomM 5.5 server: save states no longer reach older versions of RomP there.
 - Disc games kept in a zip or .7z can stay unpacked between launches, so they start at once after the first time. Turn on Keep unpacked discs in Settings; it is off by default because an unpacked disc takes as much room as the disc itself. Removing a game or turning the setting off frees the space.
+- The consoles in the sidebar can be ordered by name, oldest first or newest first, under Console order in Settings. Release years come from RomM 5.5 or newer; consoles without one come last.
 
 ### Changed
 
