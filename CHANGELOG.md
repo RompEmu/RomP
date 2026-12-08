@@ -15,7 +15,8 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 - The AppImage can also be updated by AppImageUpdate, Gear Lever and other AppImage tools, which download only what changed. The nightly AppImage updates to the next nightly.
 - Games on RomM's Videopac+ G7400 platform play, on O2EM, the emulator that already plays the Odyssey 2 and Videopac G7000. RomP starts them with the best BIOS in that platform's firmware on RomM: g7400.bin, then jopac.bin, c52.bin and o2rom.bin. ([#74](https://github.com/RompEmu/RomP/issues/74))
 - Brazilian Portuguese joins the languages RomP is being translated into on [Crowdin](https://crowdin.com/project/romp), and can be chosen under Language in the General part of Settings. Strings not translated yet show in English.
-- On RomM 5.5, a save from another emulator arrives converted for RomP's own, for Nintendo DS, Game Boy Advance, Mega Drive, Master System and Game Gear.
+- On RomM 5.5, a save from another emulator arrives converted for RomP's own, for Nintendo DS, Game Boy Advance, Mega Drive, 32X, Master System and Game Gear.
+- A 32X game's save made in another emulator can be brought into RomP, as a Mega Drive one already could.
 - NAOMI and Atomiswave arcade games play, on Flycast, from folders RomM 5.5 files as `naomi`, `naomi2`, `naomigd` or `atomiswave`.
 - On RomM 5.5, a game's in-game save and its save states sync together. When two devices changed a save, RomP still asks which to keep, and the one not chosen stays in the game's history on RomM.
 - On RomM 5.5, a game's page shows its save history, where an earlier save can be restored or pinned. Older RomM versions keep working as before, without it.
