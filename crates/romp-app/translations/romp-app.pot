@@ -470,6 +470,16 @@ msgid "Press F11 in a game to switch at any time."
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+msgid "Keep unpacked discs"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid ""
+"Disc games kept in a zip or .7z start faster after the first time. An "
+"unpacked disc takes as much room as the disc itself."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "Game volume"
 msgstr ""
 
