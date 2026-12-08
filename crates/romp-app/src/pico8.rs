@@ -147,33 +147,30 @@ mod tests {
 
     #[test]
     fn a_cart_runs_from_its_own_folder_with_a_home_of_romps() {
+        let home = Path::new("data").join("pico8");
+        let carts = Path::new("roms").join("pico").join("7");
+        let cart = carts.join("Celeste.p8.png");
         let cfg = LaunchConfig {
-            home: Path::new("/data/pico8"),
-            cart: Path::new("/roms/pico/7/Celeste.p8.png"),
+            home: &home,
+            cart: &cart,
             fullscreen: true,
             volume: 50,
         };
-        let args: Vec<String> = args(&cfg)
-            .iter()
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
-        assert_eq!(
-            args,
-            [
-                "-home",
-                "/data/pico8",
-                "-root_path",
-                "/roms/pico/7",
-                "-desktop",
-                "/data/pico8/screenshots",
-                "-windowed",
-                "0",
-                "-volume",
-                "128",
-                "-run",
-                "/roms/pico/7/Celeste.p8.png",
-            ]
-        );
+        let expected: Vec<OsString> = vec![
+            "-home".into(),
+            home.clone().into(),
+            "-root_path".into(),
+            carts.into(),
+            "-desktop".into(),
+            home.join("screenshots").into(),
+            "-windowed".into(),
+            "0".into(),
+            "-volume".into(),
+            "128".into(),
+            "-run".into(),
+            cart.clone().into(),
+        ];
+        assert_eq!(args(&cfg), expected);
         let windowed = LaunchConfig {
             fullscreen: false,
             volume: 255,
