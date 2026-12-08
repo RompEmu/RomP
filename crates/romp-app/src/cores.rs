@@ -318,6 +318,12 @@ pub fn all_cores() -> impl Iterator<Item = &'static CoreInfo> {
     CORES.iter().map(|(_, core)| core)
 }
 
+/// Every platform slug a core plays.
+#[cfg(test)]
+pub fn all_platforms() -> impl Iterator<Item = &'static str> {
+    CORES.iter().flat_map(|(slugs, _)| slugs.iter().copied())
+}
+
 pub fn core_for_platform(slug: &str) -> Option<&'static CoreInfo> {
     choices_for_platform(slug).next()
 }

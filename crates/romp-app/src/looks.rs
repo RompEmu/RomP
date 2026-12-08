@@ -563,24 +563,73 @@ mod tests {
         assert_eq!(choice.tuning.scanlines, 2);
     }
 
-    #[test]
-    fn every_bundled_preset_exists() {
-        let shaders = Path::new(env!("CARGO_MANIFEST_DIR")).join("shaders");
-        for platform in [
-            "snes", "arcade", "genesis", "gb", "gbc", "gba", "nds", "psp",
+    /// Every choice the look panel can reach on a console.
+    fn reachable(platform: &str) -> Vec<Choice> {
+        let mut choices = vec![default_choice(platform)];
+        for row in [
+            Row::Style,
+            Row::Screen,
+            Row::Curvature,
+            Row::Scanlines,
+            Row::Mask,
+            Row::Model,
+            Row::Colours,
+            Row::Dithering,
         ] {
-            for ((look, _), model) in LOOKS.iter().flat_map(|l| (0..3).map(move |m| (l, m))) {
-                let choice = Choice {
-                    look: *look,
-                    model,
-                    ..default_choice(platform)
-                };
+            let mut more = Vec::new();
+            for choice in &choices {
+                for index in 0..row_choices(row, platform).len() {
+                    let mut next = *choice;
+                    select(&mut next, platform, row, index);
+                    more.push(next);
+                }
+            }
+            choices.extend(more);
+            choices.sort_by_key(|c| format!("{c:?}"));
+            choices.dedup();
+        }
+        choices
+    }
+
+    #[test]
+    fn every_preset_romp_can_draw_is_bundled_whole() {
+        use librashader::preprocess::ShaderSource;
+        use librashader::presets::{get_parameter_meta, ShaderFeatures, ShaderPreset};
+        let shaders = Path::new(env!("CARGO_MANIFEST_DIR")).join("shaders");
+        let mut checked = std::collections::HashMap::new();
+        let platforms = crate::cores::all_platforms().chain([crate::xemu::PLATFORM]);
+        for platform in platforms {
+            for choice in reachable(platform) {
                 for stage in stages(&choice, platform, &shaders) {
-                    assert!(
-                        stage.preset.is_file(),
-                        "{} is not bundled",
-                        stage.preset.display()
-                    );
+                    let known = checked.entry(stage.preset.clone()).or_insert_with(|| {
+                        let name = stage.preset.display().to_string();
+                        assert!(stage.preset.is_file(), "{name} is not bundled");
+                        let preset = ShaderPreset::try_parse(&stage.preset, ShaderFeatures::NONE)
+                            .unwrap_or_else(|e| panic!("{name} does not parse: {e}"));
+                        for pass in &preset.passes {
+                            ShaderSource::load(&pass.path, preset.features).unwrap_or_else(|e| {
+                                panic!("{} in {name} does not load: {e}", pass.path.display())
+                            });
+                        }
+                        for texture in &preset.textures {
+                            assert!(
+                                texture.path.is_file(),
+                                "{} in {name} is not bundled",
+                                texture.path.display()
+                            );
+                        }
+                        get_parameter_meta(&preset)
+                            .unwrap()
+                            .map(|p| p.id.to_string())
+                            .collect::<Vec<_>>()
+                    });
+                    for (param, _) in &stage.params {
+                        assert!(
+                            known.contains(param),
+                            "{} has no parameter {param}",
+                            stage.preset.display()
+                        );
+                    }
                 }
             }
         }
