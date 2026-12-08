@@ -1783,6 +1783,7 @@ impl Controller {
         if let Some(dir) = download_dir(&detail) {
             let _ = std::fs::remove_dir_all(dir);
         }
+        let _ = std::fs::remove_dir_all(paths::unpacked_dir().join(detail.id.to_string()));
         crate::azahar_saves::remove_installed_for_game(&paths::game_save_dir(
             &paths::data_dir(),
             &self.server(),
