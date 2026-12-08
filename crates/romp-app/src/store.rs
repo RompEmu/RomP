@@ -847,6 +847,18 @@ impl Store {
             .ok()
     }
 
+    /// The player's own copy of PICO-8, as they chose it.
+    pub fn pico8_program(&self) -> Option<PathBuf> {
+        self.get("pico8_program").map(PathBuf::from)
+    }
+
+    pub fn set_pico8_program(&self, program: Option<&Path>) {
+        match program {
+            Some(program) => self.set("pico8_program", &program.to_string_lossy()),
+            None => self.remove("pico8_program"),
+        }
+    }
+
     /// RomM's library folder on this computer, for one server: games found in it play from it.
     pub fn library_folder(&self, server: &str) -> Option<PathBuf> {
         self.get(&library_folder_key(server)).map(PathBuf::from)
@@ -2008,6 +2020,19 @@ mod tests {
         }]);
         s.upsert_games(&[rom(5, 1, "Chrono Trigger", "t")]);
         assert_eq!(s.platforms(false)[0].release_year, Some(1990));
+    }
+
+    #[test]
+    fn the_players_pico8_is_remembered_until_cleared() {
+        let s = Store::open_in_memory().unwrap();
+        assert_eq!(s.pico8_program(), None);
+        s.set_pico8_program(Some(Path::new("/Applications/PICO-8.app")));
+        assert_eq!(
+            s.pico8_program(),
+            Some(PathBuf::from("/Applications/PICO-8.app"))
+        );
+        s.set_pico8_program(None);
+        assert_eq!(s.pico8_program(), None);
     }
 
     #[test]
