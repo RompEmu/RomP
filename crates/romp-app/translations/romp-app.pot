@@ -767,6 +767,22 @@ msgid "None of the emulators on this computer has settings yet."
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+msgid "Your own PICO-8"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid ""
+"If you own PICO-8, choose its program here and your PICO-8 games start in it "
+"instead of FAKE-08. It opens in a window of its own, so RomP's looks, menu "
+"and save sync don't reach it, and what its games save is kept apart from "
+"FAKE-08's. Leave it with Ctrl+Q, or Alt+F4 on Windows."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Choose program…"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid ""
 "How each console's games are drawn. In a game, Look in the game menu changes "
 "it live, so you can see the difference."

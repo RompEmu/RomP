@@ -567,6 +567,10 @@ msgid "This folder doesn't look like RomM's library: it has no roms folder."
 msgstr ""
 
 #: crates/romp-app/src/app/settings.rs
+msgid "RomP can't find PICO-8 there. Until it can, PICO-8 games play in FAKE-08."
+msgstr ""
+
+#: crates/romp-app/src/app/settings.rs
 msgid "No game was played in RomP’s last five launches."
 msgstr ""
 
