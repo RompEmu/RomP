@@ -27,6 +27,54 @@ pub fn executable(chosen: &Path) -> Option<PathBuf> {
     programs.next().is_none().then_some(only)
 }
 
+/// Where PICO-8 usually is on this kind of computer, for when the player hasn't said.
+fn usual_places() -> Vec<PathBuf> {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let mut places = Vec::new();
+    if cfg!(target_os = "macos") {
+        places.push(PathBuf::from("/Applications/PICO-8.app"));
+        places.extend(home.map(|h| h.join("Applications").join("PICO-8.app")));
+    } else if cfg!(windows) {
+        for var in ["ProgramFiles(x86)", "ProgramFiles"] {
+            places.extend(
+                std::env::var_os(var)
+                    .map(|dir| PathBuf::from(dir).join("PICO-8").join("pico8.exe")),
+            );
+        }
+    } else {
+        if let Some(home) = home {
+            places.push(home.join("pico-8").join("pico8"));
+            places.push(
+                home.join(".local")
+                    .join("share")
+                    .join("pico-8")
+                    .join("pico8"),
+            );
+        }
+        places.push(PathBuf::from("/opt/pico-8/pico8"));
+        let on_path = std::env::var_os("PATH");
+        places.extend(
+            on_path
+                .iter()
+                .flat_map(std::env::split_paths)
+                .map(|dir| dir.join("pico8")),
+        );
+    }
+    places
+}
+
+fn first_usable(places: &[PathBuf]) -> Option<PathBuf> {
+    places
+        .iter()
+        .find(|place| executable(place).is_some())
+        .cloned()
+}
+
+/// PICO-8 where it is usually installed, if it is there.
+pub fn guess() -> Option<PathBuf> {
+    first_usable(&usual_places())
+}
+
 /// Whether PICO-8 itself loads the file: FAKE-08 also takes carts PICO-8 has no loader for.
 pub fn loads(cart: &Path) -> bool {
     let name = cart
@@ -102,6 +150,19 @@ mod tests {
         assert_eq!(executable(&app), None);
         std::fs::write(inside.join("pico8"), b"x").unwrap();
         assert_eq!(executable(&app), Some(inside.join("pico8")));
+    }
+
+    #[test]
+    fn pico8_is_looked_for_where_it_is_usually_installed() {
+        let dir = tempfile::tempdir().unwrap();
+        let empty_app = dir.path().join("PICO-8.app");
+        std::fs::create_dir_all(&empty_app).unwrap();
+        let program = dir.path().join("pico8");
+        let places = [dir.path().join("gone"), empty_app, program.clone()];
+        assert_eq!(first_usable(&places), None);
+        std::fs::write(&program, b"x").unwrap();
+        assert_eq!(first_usable(&places), Some(program));
+        assert!(!usual_places().is_empty());
     }
 
     #[cfg(unix)]
