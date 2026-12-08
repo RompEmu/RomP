@@ -43,6 +43,7 @@ pub const MODELS: [&str; 3] = [
 ];
 pub const COLOURS: [&str; 2] = [gettext_noop!("Original"), gettext_noop!("Vivid")];
 pub const DITHERING: [&str; 2] = [gettext_noop!("Blend"), gettext_noop!("Off")];
+pub const SIGNAL: [&str; 2] = [gettext_noop!("Clean"), gettext_noop!("Composite")];
 
 /// The fine adjustments of a CRT look, each an index into its list of steps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,6 +53,9 @@ pub struct Tuning {
     pub curvature: u8,
     pub scanlines: u8,
     pub mask: u8,
+    /// How the picture reaches the screen, an index into `SIGNAL`.
+    #[serde(default)]
+    pub signal: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -78,6 +82,7 @@ fn yes() -> bool {
 pub enum Row {
     Style,
     Screen,
+    Signal,
     Curvature,
     Scanlines,
     Mask,
@@ -202,6 +207,7 @@ pub fn default_tuning(platform: &str) -> Tuning {
         curvature: u8::from(!monitor),
         scanlines: 1,
         mask: 1,
+        signal: 0,
     }
 }
 
@@ -256,7 +262,13 @@ fn colours_preset(platform: &str) -> Option<&'static str> {
 pub fn rows(choice: &Choice, platform: &str) -> Vec<Row> {
     let mut rows = vec![Row::Style];
     if has_tuning(choice.look) {
-        rows.extend([Row::Screen, Row::Curvature, Row::Scanlines, Row::Mask]);
+        rows.extend([
+            Row::Screen,
+            Row::Signal,
+            Row::Curvature,
+            Row::Scanlines,
+            Row::Mask,
+        ]);
     }
     if choice.look == Look::Handheld && platform == "gb" {
         rows.push(Row::Model);
@@ -274,6 +286,7 @@ pub fn row_label(row: Row) -> &'static str {
     match row {
         Row::Style => gettext_noop!("Style"),
         Row::Screen => gettext_noop!("Screen"),
+        Row::Signal => gettext_noop!("Signal"),
         Row::Curvature => gettext_noop!("Curvature"),
         Row::Scanlines => gettext_noop!("Scanlines"),
         Row::Mask => gettext_noop!("Mask"),
@@ -283,12 +296,13 @@ pub fn row_label(row: Row) -> &'static str {
     }
 }
 
-pub fn row_value(choice: &Choice, row: Row) -> &'static str {
+pub fn row_value(choice: &Choice, platform: &str, row: Row) -> &'static str {
     let t = choice.tuning;
     let pick = |steps: &[&'static str], i: u8| steps.get(usize::from(i)).copied().unwrap_or("");
     match row {
         Row::Style => label(choice.look),
         Row::Screen => pick(&SCREEN, t.screen),
+        Row::Signal => pick(&SIGNAL, t.signal),
         Row::Curvature => pick(&CURVATURE, t.curvature),
         Row::Scanlines => pick(&SCANLINES, t.scanlines),
         Row::Mask => pick(&MASK, t.mask),
@@ -303,6 +317,7 @@ pub fn row_choices(row: Row, platform: &str) -> Vec<&'static str> {
     match row {
         Row::Style => available(platform).into_iter().map(label).collect(),
         Row::Screen => SCREEN.to_vec(),
+        Row::Signal => SIGNAL.to_vec(),
         Row::Curvature => CURVATURE.to_vec(),
         Row::Scanlines => SCANLINES.to_vec(),
         Row::Mask => MASK.to_vec(),
@@ -314,7 +329,7 @@ pub fn row_choices(row: Row, platform: &str) -> Vec<&'static str> {
 
 /// Which of `row_choices` the choice has.
 pub fn row_selected(choice: &Choice, platform: &str, row: Row) -> usize {
-    let value = row_value(choice, row);
+    let value = row_value(choice, platform, row);
     row_choices(row, platform)
         .iter()
         .position(|c| *c == value)
@@ -340,6 +355,7 @@ pub fn step(choice: &mut Choice, platform: &str, row: Row, delta: i32) {
             choice.look = styles[(here + delta).rem_euclid(styles.len() as i32) as usize];
         }
         Row::Screen => t.screen = turn(t.screen, SCREEN.len()),
+        Row::Signal => t.signal = turn(t.signal, SIGNAL.len()),
         Row::Curvature => t.curvature = turn(t.curvature, CURVATURE.len()),
         Row::Scanlines => t.scanlines = turn(t.scanlines, SCANLINES.len()),
         Row::Mask => t.mask = turn(t.mask, MASK.len()),
@@ -410,8 +426,11 @@ pub fn params(choice: &Choice) -> Vec<(String, f32)> {
         (false, 1) => 0.45,
         (false, _) => 0.7,
     };
+    let composite = t.signal == 1;
     let mut params: Vec<(String, f32)> = character(tv)
         .iter()
+        // The composite passes filter horizontally themselves and have no sharpness of their own.
+        .filter(|(name, _)| !composite || !name.ends_with("_sharp"))
         .map(|(name, value)| ((*name).to_string(), *value))
         .collect();
     let slot = if tv {
@@ -460,6 +479,9 @@ pub fn stages(choice: &Choice, platform: &str, shaders: &Path) -> Vec<Stage> {
 
 /// The look's own shader for this console, with its settings.
 fn screen_preset(choice: &Choice, platform: &str) -> Option<(&'static str, Vec<(String, f32)>)> {
+    if choice.look == Look::Crt && choice.tuning.signal == 1 {
+        return Some(("crt/crt-guest-advanced-ntsc.slangp", params(choice)));
+    }
     if choice.look != Look::Handheld || platform != "gb" {
         return preset(choice.look, platform).map(|p| (p, params(choice)));
     }
@@ -535,6 +557,7 @@ mod tests {
                 curvature: 0,
                 scanlines: 2,
                 mask: 0,
+                signal: 0,
             },
             ..default_choice("arcade")
         };
@@ -563,12 +586,58 @@ mod tests {
         assert_eq!(choice.tuning.scanlines, 2);
     }
 
+    #[test]
+    fn a_crt_can_be_fed_a_composite_signal() {
+        let shaders = Path::new("shaders");
+        let mut choice = default_choice("snes");
+        assert_eq!(
+            rows(&choice, "snes"),
+            [
+                Row::Style,
+                Row::Screen,
+                Row::Signal,
+                Row::Curvature,
+                Row::Scanlines,
+                Row::Mask
+            ]
+        );
+        assert_eq!(row_value(&choice, "snes", Row::Signal), "Clean");
+        let screen = |choice: &Choice| stages(choice, "snes", shaders).pop().unwrap();
+        assert_eq!(
+            screen(&choice).preset,
+            shaders.join("crt/crt-guest-advanced.slangp")
+        );
+        step(&mut choice, "snes", Row::Signal, 1);
+        assert_eq!(row_value(&choice, "snes", Row::Signal), "Composite");
+        let composite = screen(&choice);
+        assert_eq!(
+            composite.preset,
+            shaders.join("crt/crt-guest-advanced-ntsc.slangp")
+        );
+        assert!(
+            !composite.params.iter().any(|(n, _)| n == "h_sharp"),
+            "the composite passes do their own horizontal filtering"
+        );
+        assert!(composite.params.contains(&("warpX".into(), 0.03)));
+        choice.look = Look::Sharp;
+        assert!(!rows(&choice, "snes").contains(&Row::Signal));
+    }
+
+    #[test]
+    fn crt_looks_saved_before_the_signal_was_a_setting_stay_clean() {
+        let saved = r#"{"look":"Crt","tuning":{"screen":0,"curvature":1,"scanlines":1,"mask":1},"blend_dithering":true,"vivid":false,"model":0}"#;
+        let choice: Choice = serde_json::from_str(saved).unwrap();
+        assert_eq!(choice.tuning.signal, 0);
+        assert_eq!(choice, default_choice("snes"));
+    }
+
     /// Every choice the look panel can reach on a console.
     fn reachable(platform: &str) -> Vec<Choice> {
         let mut choices = vec![default_choice(platform)];
         for row in [
             Row::Style,
             Row::Screen,
+            Row::Signal,
             Row::Curvature,
             Row::Scanlines,
             Row::Mask,
@@ -655,7 +724,7 @@ mod tests {
         assert!(rows(&choice, "genesis").contains(&Row::Dithering));
         assert!(!rows(&default_choice("snes"), "snes").contains(&Row::Dithering));
         step(&mut choice, "genesis", Row::Dithering, 1);
-        assert_eq!(row_value(&choice, Row::Dithering), "Off");
+        assert_eq!(row_value(&choice, "genesis", Row::Dithering), "Off");
         assert_eq!(names(&choice, "genesis").len(), 1);
     }
 
@@ -664,10 +733,10 @@ mod tests {
         let shaders = Path::new("shaders");
         let mut choice = default_choice("gba");
         assert_eq!(rows(&choice, "gba"), [Row::Style, Row::Colours]);
-        assert_eq!(row_value(&choice, Row::Colours), "Original");
+        assert_eq!(row_value(&choice, "gba", Row::Colours), "Original");
         assert_eq!(stages(&choice, "gba", shaders).len(), 2);
         step(&mut choice, "gba", Row::Colours, 1);
-        assert_eq!(row_value(&choice, Row::Colours), "Vivid");
+        assert_eq!(row_value(&choice, "gba", Row::Colours), "Vivid");
         assert_eq!(stages(&choice, "gba", shaders).len(), 1);
     }
 
@@ -676,7 +745,7 @@ mod tests {
         let shaders = Path::new("shaders");
         let mut choice = default_choice("gb");
         assert_eq!(rows(&choice, "gb"), [Row::Style, Row::Model]);
-        assert_eq!(row_value(&choice, Row::Model), "Pocket");
+        assert_eq!(row_value(&choice, "gb", Row::Model), "Pocket");
         let screen = |choice: &Choice| stages(choice, "gb", shaders).pop().unwrap();
         assert!(screen(&choice).params.contains(&("palette".into(), 1.0)));
         step(&mut choice, "gb", Row::Model, 1);
@@ -712,11 +781,11 @@ mod tests {
         );
         assert_eq!(row_selected(&choice, "snes", Row::Style), 2);
         select(&mut choice, "snes", Row::Mask, 2);
-        assert_eq!(row_value(&choice, Row::Mask), "Strong");
+        assert_eq!(row_value(&choice, "snes", Row::Mask), "Strong");
         select(&mut choice, "snes", Row::Style, 0);
         assert_eq!(choice.look, Look::Sharp);
         select(&mut choice, "snes", Row::Dithering, 1);
-        assert_eq!(row_value(&choice, Row::Dithering), "Off");
+        assert_eq!(row_value(&choice, "snes", Row::Dithering), "Off");
         assert_eq!(available("xbox"), [Look::Sharp, Look::Smooth]);
     }
 

@@ -661,7 +661,12 @@ impl Game {
             .into_iter()
             .map(|row| LookRow {
                 label: crate::i18n::translate(crate::looks::row_label(row)).into(),
-                value: crate::i18n::translate(crate::looks::row_value(&choice, row)).into(),
+                value: crate::i18n::translate(crate::looks::row_value(
+                    &choice,
+                    &options.platform,
+                    row,
+                ))
+                .into(),
             })
             .collect();
         let rows = ModelRc::new(VecModel::from(rows));
