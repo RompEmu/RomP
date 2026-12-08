@@ -9,6 +9,7 @@ use crate::paths;
 use crate::play::{self, CoreIdentity, GameOptions};
 use crate::restore::{game_window_key, Placement};
 use crate::romm::client::Error;
+use crate::romm::types::ServerFile;
 use crate::rpcs3;
 use crate::store::GameDetail;
 use crate::xemu::{self, Xemu};
@@ -461,6 +462,8 @@ impl Controller {
                 }
             }
         }
+        let downloaded = downloaded_path(&detail).is_some();
+        let on_server = detail.server_file == ServerFile::Present;
         let playable = playable(&detail.platform_slug);
         let busy = matches!(
             self.downloading.borrow().as_ref(),
@@ -493,13 +496,13 @@ impl Controller {
             });
         }
         ui.set_game_facts(ModelRc::new(VecModel::from(facts)));
-        ui.set_game_downloaded(downloaded_path(&detail).is_some());
+        ui.set_game_downloaded(downloaded);
         ui.set_game_in_library(in_library);
         ui.set_game_busy(busy);
         if busy {
             ui.set_game_progress(self.download_fraction.get());
         }
-        ui.set_game_playable(playable);
+        ui.set_game_playable(playable && (on_server || downloaded));
         ui.set_game_installs_systems(
             crate::console_settings::chosen_core(&self.console_choices(), &detail.platform_slug)
                 .is_some_and(|core| crate::cores::installs_systems(core.id)),
@@ -511,6 +514,13 @@ impl Controller {
         ui.set_game_can_download(!self.offline.get() && self.downloading_id().is_none());
         if !playable {
             ui.set_game_status(tr!("RomP can't play {} games yet.", detail.platform).into());
+        } else if !on_server && !downloaded {
+            ui.set_game_status(match detail.server_file {
+                ServerFile::Physical => {
+                    tr!("This is a physical copy: your server has no file to download.").into()
+                }
+                _ => tr!("This game's file is missing on your server.").into(),
+            });
         } else if self.downloading_id().is_some_and(|d| d != detail.id) {
             ui.set_game_status(tr!("Another download is in progress.").into());
         } else if self.offline.get() && downloaded_path(&detail).is_none() {
@@ -580,6 +590,9 @@ impl Controller {
 
     pub(super) fn download_game(&self) {
         if let Some(detail) = self.current_game() {
+            if detail.server_file != ServerFile::Present {
+                return;
+            }
             self.start_download(detail, Origin::Page, None);
         }
     }
