@@ -81,6 +81,9 @@ struct Args {
     volume: u8,
     #[arg(long)]
     no_auto_state: bool,
+    /// Where a disc unpacked from an archive is kept for the next launch, instead of being removed.
+    #[arg(long)]
+    disc_cache: Option<PathBuf>,
     #[arg(long = "option", value_parser = parse_option)]
     options: Vec<(String, String)>,
 }
@@ -210,6 +213,7 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
     let rom = archive::open_rom(
         &args.rom,
         &session_tag,
+        args.disc_cache.as_deref(),
         sys.need_fullpath,
         &sys.valid_extensions,
         archive::opens_zips(&args.core),

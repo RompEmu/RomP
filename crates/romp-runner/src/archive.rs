@@ -31,6 +31,7 @@ pub fn opens_zips(core: &Path) -> bool {
 pub fn open_rom(
     rom_path: &Path,
     session_id: &str,
+    disc_cache: Option<&Path>,
     need_fullpath: bool,
     valid_extensions: &str,
     opens_zips: bool,
@@ -46,7 +47,9 @@ pub fn open_rom(
             // A zip holding only a disc is unpacked anyway: Beetle Saturn, for one, takes zips
             // only as arcade (ST-V) sets and otherwise boots with no disc.
             if let Some(disc) = disc_only_zip(rom_path)? {
-                return extract_disc_image_archive(rom_path, ext_str, session_id, disc, unpacking);
+                return extract_disc_image_archive(
+                    rom_path, ext_str, session_id, disc_cache, disc, unpacking,
+                );
             }
             info!(
                 archive = %rom_path.display(),
@@ -67,7 +70,9 @@ pub fn open_rom(
             });
         }
         if let Some(disc) = detect_disc_image_kind(rom_path, ext_str)? {
-            return extract_disc_image_archive(rom_path, ext_str, session_id, disc, unpacking);
+            return extract_disc_image_archive(
+                rom_path, ext_str, session_id, disc_cache, disc, unpacking,
+            );
         }
         match ext_str {
             "zip" => return open_zip(rom_path, session_id, need_fullpath, valid_extensions),
@@ -415,10 +420,11 @@ fn extract_disc_image_archive(
     archive_path: &Path,
     archive_ext: &str,
     session_id: &str,
+    disc_cache: Option<&Path>,
     kind: DiscImageKind,
     unpacking: &mut dyn FnMut(u8),
 ) -> Result<LoadedRom> {
-    let base = scratch_dir(session_id);
+    let base = disc_cache.map_or_else(|| scratch_dir(session_id), Path::to_path_buf);
     std::fs::create_dir_all(&base).with_context(|| format!("mkdir {}", base.display()))?;
 
     let primary_entry_name = match &kind {
@@ -432,6 +438,23 @@ fn extract_disc_image_archive(
         .ok_or_else(|| anyhow!("invalid entry name in archive: {primary_entry_name}"))?
         .to_owned();
     let primary_out_path = base.join(&primary_basename);
+
+    let marker = match disc_cache {
+        Some(_) => {
+            let marker = UnpackedMarker::of(archive_path, &primary_basename.to_string_lossy())?;
+            if UnpackedMarker::read(&base).as_ref() == Some(&marker) && primary_out_path.is_file() {
+                info!(archive = %archive_path.display(), "reusing the disc unpacked before");
+                let canon = dunce::canonicalize(&primary_out_path).unwrap_or(primary_out_path);
+                return Ok(LoadedRom {
+                    effective_path: canon,
+                    bytes: None,
+                });
+            }
+            empty_dir(&base)?;
+            Some(marker)
+        }
+        None => None,
+    };
 
     let extracted = extract_disc_entries_single_pass(
         archive_path,
@@ -464,12 +487,90 @@ fn extract_disc_image_archive(
         renamed = renamed,
         "extracted disc image from archive"
     );
+    if let Some(marker) = marker {
+        marker.write(&base)?;
+    }
 
     let canon = dunce::canonicalize(&primary_out_path).unwrap_or(primary_out_path);
     Ok(LoadedRom {
         effective_path: canon,
         bytes: None,
     })
+}
+
+const UNPACKED_MARKER: &str = ".romp-unpacked";
+
+/// Which archive a kept disc was unpacked from. Written only once the disc is whole, so a
+/// launch cut short leaves none and the next one unpacks again.
+#[derive(Debug, PartialEq)]
+struct UnpackedMarker {
+    archive: String,
+    size: u64,
+    modified: u128,
+    primary: String,
+}
+
+impl UnpackedMarker {
+    fn of(archive_path: &Path, primary: &str) -> Result<Self> {
+        let meta = std::fs::metadata(archive_path)
+            .with_context(|| format!("stat {}", archive_path.display()))?;
+        let modified = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_nanos());
+        Ok(Self {
+            archive: archive_path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            size: meta.len(),
+            modified,
+            primary: primary.to_string(),
+        })
+    }
+
+    fn read(dir: &Path) -> Option<Self> {
+        let text = std::fs::read_to_string(dir.join(UNPACKED_MARKER)).ok()?;
+        let value = |key: &str| {
+            text.lines()
+                .find_map(|l| l.strip_prefix(key)?.strip_prefix('='))
+                .map(str::to_string)
+        };
+        let primary = value("primary")?;
+        if Path::new(&primary).file_name()?.to_str()? != primary {
+            return None;
+        }
+        Some(Self {
+            archive: value("archive")?,
+            size: value("size")?.parse().ok()?,
+            modified: value("modified")?.parse().ok()?,
+            primary,
+        })
+    }
+
+    fn write(&self, dir: &Path) -> Result<()> {
+        let path = dir.join(UNPACKED_MARKER);
+        let text = format!(
+            "archive={}\nsize={}\nmodified={}\nprimary={}\n",
+            self.archive, self.size, self.modified, self.primary
+        );
+        std::fs::write(&path, text).with_context(|| format!("write {}", path.display()))
+    }
+}
+
+fn empty_dir(dir: &Path) -> Result<()> {
+    for entry in std::fs::read_dir(dir).with_context(|| format!("list {}", dir.display()))? {
+        let path = entry?.path();
+        let is_dir = std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_dir());
+        let removed = if is_dir {
+            std::fs::remove_dir_all(&path)
+        } else {
+            std::fs::remove_file(&path)
+        };
+        removed.with_context(|| format!("remove {}", path.display()))?;
+    }
+    Ok(())
 }
 
 // Solid 7z streams must be decoded in one pass, so every entry is extracted or drained in order.
@@ -791,7 +892,16 @@ mod tests {
         let archive = tmp.path().join("game.7z");
         sevenz_rust2::compress_to_path(&src, &archive).unwrap();
 
-        let rom = open_rom(&archive, "test-7z", false, "sfc|smc", false, &mut |_| {}).unwrap();
+        let rom = open_rom(
+            &archive,
+            "test-7z",
+            None,
+            false,
+            "sfc|smc",
+            false,
+            &mut |_| {},
+        )
+        .unwrap();
         assert_eq!(rom.bytes.as_deref(), Some(&b"the whole game"[..]));
         assert_eq!(rom.effective_path, tmp.path().join("game.sfc"));
     }
@@ -809,11 +919,22 @@ mod tests {
         let session = format!("test-7z-disc-{}", std::process::id());
 
         let mut said = Vec::new();
-        let rom = open_rom(&archive, &session, true, "iso|chd", false, &mut |percent| {
-            said.push(percent);
-        })
+        let rom = open_rom(
+            &archive,
+            &session,
+            None,
+            true,
+            "iso|chd",
+            false,
+            &mut |percent| {
+                said.push(percent);
+            },
+        )
         .unwrap();
         assert_eq!(std::fs::read(&rom.effective_path).unwrap(), disc);
+        assert!(rom
+            .effective_path
+            .starts_with(dunce::canonicalize(scratch_dir(&session)).unwrap()));
         let _ = std::fs::remove_dir_all(scratch_dir(&session));
         assert_eq!(said.first(), Some(&0));
         assert_eq!(said.last(), Some(&100));
@@ -863,7 +984,16 @@ mod tests {
         let archive = tmp.path().join("Game.zip");
         zip_of(&archive, &[("Game.3ds", game), ("readme.txt", b"hi")]);
         let session = format!("test-3ds-{}", game[0x4200]);
-        let rom = open_rom(&archive, &session, true, "3ds|cci|cxi", false, &mut |_| {}).unwrap();
+        let rom = open_rom(
+            &archive,
+            &session,
+            None,
+            true,
+            "3ds|cci|cxi",
+            false,
+            &mut |_| {},
+        )
+        .unwrap();
         let out = std::fs::read(&rom.effective_path).unwrap();
         let _ = std::fs::remove_dir_all(scratch_dir(&session));
         out
@@ -902,6 +1032,7 @@ mod tests {
         let rom = open_rom(
             &archive,
             "test-disc-zip",
+            None,
             true,
             "cue|ccd|chd|toc|m3u|zip",
             true,
@@ -916,6 +1047,102 @@ mod tests {
             .effective_path
             .with_file_name("Game (Track 01).bin")
             .is_file());
+    }
+
+    fn disc_7z(dir: &Path, files: &[(&str, &[u8])]) -> PathBuf {
+        let src = dir.join("src");
+        let _ = std::fs::remove_dir_all(&src);
+        std::fs::create_dir(&src).unwrap();
+        for (name, data) in files {
+            std::fs::write(src.join(name), data).unwrap();
+        }
+        let archive = dir.join("Game.7z");
+        sevenz_rust2::compress_to_path(&src, &archive).unwrap();
+        archive
+    }
+
+    fn launch(archive: &Path, cache: &Path) -> (PathBuf, Vec<u8>) {
+        let mut said = Vec::new();
+        let rom = open_rom(
+            archive,
+            "test-kept",
+            Some(cache),
+            true,
+            "cue|iso|chd",
+            false,
+            &mut |percent| said.push(percent),
+        )
+        .unwrap();
+        (rom.effective_path, said)
+    }
+
+    #[test]
+    fn a_kept_disc_is_unpacked_once_and_then_reused() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cache = tmp.path().join("kept");
+        std::fs::create_dir(&cache).unwrap();
+        let disc: Vec<u8> = (0..2_000_000u32).map(|i| (i % 251) as u8).collect();
+        let archive = disc_7z(tmp.path(), &[("Game.iso", &disc)]);
+
+        let (first, said) = launch(&archive, &cache);
+        assert!(first.starts_with(dunce::canonicalize(&cache).unwrap()));
+        assert_eq!(std::fs::read(&first).unwrap(), disc);
+        assert_eq!(said.last(), Some(&100));
+
+        std::fs::write(&first, b"left as it was").unwrap();
+        let (second, said) = launch(&archive, &cache);
+        assert_eq!(second, first);
+        assert!(said.is_empty(), "{said:?}");
+        assert_eq!(std::fs::read(&second).unwrap(), b"left as it was");
+    }
+
+    #[test]
+    fn a_changed_archive_is_unpacked_again_without_the_old_files() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cache = tmp.path().join("kept");
+        std::fs::create_dir(&cache).unwrap();
+        let archive = disc_7z(
+            tmp.path(),
+            &[("Game.cue", CUE), ("Game (Track 01).bin", b"track")],
+        );
+        let (first, _) = launch(&archive, &cache);
+        assert_eq!(first.file_name().unwrap(), "Game.cue");
+
+        let archive = disc_7z(tmp.path(), &[("Game.iso", b"a bigger disc than before")]);
+        let (second, said) = launch(&archive, &cache);
+        assert_eq!(second.file_name().unwrap(), "Game.iso");
+        assert!(!said.is_empty());
+        assert!(!cache.join("Game.cue").exists());
+        assert!(!cache.join("Game (Track 01).bin").exists());
+
+        std::fs::write(&second, b"edited").unwrap();
+        let later = std::fs::metadata(&archive).unwrap().modified().unwrap()
+            + std::time::Duration::from_secs(60);
+        std::fs::File::options()
+            .write(true)
+            .open(&archive)
+            .unwrap()
+            .set_modified(later)
+            .unwrap();
+        let (third, said) = launch(&archive, &cache);
+        assert!(!said.is_empty());
+        assert_eq!(std::fs::read(&third).unwrap(), b"a bigger disc than before");
+    }
+
+    #[test]
+    fn a_kept_disc_without_its_marker_is_unpacked_again() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cache = tmp.path().join("kept");
+        std::fs::create_dir_all(cache.join("half")).unwrap();
+        std::fs::write(cache.join("Game.iso"), b"cut short").unwrap();
+        std::fs::write(cache.join("half/left.bin"), b"over").unwrap();
+        let archive = disc_7z(tmp.path(), &[("Game.iso", b"the whole disc")]);
+
+        let (rom, said) = launch(&archive, &cache);
+        assert!(!said.is_empty());
+        assert_eq!(std::fs::read(&rom).unwrap(), b"the whole disc");
+        assert!(!cache.join("half").exists());
+        assert!(tmp.path().join("src/Game.iso").exists());
     }
 
     #[test]
@@ -934,6 +1161,7 @@ mod tests {
         let rom = open_rom(
             &archive,
             "test-dos-zip",
+            None,
             true,
             "zip|dosz|exe|cue|iso",
             true,
@@ -958,6 +1186,7 @@ mod tests {
         let rom = open_rom(
             &archive,
             "test-atari-zip",
+            None,
             true,
             "xfd|atr|zip|xex",
             false,
