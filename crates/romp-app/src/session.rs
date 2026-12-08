@@ -35,6 +35,8 @@ pub struct SessionConfig {
     pub load_slot: Option<u8>,
     pub volume: u8,
     pub auto_state: bool,
+    /// Where the game's disc is kept once unpacked from an archive, when the player keeps them.
+    pub disc_cache: Option<PathBuf>,
     pub options: Vec<(String, String)>,
 }
 
@@ -86,6 +88,10 @@ pub fn runner_args(cfg: &SessionConfig, socket: &Path, frames: &str) -> Vec<OsSt
     }
     if !cfg.auto_state {
         args.push("--no-auto-state".into());
+    }
+    if let Some(dir) = &cfg.disc_cache {
+        args.push("--disc-cache".into());
+        args.push(dir.clone().into_os_string());
     }
     if cfg.volume < 100 {
         args.push("--volume".into());
@@ -325,6 +331,7 @@ mod tests {
             load_slot: None,
             volume: 100,
             auto_state: true,
+            disc_cache: None,
             options: Vec::new(),
         }
     }
@@ -383,6 +390,20 @@ mod tests {
         assert!(!asks(&cfg));
         cfg.install_system = true;
         assert!(asks(&cfg));
+    }
+
+    #[test]
+    fn a_kept_disc_folder_is_passed_to_the_runner_only_when_there_is_one() {
+        let mut cfg = config("/bin/runner".into());
+        let kept = |cfg: &SessionConfig| {
+            let args = runner_args(cfg, Path::new("/tmp/c.sock"), "/romp-1");
+            args.iter()
+                .position(|a| a == "--disc-cache")
+                .map(|i| args[i + 1].clone())
+        };
+        assert_eq!(kept(&cfg), None);
+        cfg.disc_cache = Some("/data/unpacked/7".into());
+        assert_eq!(kept(&cfg), Some("/data/unpacked/7".into()));
     }
 
     #[test]

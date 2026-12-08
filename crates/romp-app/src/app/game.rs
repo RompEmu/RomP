@@ -1504,6 +1504,16 @@ impl Controller {
             },
             "graphics chosen"
         );
+        let disc_cache = prefs
+            .keep_unpacked_discs
+            .then(|| paths::unpacked_dir().join(detail.id.to_string()))
+            .filter(|dir| match std::fs::create_dir_all(dir) {
+                Ok(()) => true,
+                Err(e) => {
+                    tracing::warn!("making {}: {e}", dir.display());
+                    false
+                }
+            });
         let options = GameOptions {
             core: core_path,
             rom,
@@ -1513,6 +1523,7 @@ impl Controller {
             jit: core.jit,
             vulkan,
             install_system,
+            disc_cache,
             graphics_failed: (vulkan && crate::cores::has_graphics_choice(core.id)).then(|| {
                 Box::new(move |failure| {
                     let _ = slint::invoke_from_event_loop(move || {

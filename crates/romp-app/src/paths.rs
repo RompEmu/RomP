@@ -55,6 +55,11 @@ pub fn covers_dir() -> PathBuf {
     data_dir().join("covers")
 }
 
+/// Discs unpacked from a zip or .7z and kept for the next launch, one folder per game.
+pub fn unpacked_dir() -> PathBuf {
+    data_dir().join("unpacked")
+}
+
 pub fn db_path() -> PathBuf {
     data_dir().join(DB_FILE)
 }

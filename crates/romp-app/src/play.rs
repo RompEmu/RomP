@@ -56,6 +56,8 @@ pub struct GameOptions {
     pub vulkan: bool,
     /// A run in which the emulator may install a system.
     pub install_system: bool,
+    /// Where the game's disc stays once unpacked from an archive, when the player keeps them.
+    pub disc_cache: Option<PathBuf>,
     /// Told when Vulkan fails, for a game that can be played again without it; the game then
     /// closes by itself.
     pub graphics_failed: Option<GraphicsFailed>,
@@ -182,6 +184,7 @@ pub fn run(
             jit,
             vulkan,
             install_system: false,
+            disc_cache: None,
             graphics_failed: None,
             first_frame: Box::new(|| {}),
             options: as_romp.map_or_else(Vec::new, |id| crate::cores::default_options(id, vulkan)),
@@ -1381,6 +1384,7 @@ pub fn launch(
         options: opts.options,
         volume: opts.prefs.volume,
         auto_state: opts.auto_state,
+        disc_cache: opts.disc_cache,
     };
     let session = Session::start(&cfg)?;
     let states = opts.states;

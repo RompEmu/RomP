@@ -24,6 +24,8 @@ pub struct Preferences {
     pub appearance: u8,
     /// Whether a new version shows what's new in it the first time it runs.
     pub whats_new: bool,
+    /// Whether a disc unpacked from a zip or .7z is kept for the next launch.
+    pub keep_unpacked_discs: bool,
 }
 
 impl Default for Preferences {
@@ -41,6 +43,7 @@ impl Default for Preferences {
             accept_installs: true,
             appearance: 0,
             whats_new: true,
+            keep_unpacked_discs: false,
         }
     }
 }
@@ -95,6 +98,15 @@ mod tests {
         assert!(!p.fullscreen);
         assert_eq!(p.volume, 100);
         assert!(p.check_updates);
+    }
+
+    #[test]
+    fn unpacked_discs_are_kept_only_when_turned_on() {
+        assert!(!Preferences::default().keep_unpacked_discs);
+        assert!(!Preferences::from_json(Some(r#"{"resume":false}"#)).keep_unpacked_discs);
+        assert!(
+            Preferences::from_json(Some(r#"{"keep_unpacked_discs":true}"#)).keep_unpacked_discs
+        );
     }
 
     #[test]
