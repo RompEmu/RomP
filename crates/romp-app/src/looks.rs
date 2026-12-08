@@ -11,13 +11,21 @@ pub enum Look {
     #[serde(alias = "CrtTv", alias = "CrtMonitor")]
     Crt,
     Handheld,
+    SmoothedPixelArt,
+    Sharpened3d,
+    Vhs,
+    VectorGlow,
 }
 
-pub const LOOKS: [(Look, &str); 4] = [
+pub const LOOKS: [(Look, &str); 8] = [
     (Look::Sharp, gettext_noop!("Sharp pixels")),
     (Look::Smooth, gettext_noop!("Smooth")),
+    (Look::SmoothedPixelArt, gettext_noop!("Smoothed pixel art")),
+    (Look::Sharpened3d, gettext_noop!("Sharpened 3D")),
     (Look::Crt, "CRT"),
+    (Look::Vhs, gettext_noop!("VHS tape")),
     (Look::Handheld, gettext_noop!("Handheld screen")),
+    (Look::VectorGlow, gettext_noop!("Vector glow")),
 ];
 
 pub const SCREEN: [&str; 2] = [gettext_noop!("TV"), gettext_noop!("Monitor")];
@@ -141,6 +149,25 @@ const TELEVISION: [&str; 28] = [
     "fairchild-channel-f",
 ];
 
+/// Consoles drawn in 3D, which emulators render above their native resolution: edge smoothing
+/// made for pixel art would find no pixels to follow.
+const THREE_D: [&str; 14] = [
+    "psx",
+    "n64",
+    "ps2",
+    "ngc",
+    "wii",
+    "dc",
+    "naomi",
+    "naomi2",
+    "naomigd",
+    "atomiswave",
+    "saturn",
+    "psp",
+    "nds",
+    "psvita",
+];
+
 /// Consoles whose games drew transparency as a checkerboard a TV blurred together.
 const DITHERED: [&str; 4] = ["genesis", "segacd", "sega32", "saturn"];
 
@@ -186,17 +213,33 @@ pub fn is_handheld(platform: &str) -> bool {
     HANDHELDS.contains(&platform)
 }
 
-/// The looks offered for a console: a handheld screen only for handhelds, and only sharp or
-/// smooth scaling for the Xbox, which its own emulator draws.
+/// The looks offered for a console: a handheld screen only for handhelds, smoothing made for
+/// pixel art only for consoles drawn in pixels, sharpening only for 3D, a vector glow only for
+/// the Vectrex, and only sharp or smooth scaling for the Xbox, which its own emulator draws.
 pub fn available(platform: &str) -> Vec<Look> {
     if platform == crate::xemu::PLATFORM {
         return vec![Look::Sharp, Look::Smooth];
     }
+    let three_d = THREE_D.contains(&platform);
     LOOKS
         .iter()
         .map(|(look, _)| *look)
-        .filter(|look| *look != Look::Handheld || is_handheld(platform))
+        .filter(|look| match look {
+            Look::Handheld => is_handheld(platform),
+            Look::SmoothedPixelArt => !three_d,
+            Look::Sharpened3d => three_d,
+            Look::VectorGlow => platform == "vectrex",
+            Look::Sharp | Look::Smooth | Look::Crt | Look::Vhs => true,
+        })
         .collect()
+}
+
+/// A stored choice with its look kept only if the console still offers it.
+pub fn offered(mut choice: Choice, platform: &str) -> Choice {
+    if !available(platform).contains(&choice.look) {
+        choice.look = default_choice(platform).look;
+    }
+    choice
 }
 
 /// A TV for home consoles, and a flat monitor for arcade boards and computers.
@@ -215,6 +258,8 @@ pub fn default_tuning(platform: &str) -> Tuning {
 pub fn default_choice(platform: &str) -> Choice {
     let look = if is_handheld(platform) {
         Look::Handheld
+    } else if platform == "vectrex" {
+        Look::VectorGlow
     } else if TELEVISION.contains(&platform) || MONITOR.contains(&platform) {
         Look::Crt
     } else {
@@ -245,6 +290,10 @@ pub fn preset(look: Look, platform: &str) -> Option<&'static str> {
             "gba" => "handheld/gameboy-advance-dot-matrix.slangp",
             _ => "handheld/lcd-grid-v2.slangp",
         }),
+        Look::SmoothedPixelArt => Some("edge-smoothing/xbrz/xbrz-freescale-multipass.slangp"),
+        Look::Sharpened3d => Some("edge-smoothing/fsr/smaa+fsr.slangp"),
+        Look::Vhs => Some("vhs/gristleVHS.slangp"),
+        Look::VectorGlow => Some("crt/crt-effects/vector-glow.slangp"),
     }
 }
 
@@ -401,6 +450,10 @@ fn character(tv: bool) -> &'static [(&'static str, f32)] {
 
 /// The shader's own settings for a look's screen and its curvature, scanline and mask steps.
 pub fn params(choice: &Choice) -> Vec<(String, f32)> {
+    if choice.look == Look::Sharpened3d {
+        // The preset adds film grain over the sharpened picture.
+        return vec![("FSR_FILMGRAIN".to_string(), 0.0)];
+    }
     if !has_tuning(choice.look) {
         return Vec::new();
     }
@@ -631,6 +684,159 @@ mod tests {
         assert_eq!(choice, default_choice("snes"));
     }
 
+    const THREE_D_CONSOLES: [&str; 14] = [
+        "psx",
+        "n64",
+        "ps2",
+        "ngc",
+        "wii",
+        "dc",
+        "naomi",
+        "naomi2",
+        "naomigd",
+        "atomiswave",
+        "saturn",
+        "psp",
+        "nds",
+        "psvita",
+    ];
+
+    fn screen_stage(choice: &Choice, platform: &str) -> Stage {
+        stages(choice, platform, Path::new("shaders"))
+            .pop()
+            .expect("a screen stage")
+    }
+
+    #[test]
+    fn pixel_art_can_be_smoothed_on_consoles_drawn_in_pixels() {
+        for platform in ["snes", "gba", "genesis", "arcade", "c64", "vectrex"] {
+            assert!(
+                available(platform).contains(&Look::SmoothedPixelArt),
+                "{platform}"
+            );
+        }
+        for platform in THREE_D_CONSOLES.into_iter().chain(["xbox"]) {
+            assert!(
+                !available(platform).contains(&Look::SmoothedPixelArt),
+                "{platform}"
+            );
+        }
+        let choice = Choice {
+            look: Look::SmoothedPixelArt,
+            ..default_choice("snes")
+        };
+        let stage = screen_stage(&choice, "snes");
+        assert_eq!(
+            stage.preset,
+            Path::new("shaders/edge-smoothing/xbrz/xbrz-freescale-multipass.slangp")
+        );
+        assert!(stage.to_screen);
+        assert_eq!(rows(&choice, "snes"), [Row::Style]);
+    }
+
+    #[test]
+    fn three_d_games_can_be_sharpened() {
+        for platform in THREE_D_CONSOLES {
+            assert!(
+                available(platform).contains(&Look::Sharpened3d),
+                "{platform}"
+            );
+        }
+        for platform in ["snes", "gba", "arcade", "vectrex", "xbox"] {
+            assert!(
+                !available(platform).contains(&Look::Sharpened3d),
+                "{platform}"
+            );
+        }
+        assert_eq!(default_choice("psx").look, Look::Sharp);
+        assert_eq!(default_choice("n64").look, Look::Sharp);
+        let choice = Choice {
+            look: Look::Sharpened3d,
+            ..default_choice("n64")
+        };
+        let stage = screen_stage(&choice, "n64");
+        assert_eq!(
+            stage.preset,
+            Path::new("shaders/edge-smoothing/fsr/smaa+fsr.slangp")
+        );
+        assert!(
+            stage.params.contains(&("FSR_FILMGRAIN".into(), 0.0)),
+            "sharpened, not grainy"
+        );
+        assert_eq!(rows(&choice, "n64"), [Row::Style]);
+    }
+
+    #[test]
+    fn a_vhs_tape_is_offered_wherever_a_crt_is() {
+        for platform in crate::cores::all_platforms().chain(["xbox"]) {
+            assert_eq!(
+                available(platform).contains(&Look::Vhs),
+                available(platform).contains(&Look::Crt),
+                "{platform}"
+            );
+        }
+        let choice = Choice {
+            look: Look::Vhs,
+            ..default_choice("snes")
+        };
+        assert_eq!(
+            screen_stage(&choice, "snes").preset,
+            Path::new("shaders/vhs/gristleVHS.slangp")
+        );
+        assert_eq!(rows(&choice, "snes"), [Row::Style]);
+    }
+
+    #[test]
+    fn the_vectrex_glows() {
+        assert_eq!(default_choice("vectrex").look, Look::VectorGlow);
+        assert!(!available("snes").contains(&Look::VectorGlow));
+        assert!(!available("xbox").contains(&Look::VectorGlow));
+        assert_eq!(
+            screen_stage(&default_choice("vectrex"), "vectrex").preset,
+            Path::new("shaders/crt/crt-effects/vector-glow.slangp")
+        );
+        assert_eq!(rows(&default_choice("vectrex"), "vectrex"), [Row::Style]);
+    }
+
+    #[test]
+    fn stepping_through_styles_stays_on_the_consoles_own() {
+        for platform in crate::cores::all_platforms().chain(["xbox"]) {
+            let offered = available(platform);
+            let mut choice = default_choice(platform);
+            assert!(offered.contains(&choice.look), "{platform}");
+            let mut seen = Vec::new();
+            for _ in 0..offered.len() {
+                step(&mut choice, platform, Row::Style, 1);
+                assert!(offered.contains(&choice.look), "{platform}");
+                seen.push(choice.look);
+            }
+            seen.sort_by_key(|l| format!("{l:?}"));
+            seen.dedup();
+            assert_eq!(seen.len(), offered.len(), "{platform}");
+        }
+    }
+
+    #[test]
+    fn a_stored_look_the_console_no_longer_offers_falls_back_to_its_default() {
+        let stored = Choice {
+            look: Look::VectorGlow,
+            ..default_choice("snes")
+        };
+        let choice = offered(stored, "snes");
+        assert_eq!(choice.look, Look::Crt);
+        assert_eq!(choice.tuning, stored.tuning);
+        let stored = Choice {
+            look: Look::Crt,
+            ..default_choice("xbox")
+        };
+        assert_eq!(offered(stored, "xbox").look, Look::Sharp);
+        let kept = Choice {
+            look: Look::Vhs,
+            ..default_choice("snes")
+        };
+        assert_eq!(offered(kept, "snes"), kept);
+    }
+
     /// Every choice the look panel can reach on a console.
     fn reachable(platform: &str) -> Vec<Choice> {
         let mut choices = vec![default_choice(platform)];
@@ -777,9 +983,15 @@ mod tests {
         let mut choice = default_choice("snes");
         assert_eq!(
             row_choices(Row::Style, "snes"),
-            ["Sharp pixels", "Smooth", "CRT"]
+            [
+                "Sharp pixels",
+                "Smooth",
+                "Smoothed pixel art",
+                "CRT",
+                "VHS tape"
+            ]
         );
-        assert_eq!(row_selected(&choice, "snes", Row::Style), 2);
+        assert_eq!(row_selected(&choice, "snes", Row::Style), 3);
         select(&mut choice, "snes", Row::Mask, 2);
         assert_eq!(row_value(&choice, "snes", Row::Mask), "Strong");
         select(&mut choice, "snes", Row::Style, 0);
