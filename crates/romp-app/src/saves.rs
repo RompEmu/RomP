@@ -584,9 +584,9 @@ pub fn in_game_save_status(
 
 /// Systems whose in-game saves are the same bytes whichever emulator wrote them: raw save RAM,
 /// or a standard memory card.
-const SAVES_CARRY_OVER: [&str; 14] = [
-    "nes", "famicom", "snes", "sfam", "gb", "gbc", "sgb", "gba", "genesis", "sms", "gamegear",
-    "nds", "psx", "ps2",
+const SAVES_CARRY_OVER: [&str; 15] = [
+    "nes", "famicom", "snes", "sfam", "gb", "gbc", "sgb", "gba", "genesis", "sega32", "sms",
+    "gamegear", "nds", "psx", "ps2",
 ];
 const PS1_CARD_BYTES: usize = 131_072;
 const PS2_CARD_BYTES: usize = 8_650_752;
@@ -711,7 +711,7 @@ fn gamecube_checksum(bytes: &[u8]) -> (u16, u16) {
 }
 
 /// Systems whose saves RomM 5.5 converts for the core that reads them.
-pub const SAVES_ROMM_CONVERTS: [&str; 5] = ["nds", "gba", "genesis", "sms", "gamegear"];
+pub const SAVES_ROMM_CONVERTS: [&str; 6] = ["nds", "gba", "genesis", "sega32", "sms", "gamegear"];
 
 /// An empty archive starts with its end record rather than a file, so it counts as well.
 pub fn is_zip(bytes: &[u8]) -> bool {
@@ -1710,6 +1710,12 @@ mod tests {
             })
         );
         assert_eq!(server_saves(&server, "n64", "mupen64plus_next").other, None);
+        assert_eq!(
+            server_saves(&server, "sega32", "picodrive")
+                .other
+                .map(|s| s.id),
+            Some(8)
+        );
         assert_eq!(server_saves(&[], "gba", "mgba"), ServerSaves::default());
     }
 
@@ -2880,6 +2886,18 @@ mod tests {
             converted(&server, GBA_CORE, as_file("saves/Zelda.srm", b"converted")).await;
             plain(&server, b"plain", 0).await;
             let bytes = other_save_bytes(&client(&server), "dev", "gba", GBA_CORE, 8)
+                .await
+                .unwrap();
+            assert_eq!(bytes.as_deref(), Some(&b"converted"[..]));
+        }
+
+        #[tokio::test]
+        async fn a_32x_save_comes_converted_for_picodrive() {
+            let server = MockServer::start().await;
+            romm_5_5(&server).await;
+            converted(&server, "picodrive", as_file("Chaotix.srm", b"converted")).await;
+            plain(&server, b"plain", 0).await;
+            let bytes = other_save_bytes(&client(&server), "dev", "sega32", "picodrive", 8)
                 .await
                 .unwrap();
             assert_eq!(bytes.as_deref(), Some(&b"converted"[..]));
