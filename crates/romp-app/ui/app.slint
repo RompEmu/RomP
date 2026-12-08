@@ -2384,6 +2384,7 @@ component SettingsPage inherits FocusScope {
     in property <[string]> languages;
     in-out property <int> language;
     in-out property <int> appearance;
+    in-out property <int> console-order;
     callback prefs-changed();
     in-out property <bool> nintendo-labels;
     in-out property <bool> stick-dpad;
@@ -2516,6 +2517,17 @@ component SettingsPage inherits FocusScope {
                                     width: 160px;
                                     model: [@tr("System"), @tr("Light"), @tr("Dark")];
                                     current-index <=> root.appearance;
+                                    selected => { root.prefs-changed(); }
+                                }
+                            }
+                            SettingRow {
+                                divider: true;
+                                label: @tr("Console order");
+                                detail: @tr("The order of consoles in the sidebar. Release years come from RomM 5.5 or newer; a console with no year comes last.");
+                                ComboBox {
+                                    width: 160px;
+                                    model: [@tr("By name"), @tr("Oldest first"), @tr("Newest first")];
+                                    current-index <=> root.console-order;
                                     selected => { root.prefs-changed(); }
                                 }
                             }
@@ -3488,6 +3500,7 @@ export component AppWindow inherits Window {
     in property <[string]> pref-languages;
     in-out property <int> pref-language;
     in-out property <int> pref-appearance;
+    in-out property <int> pref-console-order;
     callback prefs-changed();
     in-out property <bool> pref-nintendo-labels;
     in-out property <bool> pref-stick-dpad;
@@ -3918,6 +3931,7 @@ export component AppWindow inherits Window {
             languages: root.pref-languages;
             language <=> root.pref-language;
             appearance <=> root.pref-appearance;
+            console-order <=> root.pref-console-order;
             prefs-changed => { root.prefs-changed(); }
             nintendo-labels <=> root.pref-nintendo-labels;
             stick-dpad <=> root.pref-stick-dpad;
