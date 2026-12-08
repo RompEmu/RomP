@@ -36,6 +36,7 @@ mod navigation;
 mod notifications;
 mod pad_labels;
 mod paths;
+mod pico8;
 mod play;
 mod play_stats;
 mod players;
