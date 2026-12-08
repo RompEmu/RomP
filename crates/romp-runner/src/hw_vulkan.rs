@@ -6,6 +6,7 @@ use romp_libretro::{HwContextProvider, RETRO_HW_CONTEXT_VULKAN};
 use std::cell::{Cell, OnceCell, RefCell};
 use std::ffi::{c_char, c_uint, c_void, CStr};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 const RETRO_HW_RENDER_INTERFACE_VULKAN: c_uint = 0;
@@ -123,6 +124,11 @@ fn readback_memory(types: &[vk::MemoryPropertyFlags], allowed: u32) -> Option<(u
 /// means no picture is coming.
 const FAILED_COPIES: u32 = 30;
 
+/// A core keeps one set of frame resources, and for Dolphin one image to present, for each sync
+/// index. With a few of them, as RetroArch has, a core never draws the next frame into the image
+/// it has just handed over.
+const SYNC_INDICES: u32 = 3;
+
 const NVIDIA: u32 = 0x10de;
 const APPLE: u32 = 0x106b;
 
@@ -178,6 +184,7 @@ pub struct HwVulkanContext {
     interface: OnceCell<Box<RenderInterface>>,
     pending: Mutex<Pending>,
     queue_lock: RawMutex,
+    sync_index: AtomicU32,
     failed: RefCell<Option<String>>,
     failed_copies: Cell<u32>,
 }
@@ -334,6 +341,7 @@ impl HwVulkanContext {
             interface: OnceCell::new(),
             pending: Mutex::new(Pending::default()),
             queue_lock: RawMutex::INIT,
+            sync_index: AtomicU32::new(0),
             failed: RefCell::new(None),
             failed_copies: Cell::new(0),
         })
@@ -916,12 +924,14 @@ unsafe extern "C" fn set_image(
     };
 }
 
-unsafe extern "C" fn get_sync_index(_handle: *mut c_void) -> u32 {
-    0
+unsafe extern "C" fn get_sync_index(handle: *mut c_void) -> u32 {
+    unsafe { context(handle) }
+        .sync_index
+        .load(Ordering::Relaxed)
 }
 
 unsafe extern "C" fn get_sync_index_mask(_handle: *mut c_void) -> u32 {
-    1
+    (1 << SYNC_INDICES) - 1
 }
 
 unsafe extern "C" fn set_command_buffers(
@@ -975,7 +985,11 @@ impl HwContextProvider for HwVulkanContext {
         let Some(image) = image else {
             return vec![0; width as usize * height as usize * 4];
         };
-        match self.copy_out(image, width, height) {
+        let copied = self.copy_out(image, width, height);
+        // The copy has finished or failed by now, so nothing of this frame is still in use.
+        let next = (self.sync_index.load(Ordering::Relaxed) + 1) % SYNC_INDICES;
+        self.sync_index.store(next, Ordering::Relaxed);
+        match copied {
             Ok(pixels) => {
                 self.failed_copies.set(0);
                 pixels
@@ -1406,7 +1420,8 @@ mod tests {
         };
         let iface = unsafe { &*(ctx.render_interface() as *const RenderInterface) };
         assert_eq!(iface.interface_type, RETRO_HW_RENDER_INTERFACE_VULKAN);
-        assert_eq!(unsafe { (iface.get_sync_index_mask)(iface.handle) }, 1);
+        assert_eq!(unsafe { (iface.get_sync_index_mask)(iface.handle) }, 0b111);
+        assert_eq!(unsafe { (iface.get_sync_index)(iface.handle) }, 0);
 
         let image = cleared_image(&ctx, [1.0, 0.0, 0.0, 1.0]);
         let frame = RetroVulkanImage {
@@ -1425,6 +1440,14 @@ mod tests {
         assert!(
             pixels.chunks(4).all(|p| p == [0, 0, 255, 255]),
             "{pixels:?}"
+        );
+        assert_eq!(unsafe { (iface.get_sync_index)(iface.handle) }, 1);
+        ctx.readback_bgra(4, 2);
+        ctx.readback_bgra(4, 2);
+        assert_eq!(
+            unsafe { (iface.get_sync_index)(iface.handle) },
+            0,
+            "the sync index goes round"
         );
     }
 
