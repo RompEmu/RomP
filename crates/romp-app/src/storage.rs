@@ -25,6 +25,10 @@ pub fn categories() -> Vec<(&'static str, PathBuf)> {
         (crate::gettext_noop!("BIOS files"), paths::system_dir()),
         (crate::gettext_noop!("Emulators"), paths::cores_dir()),
         (crate::gettext_noop!("Images"), paths::covers_dir()),
+        (
+            crate::gettext_noop!("Unpacked discs"),
+            paths::unpacked_dir(),
+        ),
     ]
 }
 
@@ -53,6 +57,13 @@ mod tests {
         std::fs::write(dir.path().join("x/y/b"), [0u8; 5]).unwrap();
         assert_eq!(dir_size(dir.path()), 15);
         assert_eq!(dir_size(&dir.path().join("missing")), 0);
+    }
+
+    #[test]
+    fn kept_discs_are_counted_with_the_rest() {
+        assert!(categories()
+            .iter()
+            .any(|(label, path)| *label == "Unpacked discs" && *path == paths::unpacked_dir()));
     }
 
     #[test]
