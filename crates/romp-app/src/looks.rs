@@ -51,6 +51,7 @@ pub const MODELS: [&str; 3] = [
 ];
 pub const COLOURS: [&str; 2] = [gettext_noop!("Original"), gettext_noop!("Vivid")];
 pub const DITHERING: [&str; 2] = [gettext_noop!("Blend"), gettext_noop!("Off")];
+pub const GHOSTING: [&str; 2] = [gettext_noop!("Off"), gettext_noop!("On")];
 pub const SIGNAL: [&str; 2] = [gettext_noop!("Clean"), gettext_noop!("Composite")];
 
 /// The fine adjustments of a CRT look, each an index into its list of steps.
@@ -79,6 +80,13 @@ pub struct Choice {
     /// Which Game Boy's screen a Game Boy game is shown on, an index into `MODELS`.
     #[serde(default)]
     pub model: u8,
+    /// Whether a handheld's screen keeps a fading trace of the frames before, as its LCD did.
+    #[serde(default)]
+    pub ghosting: bool,
+    /// Whether a PSP game's colours are shown as the PSP's screen showed them, instead of as
+    /// stored. Apart from `vivid` because the PSP started out showing them as stored.
+    #[serde(default)]
+    pub psp_screen_colours: bool,
 }
 
 fn yes() -> bool {
@@ -96,6 +104,7 @@ pub enum Row {
     Mask,
     Model,
     Colours,
+    Ghosting,
     Dithering,
 }
 
@@ -167,6 +176,8 @@ const THREE_D: [&str; 14] = [
     "nds",
     "psvita",
 ];
+
+const PSP: &str = "psp";
 
 /// Consoles whose games drew transparency as a checkerboard a TV blurred together.
 const DITHERED: [&str; 4] = ["genesis", "segacd", "sega32", "saturn"];
@@ -271,6 +282,8 @@ pub fn default_choice(platform: &str) -> Choice {
         blend_dithering: true,
         vivid: false,
         model: 0,
+        ghosting: false,
+        psp_screen_colours: false,
     }
 }
 
@@ -322,8 +335,11 @@ pub fn rows(choice: &Choice, platform: &str) -> Vec<Row> {
     if choice.look == Look::Handheld && platform == "gb" {
         rows.push(Row::Model);
     }
-    if choice.look == Look::Handheld && colours_preset(platform).is_some() {
+    if choice.look == Look::Handheld && colours_preset(platform).is_some() || platform == PSP {
         rows.push(Row::Colours);
+    }
+    if choice.look == Look::Handheld {
+        rows.push(Row::Ghosting);
     }
     if DITHERED.contains(&platform) {
         rows.push(Row::Dithering);
@@ -341,6 +357,7 @@ pub fn row_label(row: Row) -> &'static str {
         Row::Mask => gettext_noop!("Mask"),
         Row::Model => gettext_noop!("Model"),
         Row::Colours => gettext_noop!("Colours"),
+        Row::Ghosting => gettext_noop!("Ghosting"),
         Row::Dithering => gettext_noop!("Dithering"),
     }
 }
@@ -356,7 +373,9 @@ pub fn row_value(choice: &Choice, platform: &str, row: Row) -> &'static str {
         Row::Scanlines => pick(&SCANLINES, t.scanlines),
         Row::Mask => pick(&MASK, t.mask),
         Row::Model => pick(&MODELS, choice.model),
+        Row::Colours if platform == PSP => pick(&COLOURS, u8::from(!choice.psp_screen_colours)),
         Row::Colours => pick(&COLOURS, u8::from(choice.vivid)),
+        Row::Ghosting => pick(&GHOSTING, u8::from(choice.ghosting)),
         Row::Dithering => pick(&DITHERING, u8::from(!choice.blend_dithering)),
     }
 }
@@ -372,6 +391,7 @@ pub fn row_choices(row: Row, platform: &str) -> Vec<&'static str> {
         Row::Mask => MASK.to_vec(),
         Row::Model => MODELS.to_vec(),
         Row::Colours => COLOURS.to_vec(),
+        Row::Ghosting => GHOSTING.to_vec(),
         Row::Dithering => DITHERING.to_vec(),
     }
 }
@@ -409,7 +429,12 @@ pub fn step(choice: &mut Choice, platform: &str, row: Row, delta: i32) {
         Row::Scanlines => t.scanlines = turn(t.scanlines, SCANLINES.len()),
         Row::Mask => t.mask = turn(t.mask, MASK.len()),
         Row::Model => choice.model = turn(choice.model, MODELS.len()),
+        Row::Colours if platform == PSP => {
+            choice.psp_screen_colours =
+                turn(u8::from(!choice.psp_screen_colours), COLOURS.len()) == 0;
+        }
         Row::Colours => choice.vivid = turn(u8::from(choice.vivid), COLOURS.len()) == 1,
+        Row::Ghosting => choice.ghosting = turn(u8::from(choice.ghosting), GHOSTING.len()) == 1,
         Row::Dithering => {
             choice.blend_dithering = turn(u8::from(!choice.blend_dithering), DITHERING.len()) == 0;
         }
@@ -521,6 +546,12 @@ pub fn stages(choice: &Choice, platform: &str, shaders: &Path) -> Vec<Stage> {
     }
     if choice.look == Look::Handheld && !choice.vivid {
         stages.extend(colours_preset(platform).map(before));
+    }
+    if platform == PSP && choice.psp_screen_colours {
+        stages.push(before("handheld/color-mod/psp-color.slangp"));
+    }
+    if choice.look == Look::Handheld && choice.ghosting {
+        stages.push(before("motionblur/response-time.slangp"));
     }
     stages.extend(screen_preset(choice, platform).map(|(p, params)| Stage {
         preset: shaders.join(p),
@@ -837,6 +868,97 @@ mod tests {
         assert_eq!(offered(kept, "snes"), kept);
     }
 
+    #[test]
+    fn handheld_screens_can_ghost_like_their_lcds() {
+        let shaders = Path::new("shaders");
+        let mut choice = default_choice("gba");
+        assert_eq!(
+            rows(&choice, "gba"),
+            [Row::Style, Row::Colours, Row::Ghosting]
+        );
+        assert_eq!(row_value(&choice, "gba", Row::Ghosting), "Off");
+        assert_eq!(stages(&choice, "gba", shaders).len(), 2);
+        step(&mut choice, "gba", Row::Ghosting, 1);
+        assert_eq!(row_value(&choice, "gba", Row::Ghosting), "On");
+        let order: Vec<_> = stages(&choice, "gba", shaders)
+            .into_iter()
+            .map(|s| (s.preset, s.to_screen))
+            .collect();
+        assert_eq!(
+            order,
+            [
+                (shaders.join("handheld/color-mod/gba-color.slangp"), false),
+                (shaders.join("motionblur/response-time.slangp"), false),
+                (
+                    shaders.join("handheld/gameboy-advance-dot-matrix.slangp"),
+                    true
+                ),
+            ]
+        );
+        choice.look = Look::Sharp;
+        assert!(!rows(&choice, "gba").contains(&Row::Ghosting));
+        assert_eq!(
+            stages(&choice, "gba", shaders).len(),
+            1,
+            "only on a handheld screen"
+        );
+        let lynx = Choice {
+            ghosting: true,
+            ..default_choice("lynx")
+        };
+        assert_eq!(rows(&lynx, "lynx"), [Row::Style, Row::Ghosting]);
+        assert_eq!(
+            stages(&lynx, "lynx", shaders)[0].preset,
+            shaders.join("motionblur/response-time.slangp")
+        );
+    }
+
+    #[test]
+    fn psp_games_keep_their_stored_colours_unless_asked() {
+        let shaders = Path::new("shaders");
+        let mut choice = default_choice("psp");
+        assert_eq!(rows(&choice, "psp"), [Row::Style, Row::Colours]);
+        assert_eq!(row_value(&choice, "psp", Row::Colours), "Vivid");
+        assert_eq!(stages(&choice, "psp", shaders).len(), 1);
+        step(&mut choice, "psp", Row::Colours, -1);
+        assert_eq!(row_value(&choice, "psp", Row::Colours), "Original");
+        assert_eq!(row_selected(&choice, "psp", Row::Colours), 0);
+        let order: Vec<_> = stages(&choice, "psp", shaders)
+            .into_iter()
+            .map(|s| (s.preset, s.to_screen))
+            .collect();
+        assert_eq!(
+            order,
+            [
+                (shaders.join("handheld/color-mod/psp-color.slangp"), false),
+                (
+                    shaders.join("pixel-art-scaling/sharp-shimmerless.slangp"),
+                    true
+                ),
+            ]
+        );
+        choice.look = Look::Smooth;
+        assert_eq!(rows(&choice, "psp"), [Row::Style, Row::Colours]);
+        assert_eq!(stages(&choice, "psp", shaders).len(), 1, "under every look");
+        select(&mut choice, "psp", Row::Colours, 1);
+        assert_eq!(row_value(&choice, "psp", Row::Colours), "Vivid");
+        assert!(stages(&choice, "psp", shaders).is_empty());
+        assert!(!rows(&default_choice("ps2"), "ps2").contains(&Row::Colours));
+    }
+
+    #[test]
+    fn psp_looks_stored_before_its_colours_were_a_setting_keep_stored_colours() {
+        let saved = r#"{"look":"Sharp","tuning":{"screen":0,"curvature":1,"scanlines":1,"mask":1},"blend_dithering":true,"vivid":false,"model":0}"#;
+        let choice: Choice = serde_json::from_str(saved).unwrap();
+        assert_eq!(choice, default_choice("psp"));
+        assert_eq!(row_value(&choice, "psp", Row::Colours), "Vivid");
+        assert_eq!(stages(&choice, "psp", Path::new("shaders")).len(), 1);
+        let handheld = r#"{"look":"Handheld","tuning":{"screen":0,"curvature":1,"scanlines":1,"mask":1},"blend_dithering":true,"vivid":false,"model":0}"#;
+        let choice: Choice = serde_json::from_str(handheld).unwrap();
+        assert_eq!(choice, default_choice("gba"));
+        assert!(!choice.ghosting);
+    }
+
     /// Every choice the look panel can reach on a console.
     fn reachable(platform: &str) -> Vec<Choice> {
         let mut choices = vec![default_choice(platform)];
@@ -849,6 +971,7 @@ mod tests {
             Row::Mask,
             Row::Model,
             Row::Colours,
+            Row::Ghosting,
             Row::Dithering,
         ] {
             let mut more = Vec::new();
@@ -938,7 +1061,10 @@ mod tests {
     fn handhelds_show_the_colours_their_screens_did() {
         let shaders = Path::new("shaders");
         let mut choice = default_choice("gba");
-        assert_eq!(rows(&choice, "gba"), [Row::Style, Row::Colours]);
+        assert_eq!(
+            rows(&choice, "gba"),
+            [Row::Style, Row::Colours, Row::Ghosting]
+        );
         assert_eq!(row_value(&choice, "gba", Row::Colours), "Original");
         assert_eq!(stages(&choice, "gba", shaders).len(), 2);
         step(&mut choice, "gba", Row::Colours, 1);
@@ -950,7 +1076,7 @@ mod tests {
     fn game_boy_games_pick_which_game_boy_screen() {
         let shaders = Path::new("shaders");
         let mut choice = default_choice("gb");
-        assert_eq!(rows(&choice, "gb"), [Row::Style, Row::Model]);
+        assert_eq!(rows(&choice, "gb"), [Row::Style, Row::Model, Row::Ghosting]);
         assert_eq!(row_value(&choice, "gb", Row::Model), "Pocket");
         let screen = |choice: &Choice| stages(choice, "gb", shaders).pop().unwrap();
         assert!(screen(&choice).params.contains(&("palette".into(), 1.0)));
