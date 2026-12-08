@@ -168,6 +168,10 @@ impl Controller {
             return self.install_finished(request.id, Err(Some(reason)));
         };
         self.install_awaiting_sync.borrow_mut().take();
+        if detail.server_file != crate::romm::types::ServerFile::Present {
+            let reason = tr!("Your server has no file for this game.");
+            return self.install_finished(request.id, Err(Some(reason)));
+        }
         // Files already here aren't fetched again; nothing fetched reports as already installed.
         self.show_install_card(&detail.title, request.rom_id, &Stage::Downloading(0.0));
         let only = (!request.file_ids.is_empty()).then(|| request.file_ids.clone());
