@@ -132,6 +132,16 @@ const SYNC_INDICES: u32 = 3;
 const NVIDIA: u32 = 0x10de;
 const APPLE: u32 = 0x106b;
 
+/// What a core's image is read through in the layout it's handed over in: a layout made for
+/// sampling takes no other kind of access.
+fn handed_over_access(layout: vk::ImageLayout, otherwise: vk::AccessFlags) -> vk::AccessFlags {
+    if layout == vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL {
+        vk::AccessFlags::SHADER_READ
+    } else {
+        otherwise
+    }
+}
+
 /// A lost device stays lost, so there's nothing to wait for.
 fn is_device_lost(error: &anyhow::Error) -> bool {
     error.downcast_ref::<vk::Result>() == Some(&vk::Result::ERROR_DEVICE_LOST)
@@ -609,7 +619,10 @@ impl HwVulkanContext {
             .subresource_range(range)
             .old_layout(image.layout)
             .new_layout(vk::ImageLayout::TRANSFER_SRC_OPTIMAL)
-            .src_access_mask(vk::AccessFlags::MEMORY_WRITE)
+            .src_access_mask(handed_over_access(
+                image.layout,
+                vk::AccessFlags::MEMORY_WRITE,
+            ))
             .dst_access_mask(vk::AccessFlags::TRANSFER_READ)
             .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
             .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED);
@@ -619,7 +632,10 @@ impl HwVulkanContext {
             .old_layout(vk::ImageLayout::TRANSFER_SRC_OPTIMAL)
             .new_layout(image.layout)
             .src_access_mask(vk::AccessFlags::TRANSFER_READ)
-            .dst_access_mask(vk::AccessFlags::MEMORY_READ)
+            .dst_access_mask(handed_over_access(
+                image.layout,
+                vk::AccessFlags::MEMORY_READ,
+            ))
             .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
             .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED);
         let to_host = vk::BufferMemoryBarrier::default()
@@ -1139,6 +1155,20 @@ mod tests {
         ];
         assert_eq!(readback_memory(&types, !0), Some((1, false)));
         assert_eq!(readback_memory(&[F::HOST_VISIBLE], 1), Some((0, false)));
+    }
+
+    #[test]
+    fn an_image_handed_over_for_sampling_is_only_read_by_shaders() {
+        use vk::AccessFlags as A;
+        use vk::ImageLayout as L;
+        assert_eq!(
+            handed_over_access(L::SHADER_READ_ONLY_OPTIMAL, A::MEMORY_WRITE),
+            A::SHADER_READ
+        );
+        assert_eq!(
+            handed_over_access(L::GENERAL, A::MEMORY_WRITE),
+            A::MEMORY_WRITE
+        );
     }
 
     #[test]
