@@ -1083,6 +1083,7 @@ mod tests {
             meta: Default::default(),
             screenshots: Vec::new(),
             version_file: None,
+            server_file: crate::romm::types::ServerFile::Present,
         }
     }
 

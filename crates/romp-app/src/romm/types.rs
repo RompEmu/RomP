@@ -201,8 +201,40 @@ pub struct Rom {
     pub rom_user: Option<RomUser>,
     #[serde(default)]
     pub sibling_roms: Vec<SiblingRom>,
+    #[serde(default)]
+    pub is_physical: bool,
+    #[serde(default)]
+    pub missing_from_fs: bool,
     #[serde(flatten)]
     pub match_ids: MatchIds,
+}
+
+/// Whether RomM holds a file for a game: one added as a physical copy never had one, and
+/// one whose file left the server's disk stays listed until RomM is asked to clean up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ServerFile {
+    #[default]
+    Present,
+    Physical,
+    Missing,
+}
+
+impl ServerFile {
+    pub fn code(self) -> i64 {
+        match self {
+            Self::Present => 0,
+            Self::Physical => 1,
+            Self::Missing => 2,
+        }
+    }
+
+    pub fn from_code(code: i64) -> Self {
+        match code {
+            1 => Self::Physical,
+            2 => Self::Missing,
+            _ => Self::Present,
+        }
+    }
 }
 
 /// The ids metadata providers know a ROM's game by, which RomM groups versions with.
@@ -312,6 +344,16 @@ pub struct PlayStatus {
 }
 
 impl Rom {
+    pub fn server_file(&self) -> ServerFile {
+        if self.is_physical {
+            ServerFile::Physical
+        } else if self.missing_from_fs {
+            ServerFile::Missing
+        } else {
+            ServerFile::Present
+        }
+    }
+
     pub fn added_at(&self) -> Option<i64> {
         crate::sync::parse_iso(self.created_at.as_deref()?)
     }
@@ -463,6 +505,8 @@ pub(crate) fn rom(id: i64, platform_id: i64, name: &str, updated_at: &str) -> Ro
         created_at: None,
         rom_user: None,
         sibling_roms: Vec::new(),
+        is_physical: false,
+        missing_from_fs: false,
         match_ids: MatchIds::default(),
     }
 }

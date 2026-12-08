@@ -283,6 +283,7 @@ mod tests {
             meta,
             screenshots: Vec::new(),
             version_file: None,
+            server_file: crate::romm::types::ServerFile::Present,
         }
     }
 

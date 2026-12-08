@@ -2,7 +2,7 @@ mod collections;
 
 pub use collections::{CollectionItem, CollectionKind, CollectionRecord};
 
-use crate::romm::types::{Platform, PlayStatus, Progress, Rom, RomMetadata};
+use crate::romm::types::{Platform, PlayStatus, Progress, Rom, RomMetadata, ServerFile};
 use crate::versions;
 use rusqlite::{params, Connection};
 use std::collections::BTreeMap;
@@ -65,6 +65,7 @@ pub struct GameDetail {
     pub screenshots: Vec<String>,
     /// The file name, when the game has other versions to tell it from.
     pub version_file: Option<String>,
+    pub server_file: ServerFile,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -422,6 +423,16 @@ impl Store {
                  COMMIT;",
             )?;
         }
+        if version < 21 {
+            // Every game is asked for again, to learn which ones the server has no file for.
+            conn.execute_batch(
+                "BEGIN;
+                 ALTER TABLE games ADD COLUMN server_file INTEGER NOT NULL DEFAULT 0;
+                 DELETE FROM kv WHERE key = 'last_sync_at';
+                 PRAGMA user_version = 21;
+                 COMMIT;",
+            )?;
+        }
         Ok(Self { conn })
     }
 
@@ -520,8 +531,8 @@ impl Store {
             tx.execute(
                 "INSERT INTO games
                  (id, platform_id, title, summary, updated_at, cover_small, cover_large, size_bytes,
-                  meta, screenshots, added_at, last_played, card, fs_name)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+                  meta, screenshots, added_at, last_played, card, fs_name, server_file)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
                  ON CONFLICT(id) DO UPDATE SET
                    platform_id = excluded.platform_id, title = excluded.title,
                    summary = excluded.summary, updated_at = excluded.updated_at,
@@ -529,6 +540,7 @@ impl Store {
                    size_bytes = excluded.size_bytes, meta = excluded.meta,
                    screenshots = excluded.screenshots, added_at = excluded.added_at,
                    card = excluded.card, fs_name = excluded.fs_name,
+                   server_file = excluded.server_file,
                    last_played = NULLIF(MAX(COALESCE(last_played, 0),
                                             COALESCE(excluded.last_played, 0)), 0)",
                 params![
@@ -547,7 +559,8 @@ impl Store {
                     r.added_at(),
                     r.last_played(),
                     r.match_ids.card(r.platform_id, r.id),
-                    fs_name
+                    fs_name,
+                    r.server_file().code()
                 ],
             )
             .expect("upsert game");
@@ -1093,7 +1106,7 @@ impl Store {
                 "SELECT g.id, g.title, g.platform_id, COALESCE(p.slug, ''), COALESCE(p.name, ''),
                         g.summary, g.size_bytes, g.cover_small, g.cover_large, g.local_path,
                         p.category, g.meta, g.screenshots,
-                        CASE WHEN EXISTS ({linked}) THEN g.fs_name END
+                        CASE WHEN EXISTS ({linked}) THEN g.fs_name END, g.server_file
                  FROM games g LEFT JOIN platforms p ON p.id = g.platform_id WHERE g.id = ?1"),
                 [id],
                 |r| {
@@ -1112,6 +1125,7 @@ impl Store {
                         meta: json_column(r.get(11)?),
                         screenshots: json_column(r.get(12)?),
                         version_file: r.get(13)?,
+                        server_file: ServerFile::from_code(r.get(14)?),
                     })
                 },
             )
@@ -1982,7 +1996,8 @@ mod tests {
             let s = Store::open(&path).unwrap();
             s.conn
                 .execute_batch(
-                    "ALTER TABLE platforms DROP COLUMN release_year; PRAGMA user_version = 19;",
+                    "ALTER TABLE platforms DROP COLUMN release_year;
+                     ALTER TABLE games DROP COLUMN server_file; PRAGMA user_version = 19;",
                 )
                 .unwrap();
         }
@@ -1993,6 +2008,48 @@ mod tests {
         }]);
         s.upsert_games(&[rom(5, 1, "Chrono Trigger", "t")]);
         assert_eq!(s.platforms(false)[0].release_year, Some(1990));
+    }
+
+    #[test]
+    fn a_game_says_whether_the_server_has_its_file() {
+        let mut s = seeded();
+        s.upsert_games(&[
+            Rom {
+                is_physical: true,
+                ..rom(30, 1, "On the shelf", "t")
+            },
+            Rom {
+                missing_from_fs: true,
+                ..rom(31, 1, "Lost", "t")
+            },
+            rom(32, 1, "Here", "t"),
+        ]);
+        let file = |id| s.game(id).unwrap().server_file;
+        assert_eq!(file(30), ServerFile::Physical);
+        assert_eq!(file(31), ServerFile::Missing);
+        assert_eq!(file(32), ServerFile::Present);
+        s.upsert_games(&[rom(31, 1, "Lost", "t2")]);
+        assert_eq!(s.game(31).unwrap().server_file, ServerFile::Present);
+    }
+
+    #[test]
+    fn a_version_20_database_asks_for_every_game_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("v20.db");
+        {
+            let mut s = Store::open(&path).unwrap();
+            s.replace_platforms(&[platform(1, "SNES")]);
+            s.upsert_games(&[rom(5, 1, "Chrono Trigger", "t")]);
+            s.set("last_sync_at", "2026-01-01T00:00:00+00:00");
+            s.conn
+                .execute_batch(
+                    "ALTER TABLE games DROP COLUMN server_file; PRAGMA user_version = 20;",
+                )
+                .unwrap();
+        }
+        let s = Store::open(&path).unwrap();
+        assert_eq!(s.get("last_sync_at"), None);
+        assert_eq!(s.game(5).unwrap().server_file, ServerFile::Present);
     }
 
     #[test]
@@ -2073,6 +2130,7 @@ mod tests {
                     "DROP INDEX games_card; ALTER TABLE games DROP COLUMN card;
                      ALTER TABLE games DROP COLUMN fs_name; ALTER TABLE games DROP COLUMN picked;
                      ALTER TABLE platforms DROP COLUMN release_year;
+                     ALTER TABLE games DROP COLUMN server_file;
                      PRAGMA user_version = 12;",
                 )
                 .unwrap();
@@ -2095,6 +2153,7 @@ mod tests {
                      ALTER TABLE games ADD COLUMN group_id INTEGER;
                      CREATE INDEX games_group ON games(group_id);
                      ALTER TABLE platforms DROP COLUMN release_year;
+                     ALTER TABLE games DROP COLUMN server_file;
                      PRAGMA user_version = 13;",
                 )
                 .unwrap();
@@ -2122,6 +2181,7 @@ mod tests {
                      ALTER TABLE games ADD COLUMN group_id INTEGER;
                      CREATE INDEX games_group ON games(group_id);
                      ALTER TABLE platforms DROP COLUMN release_year;
+                     ALTER TABLE games DROP COLUMN server_file;
                      PRAGMA user_version = 14;",
                 )
                 .unwrap();
@@ -2145,6 +2205,7 @@ mod tests {
                        md5 TEXT NOT NULL, synced_at INTEGER NOT NULL);
                      INSERT INTO in_game_save_sync VALUES (5, 'abc', 100);
                      ALTER TABLE platforms DROP COLUMN release_year;
+                     ALTER TABLE games DROP COLUMN server_file;
                      PRAGMA user_version = 15;",
                 )
                 .unwrap();
@@ -2165,7 +2226,8 @@ mod tests {
             s.set_file_choices(5, &[]);
             s.conn
                 .execute_batch(
-                    "ALTER TABLE platforms DROP COLUMN release_year; PRAGMA user_version = 16;",
+                    "ALTER TABLE platforms DROP COLUMN release_year;
+                     ALTER TABLE games DROP COLUMN server_file; PRAGMA user_version = 16;",
                 )
                 .unwrap();
         }
@@ -2265,6 +2327,7 @@ mod tests {
             s.conn
                 .execute_batch(
                     "DROP TABLE channel_sync; ALTER TABLE platforms DROP COLUMN release_year;
+                     ALTER TABLE games DROP COLUMN server_file;
                      PRAGMA user_version = 18;",
                 )
                 .unwrap();
@@ -2692,6 +2755,7 @@ mod tests {
                      ALTER TABLE platforms DROP COLUMN category;
                      ALTER TABLE platforms DROP COLUMN aliases;
                      ALTER TABLE platforms DROP COLUMN release_year;
+                     ALTER TABLE games DROP COLUMN server_file;
                      ALTER TABLE games DROP COLUMN now_playing; ALTER TABLE games DROP COLUMN backlogged;
                      ALTER TABLE games DROP COLUMN progress;
                      DROP INDEX games_card; ALTER TABLE games DROP COLUMN card;
