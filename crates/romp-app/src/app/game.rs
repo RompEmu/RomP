@@ -1425,6 +1425,7 @@ impl Controller {
             .get(&crate::looks::store_key(platform));
         saved
             .and_then(|json| serde_json::from_str(&json).ok())
+            .map(|choice| crate::looks::offered(choice, platform))
             .unwrap_or_else(|| crate::looks::default_choice(platform))
     }
 
