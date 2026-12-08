@@ -283,6 +283,11 @@ impl HwVulkanContext {
         if windowed {
             extensions.push(ash::khr::win32_surface::NAME.as_ptr());
         }
+        // Dolphin turns on VK_EXT_full_screen_exclusive for its device, which Vulkan only allows
+        // on an instance that has this.
+        if (headless || windowed) && has(ash::khr::get_surface_capabilities2::NAME) {
+            extensions.push(ash::khr::get_surface_capabilities2::NAME.as_ptr());
+        }
         if has(ash::khr::portability_enumeration::NAME) {
             extensions.push(ash::khr::portability_enumeration::NAME.as_ptr());
             flags |= vk::InstanceCreateFlags::ENUMERATE_PORTABILITY_KHR;
