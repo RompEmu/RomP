@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
-"PO-Revision-Date: 2026-12-06 13:59\n"
+"PO-Revision-Date: 2026-12-08 18:53\n"
 "Last-Translator: \n"
 "Language-Team: Arabic\n"
 "Language: ar_SA\n"
@@ -405,6 +405,10 @@ msgstr "العب من هنا"
 msgid "Delete"
 msgstr "حذف"
 
+#: crates/romp-app/ui/app.slint
+msgid "History"
+msgstr ""
+
 #: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
 msgid "Achievements"
 msgstr "الإنجازات"
@@ -470,6 +474,14 @@ msgid "Press F11 in a game to switch at any time."
 msgstr "اضغط F11 أثناء اللعب للتبديل في أي وقت."
 
 #: crates/romp-app/ui/app.slint
+msgid "Keep unpacked discs"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Disc games kept in a zip or .7z start faster after the first time. An unpacked disc takes as much room as the disc itself."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "Game volume"
 msgstr "مستوى صوت اللعبة"
 
@@ -508,6 +520,26 @@ msgstr "فاتح"
 #: crates/romp-app/ui/app.slint
 msgid "Dark"
 msgstr "داكن"
+
+#: crates/romp-app/ui/app.slint
+msgid "Console order"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "The order of consoles in the sidebar. Release years come from RomM 5.5 or newer; a console with no year comes last."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "By name"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Oldest first"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Newest first"
+msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "Check for updates"
@@ -705,6 +737,38 @@ msgstr "إعدادات محاكي كل جهاز ألعاب. تُطبَّق ال�
 #: crates/romp-app/ui/app.slint
 msgid "None of the emulators on this computer has settings yet."
 msgstr "لا توجد إعدادات بعد لأي من المحاكيات على هذا الكمبيوتر."
+
+#: crates/romp-app/ui/app.slint
+msgid "PICO-8"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Emulator"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "PICO-8 opens in a window of its own. Leave it with Ctrl+Q, or Alt+F4 on Windows."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "To play in PICO-8 itself, say where your copy is below."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Where your own copy of PICO-8 is, if you have bought one. RomP looks in the usual place for it. In PICO-8, RomP's looks, menu and save sync don't reach the game, and what it saves is kept apart from FAKE-08's."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Not found"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Where PICO-8 is"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Choose program…"
+msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "How each console's games are drawn. In a game, Look in the game menu changes it live, so you can see the difference."
@@ -969,4 +1033,29 @@ msgstr "فارغة"
 #: crates/romp-app/ui/slots.slint
 msgid "No picture"
 msgstr "لا توجد صورة"
+
+#: crates/romp-app/ui/slots.slint
+msgid "Restore"
+msgstr ""
+
+#: crates/romp-app/ui/slots.slint
+msgid "Unpin"
+msgstr ""
+
+#: crates/romp-app/ui/slots.slint
+msgid "Pin"
+msgstr ""
+
+#: crates/romp-app/ui/slots.slint
+msgid "Current"
+msgstr ""
+
+#: crates/romp-app/ui/slots.slint
+#: crates/romp-app/ui/slots.slint
+msgid "Pinned"
+msgstr ""
+
+#: crates/romp-app/ui/slots.slint
+msgid "Not used"
+msgstr ""
 
