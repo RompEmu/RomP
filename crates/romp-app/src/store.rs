@@ -16,6 +16,7 @@ pub struct PlatformItem {
     pub count: i64,
     /// RomM's short name for the console and the others it goes by.
     pub aliases: Vec<String>,
+    pub release_year: Option<i32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -413,6 +414,14 @@ impl Store {
                  COMMIT;",
             )?;
         }
+        if version < 20 {
+            conn.execute_batch(
+                "BEGIN;
+                 ALTER TABLE platforms ADD COLUMN release_year INTEGER;
+                 PRAGMA user_version = 20;
+                 COMMIT;",
+            )?;
+        }
         Ok(Self { conn })
     }
 
@@ -488,8 +497,16 @@ impl Store {
             .expect("clear platforms");
         for p in platforms {
             tx.execute(
-                "INSERT INTO platforms (id, slug, name, category, aliases) VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![p.id, p.slug, p.display_name, p.category, aliases_json(p)],
+                "INSERT INTO platforms (id, slug, name, category, aliases, release_year)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![
+                    p.id,
+                    p.slug,
+                    p.display_name,
+                    p.category,
+                    aliases_json(p),
+                    p.first_release_year
+                ],
             )
             .expect("insert platform");
         }
@@ -614,7 +631,8 @@ impl Store {
             .conn
             .prepare(&format!(
                 "WITH {SHOWN}
-                 SELECT p.id, p.slug, p.name, SUM(s.entries), p.aliases FROM platforms p
+                 SELECT p.id, p.slug, p.name, SUM(s.entries), p.aliases, p.release_year
+                 FROM platforms p
                  JOIN (SELECT DISTINCT platform_id, card FROM games) g ON g.platform_id = p.id
                  JOIN shown s ON s.card = g.card
                  GROUP BY p.id HAVING SUM(s.entries) > 0 ORDER BY p.name COLLATE NOCASE",
@@ -627,6 +645,7 @@ impl Store {
                 name: r.get(2)?,
                 count: r.get(3)?,
                 aliases: json_column(r.get(4)?),
+                release_year: r.get(5)?,
             })
         })
         .expect("query")
@@ -1639,6 +1658,7 @@ mod tests {
                     name: "Game Boy".into(),
                     count: 1,
                     aliases: Vec::new(),
+                    release_year: None,
                 },
                 PlatformItem {
                     id: 1,
@@ -1646,6 +1666,7 @@ mod tests {
                     name: "SNES".into(),
                     count: 2,
                     aliases: Vec::new(),
+                    release_year: None,
                 }
             ]
         );
@@ -1789,6 +1810,7 @@ mod tests {
                 name: "SNES".into(),
                 count: 1,
                 aliases: Vec::new(),
+                release_year: None,
             }]
         );
     }
@@ -1928,6 +1950,52 @@ mod tests {
     }
 
     #[test]
+    fn platforms_carry_their_release_year() {
+        let mut s = Store::open_in_memory().unwrap();
+        s.replace_platforms(&[
+            Platform {
+                first_release_year: Some(1990),
+                ..platform(1, "SNES")
+            },
+            platform(2, "Game Boy"),
+        ]);
+        s.upsert_games(&[rom(5, 1, "Chrono Trigger", "t"), rom(6, 2, "Tetris", "t")]);
+        let years: Vec<_> = s
+            .platforms(false)
+            .into_iter()
+            .map(|p| (p.name, p.release_year))
+            .collect();
+        assert_eq!(
+            years,
+            [
+                ("Game Boy".to_string(), None),
+                ("SNES".to_string(), Some(1990))
+            ]
+        );
+    }
+
+    #[test]
+    fn a_version_19_database_gains_platform_release_years() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("v19.db");
+        {
+            let s = Store::open(&path).unwrap();
+            s.conn
+                .execute_batch(
+                    "ALTER TABLE platforms DROP COLUMN release_year; PRAGMA user_version = 19;",
+                )
+                .unwrap();
+        }
+        let mut s = Store::open(&path).unwrap();
+        s.replace_platforms(&[Platform {
+            first_release_year: Some(1990),
+            ..platform(1, "SNES")
+        }]);
+        s.upsert_games(&[rom(5, 1, "Chrono Trigger", "t")]);
+        assert_eq!(s.platforms(false)[0].release_year, Some(1990));
+    }
+
+    #[test]
     fn game_detail_carries_metadata_screenshots_and_category() {
         let mut s = Store::open_in_memory().unwrap();
         s.replace_platforms(&[Platform {
@@ -2004,6 +2072,7 @@ mod tests {
                 .execute_batch(
                     "DROP INDEX games_card; ALTER TABLE games DROP COLUMN card;
                      ALTER TABLE games DROP COLUMN fs_name; ALTER TABLE games DROP COLUMN picked;
+                     ALTER TABLE platforms DROP COLUMN release_year;
                      PRAGMA user_version = 12;",
                 )
                 .unwrap();
@@ -2025,6 +2094,7 @@ mod tests {
                     "DROP TABLE siblings; DROP INDEX games_card; ALTER TABLE games DROP COLUMN card;
                      ALTER TABLE games ADD COLUMN group_id INTEGER;
                      CREATE INDEX games_group ON games(group_id);
+                     ALTER TABLE platforms DROP COLUMN release_year;
                      PRAGMA user_version = 13;",
                 )
                 .unwrap();
@@ -2051,6 +2121,7 @@ mod tests {
                     "DROP INDEX games_card; ALTER TABLE games DROP COLUMN card;
                      ALTER TABLE games ADD COLUMN group_id INTEGER;
                      CREATE INDEX games_group ON games(group_id);
+                     ALTER TABLE platforms DROP COLUMN release_year;
                      PRAGMA user_version = 14;",
                 )
                 .unwrap();
@@ -2073,6 +2144,7 @@ mod tests {
                      CREATE TABLE in_game_save_sync (rom_id INTEGER PRIMARY KEY,
                        md5 TEXT NOT NULL, synced_at INTEGER NOT NULL);
                      INSERT INTO in_game_save_sync VALUES (5, 'abc', 100);
+                     ALTER TABLE platforms DROP COLUMN release_year;
                      PRAGMA user_version = 15;",
                 )
                 .unwrap();
@@ -2091,7 +2163,11 @@ mod tests {
         {
             let s = Store::open(&path).unwrap();
             s.set_file_choices(5, &[]);
-            s.conn.execute_batch("PRAGMA user_version = 16;").unwrap();
+            s.conn
+                .execute_batch(
+                    "ALTER TABLE platforms DROP COLUMN release_year; PRAGMA user_version = 16;",
+                )
+                .unwrap();
         }
         assert!(!Store::open(&path).unwrap().knows_file_choices(5));
     }
@@ -2187,7 +2263,10 @@ mod tests {
         {
             let s = Store::open(&path).unwrap();
             s.conn
-                .execute_batch("DROP TABLE channel_sync; PRAGMA user_version = 18;")
+                .execute_batch(
+                    "DROP TABLE channel_sync; ALTER TABLE platforms DROP COLUMN release_year;
+                     PRAGMA user_version = 18;",
+                )
                 .unwrap();
         }
         let mut s = Store::open(&path).unwrap();
@@ -2612,6 +2691,7 @@ mod tests {
                      ALTER TABLE games DROP COLUMN added_at; ALTER TABLE games DROP COLUMN last_played;
                      ALTER TABLE platforms DROP COLUMN category;
                      ALTER TABLE platforms DROP COLUMN aliases;
+                     ALTER TABLE platforms DROP COLUMN release_year;
                      ALTER TABLE games DROP COLUMN now_playing; ALTER TABLE games DROP COLUMN backlogged;
                      ALTER TABLE games DROP COLUMN progress;
                      DROP INDEX games_card; ALTER TABLE games DROP COLUMN card;

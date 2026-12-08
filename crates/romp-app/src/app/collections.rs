@@ -849,6 +849,7 @@ mod tests {
             name: name.into(),
             count: 1,
             aliases: Vec::new(),
+            release_year: None,
         }
     }
 
