@@ -1088,7 +1088,7 @@ impl Controller {
         let id = detail.id;
         let on_exit = move |code: Option<i32>, log: Vec<String>| {
             let _ = slint::invoke_from_event_loop(move || {
-                with_controller(|c| c.external_closed(id, pico8::NAME, code, log));
+                with_controller(|c| c.pico8_closed(id, code, log));
             });
         };
         match pico8::launch(exe, &config, on_exit) {
@@ -1233,6 +1233,18 @@ impl Controller {
                 tr!("Could not start {name}: {e}", name = "RPCS3", e),
             ),
         }
+    }
+
+    fn pico8_closed(&self, id: i64, code: Option<i32>, log: Vec<String>) {
+        // macOS kills a downloaded program it has not been told to trust before it says a word.
+        if cfg!(target_os = "macos") && code.is_none() && log.is_empty() {
+            self.game_closed(None, None, false);
+            return self.game_status(
+                id,
+                tr!("macOS stopped PICO-8 from starting. Open PICO-8 once yourself, then try again."),
+            );
+        }
+        self.external_closed(id, pico8::NAME, code, log);
     }
 
     fn external_closed(&self, id: i64, name: &str, code: Option<i32>, log: Vec<String>) {
