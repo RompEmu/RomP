@@ -986,7 +986,7 @@ msgstr ""
 msgid "Widescreen"
 msgstr ""
 
-#: crates/romp-app/src/console_settings.rs
+#: crates/romp-app/src/console_settings.rs crates/romp-app/src/looks.rs
 msgid "On"
 msgstr ""
 
@@ -1303,7 +1303,23 @@ msgid "Smooth"
 msgstr ""
 
 #: crates/romp-app/src/looks.rs
+msgid "Smoothed pixel art"
+msgstr ""
+
+#: crates/romp-app/src/looks.rs
+msgid "Sharpened 3D"
+msgstr ""
+
+#: crates/romp-app/src/looks.rs
+msgid "VHS tape"
+msgstr ""
+
+#: crates/romp-app/src/looks.rs
 msgid "Handheld screen"
+msgstr ""
+
+#: crates/romp-app/src/looks.rs
+msgid "Vector glow"
 msgstr ""
 
 #: crates/romp-app/src/looks.rs
@@ -1355,11 +1371,23 @@ msgid "Blend"
 msgstr ""
 
 #: crates/romp-app/src/looks.rs
+msgid "Clean"
+msgstr ""
+
+#: crates/romp-app/src/looks.rs
+msgid "Composite"
+msgstr ""
+
+#: crates/romp-app/src/looks.rs
 msgid "Style"
 msgstr ""
 
 #: crates/romp-app/src/looks.rs
 msgid "Screen"
+msgstr ""
+
+#: crates/romp-app/src/looks.rs
+msgid "Signal"
 msgstr ""
 
 #: crates/romp-app/src/looks.rs
@@ -1380,6 +1408,10 @@ msgstr ""
 
 #: crates/romp-app/src/looks.rs
 msgid "Colours"
+msgstr ""
+
+#: crates/romp-app/src/looks.rs
+msgid "Ghosting"
 msgstr ""
 
 #: crates/romp-app/src/looks.rs
