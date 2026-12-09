@@ -1,0 +1,39 @@
+name: Test the AppImage
+
+on:
+  pull_request:
+    paths:
+      - Makefile
+      - packaging/linux/**
+      - .github/smoke/**
+      - .github/workflows/build.yml
+      - .github/workflows/smoke*.yml
+      - .github/workflows/packaging-pr.yml
+      - .github/workflows/nightly.yml
+      - .github/workflows/release.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packaging-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      version: smoke
+      appimage_only: true
+
+  smoke:
+    needs: build
+    uses: ./.github/workflows/smoke-package.yml
+    with:
+      name: Linux AppImage
+      os: ubuntu-latest
+      container: ubuntu:22.04
+      package: appimage
+      cores: linux/x86_64
+      library: so
+      one_game: true

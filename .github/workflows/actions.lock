@@ -15,6 +15,7 @@ workflows:
         - 'taiki-e/install-action@v2.90.11'
     '.github/workflows/nightly.yml':
         - 'actions/download-artifact@v8.0.2'
+    '.github/workflows/packaging-pr.yml': []
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'
