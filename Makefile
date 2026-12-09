@@ -65,7 +65,7 @@ $(call checksum,$(MACOS_ZIP))
 endef
 
 .PHONY: build app appimage packages glibc-check dist dist-macos dist-linux dist-windows clean
-.PHONY: check fmt-check clippy test deny typos workflows translation-tools translations translations-check pseudo release-notes update-rcheevos
+.PHONY: check file-sizes fmt-check clippy test deny typos workflows translation-tools translations translations-check pseudo release-notes update-rcheevos
 
 build:
 	cargo build --release --locked
@@ -187,7 +187,12 @@ dist-windows: build
 clean:
 	rm -rf $(DIST)
 
-check: fmt-check clippy test deny typos workflows translations-check
+check: file-sizes fmt-check clippy test deny typos workflows translations-check
+
+file-sizes: SHELL := bash
+file-sizes:
+	@set -o pipefail; git ls-files --format='%(objectsize) %(path)' | \
+		awk '$$1 > 5 * 1024 * 1024 { print "File exceeds 5 MiB (bytes and path): " $$0; failed = 1 } END { exit failed }'
 
 TRANSLATIONS := crates/romp-app/translations
 SLINT_TR := slint-tr-extractor@1.18.1

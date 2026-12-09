@@ -33,6 +33,8 @@ RomP is a Rust workspace under `crates/`:
 
 `make check` runs the same checks as CI: formatting, Clippy, tests, [cargo-deny](https://github.com/EmbarkStudios/cargo-deny), [typos](https://github.com/crate-ci/typos), [actionlint](https://github.com/rhysd/actionlint) and [zizmor](https://github.com/zizmorcore/zizmor).
 
+`make file-sizes` checks the staged size of every tracked file. The limit is 5 MiB per file to catch accidental additions such as game images and release archives. It also runs as part of `make check`.
+
 Text the app shows goes through the translation templates. When you add or change any, run `make translations` and include the updated templates, or `make check` fails.
 
 ## Trying a change

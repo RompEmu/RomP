@@ -24,6 +24,8 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - name: Check tracked file sizes
+        run: make file-sizes
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: stable
