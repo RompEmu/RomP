@@ -1,25 +1,14 @@
 name: Smoke test
 
 # Plays a game in each packaged build. Release runs it on the packages it built, before
-# publishing, and Nightly beside publishing; running it by hand builds the packages first.
+# publishing, and Nightly beside publishing.
 on:
   workflow_call:
-  workflow_dispatch:
 
 permissions: {}
 
 jobs:
-  build:
-    if: github.event_name == 'workflow_dispatch'
-    uses: ./.github/workflows/build.yml
-    permissions:
-      contents: read
-    with:
-      version: smoke
-
   smoke:
-    needs: build
-    if: ${{ !cancelled() && needs.build.result != 'failure' }}
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
