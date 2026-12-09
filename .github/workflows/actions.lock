@@ -18,10 +18,12 @@ workflows:
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'
-    '.github/workflows/smoke.yml':
+    '.github/workflows/smoke-manual.yml': []
+    '.github/workflows/smoke-package.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'
         - 'actions/upload-artifact@v7.0.2'
+    '.github/workflows/smoke.yml': []
     '.github/workflows/translations.yml':
         - 'actions/checkout@v7.0.1'
         - 'crowdin/github-action@v3.6.1'

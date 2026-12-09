@@ -6,6 +6,9 @@ on:
       version:
         required: true
         type: string
+      appimage_only:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       version:
@@ -21,19 +24,13 @@ env:
 
 jobs:
   build:
-    name: ${{ matrix.name }}
+    name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: macOS
-            os: macos-latest
-          # The oldest supported Ubuntu LTS, so the Linux build runs on it and everything newer.
-          - name: Linux
-            os: ubuntu-22.04
-          - name: Windows
-            os: windows-latest
+        # Build Linux packages on the oldest supported Ubuntu LTS.
+        os: ${{ fromJSON(inputs.appimage_only && '["ubuntu-22.04"]' || '["macos-latest","ubuntu-22.04","windows-latest"]') }}
     defaults:
       run:
         shell: bash
@@ -58,8 +55,9 @@ jobs:
       - name: Install Make
         if: runner.os == 'Windows'
         run: choco install make --no-progress -y
-      - run: make dist VERSION="$VERSION"
+      - run: make "$TARGET" VERSION="$VERSION"
         env:
+          TARGET: ${{ inputs.appimage_only && 'appimage' || 'dist' }}
           VERSION: ${{ inputs.version }}
           APPIMAGE_EXTRACT_AND_RUN: 1
       - name: Check the glibc the Linux build needs
