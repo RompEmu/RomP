@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
 "Report-Msgid-Bugs-To: \n"
-"PO-Revision-Date: 2026-12-08 18:53\n"
+"PO-Revision-Date: 2026-12-09 17:54\n"
 "Last-Translator: \n"
 "Language-Team: Portuguese, Brazilian\n"
 "Language: pt_BR\n"
@@ -154,11 +154,11 @@ msgstr "O RomP ainda não consegue rodar jogos de {}."
 
 #: crates/romp-app/src/app/game.rs
 msgid "This is a physical copy: your server has no file to download."
-msgstr ""
+msgstr "Esta é uma cópia física: seu servidor não tem nenhum arquivo para baixar."
 
 #: crates/romp-app/src/app/game.rs
 msgid "This game's file is missing on your server."
-msgstr ""
+msgstr "O arquivo deste jogo está em falta no seu servidor."
 
 #: crates/romp-app/src/app/game.rs
 msgid "Another download is in progress."
@@ -186,7 +186,7 @@ msgstr "Um jogo já está em execução."
 
 #: crates/romp-app/src/app/game.rs
 msgid "RomP is updating. Play once it has restarted."
-msgstr ""
+msgstr "O RomP está atualizando. Jogue assim que ele reiniciar."
 
 #: crates/romp-app/src/app/game.rs crates/romp-app/src/app/history.rs
 msgid "Still syncing your saves. Try again in a moment."
@@ -194,7 +194,7 @@ msgstr "Ainda sincronizando seus saves. Tente novamente em instantes."
 
 #: crates/romp-app/src/app/game.rs
 msgid "RomP can't play PS Vita .pkg games. It plays them as a .zip or .vpk."
-msgstr ""
+msgstr "O RomP não consegue executar jogos .pkg de PS Vita. Ele os executa como .zip ou .vpk."
 
 #: crates/romp-app/src/app/game.rs
 msgid "Getting ready…"
@@ -230,7 +230,7 @@ msgstr "Instalando o software de sistema do PS3…"
 
 #: crates/romp-app/src/app/game.rs
 msgid "macOS stopped PICO-8 from starting. Open PICO-8 once yourself, then try again."
-msgstr ""
+msgstr "O macOS impediu o PICO-8 de iniciar. Abra o PICO-8 uma vez manualmente e tente novamente."
 
 #: crates/romp-app/src/app/game.rs crates/romp-app/src/app/history.rs crates/romp-app/src/app/settings.rs crates/romp-app/src/app/slots.rs
 msgid "Close the running game first."
@@ -254,31 +254,31 @@ msgstr "Os gráficos Vulkan de {name} pararam de funcionar, então agora ele usa
 
 #: crates/romp-app/src/app/game.rs
 msgid "Updating {name}…"
-msgstr ""
+msgstr "Atualizando {name}…"
 
 #: crates/romp-app/src/app/history.rs
 msgid "No earlier saves yet."
-msgstr ""
+msgstr "Ainda não há saves anteriores."
 
 #: crates/romp-app/src/app/history.rs
 msgid "Save history needs RomM 5.5 or newer."
-msgstr ""
+msgstr "O histórico de saves exige o RomM 5.5 ou superior."
 
 #: crates/romp-app/src/app/history.rs
 msgid "Connect to your server to see this game's save history."
-msgstr ""
+msgstr "Conecte-se ao seu servidor para ver o histórico de saves deste jogo."
 
 #: crates/romp-app/src/app/history.rs
 msgid "Couldn't load this game's save history."
-msgstr ""
+msgstr "Não foi possível carregar o histórico de saves deste jogo."
 
 #: crates/romp-app/src/app/history.rs
 msgid "The save on RomM was made in hardcore mode, so earlier saves can't be brought back here."
-msgstr ""
+msgstr "O save no RomM foi feito no modo hardcore, então saves anteriores não podem ser restaurados aqui."
 
 #: crates/romp-app/src/app/history.rs
 msgid "Went back to the earlier save. What was here before is kept as a backup."
-msgstr ""
+msgstr "Voltou para o save anterior. O que estava aqui antes foi mantido como backup."
 
 #: crates/romp-app/src/app/history.rs crates/romp-app/src/app/save_sync.rs
 msgid "The save here and the one on RomM differ. You'll be asked which to keep next time you play."
@@ -286,35 +286,35 @@ msgstr "O save daqui e o do RomM são diferentes. Você vai escolher qual manter
 
 #: crates/romp-app/src/app/history.rs
 msgid "Couldn't go back to that save: {e}."
-msgstr ""
+msgstr "Não foi possível voltar para esse save: {e}."
 
 #: crates/romp-app/src/app/history.rs
 msgid "The save on RomM changed. Try again."
-msgstr ""
+msgstr "O save em RomM foi alterado. Tente novamente."
 
 #: crates/romp-app/src/app/history.rs
 msgid "This game's history on RomM has changed. Choose the save again."
-msgstr ""
+msgstr "O histórico deste jogo no RomM mudou. Escolha o save novamente."
 
 #: crates/romp-app/src/app/history.rs
 msgid "RomM no longer has all of that save."
-msgstr ""
+msgstr "O RomM não tem mais esse save."
 
 #: crates/romp-app/src/app/history.rs
 msgid "Connect to your server to go back to an earlier save."
-msgstr ""
+msgstr "Conecte-se ao seu servidor para voltar para um save anterior."
 
 #: crates/romp-app/src/app/history.rs
 msgid "RomM went back to that save, but it couldn't be brought here: {e}. The next sync tries again."
-msgstr ""
+msgstr "O RomM voltou para esse save, mas não foi possível trazê-lo para cá: {e}. A próxima sincronização tentará novamente."
 
 #: crates/romp-app/src/app/history.rs
 msgid "Going back to the earlier save…"
-msgstr ""
+msgstr "Voltando para o save anterior…"
 
 #: crates/romp-app/src/app/history.rs
 msgid "Couldn't change the pin: {e}."
-msgstr ""
+msgstr "Não foi possível alterar a fixação: {e}"
 
 #: crates/romp-app/src/installs.rs
 msgid "{n} more waiting"
@@ -420,11 +420,11 @@ msgstr "Não foi possível atualizar o status do jogo: {e}."
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "This save can't be read by this emulator"
-msgstr ""
+msgstr "Este save não pode ser lido por este emulador"
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "{} games"
-msgstr ""
+msgstr "{} jogos"
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "unknown"
@@ -436,11 +436,11 @@ msgstr "Este computador: {0}. Servidor: {1}. O que você não escolher fica guar
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "This computer: {0}. Server: {1}. The one you don't choose stays in this game's history."
-msgstr ""
+msgstr "Este computador: {0}. Servidor: {1}. O que você não escolher permanece no histórico deste jogo."
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "The save on the server was made in hardcore mode. {0}"
-msgstr ""
+msgstr "O save no servidor foi feito no modo hardcore. {0}"
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "In-game save and save states synced."
@@ -572,7 +572,7 @@ msgstr "Esta pasta não parece ser a biblioteca do RomM: ela não tem uma pasta 
 
 #: crates/romp-app/src/app/settings.rs
 msgid "RomP can't find PICO-8 there. Until it can, PICO-8 games play in FAKE-08."
-msgstr ""
+msgstr "O RomP não encontrou o PICO-8 nesse local. Até conseguir, os jogos de PICO-8 rodam no FAKE-08."
 
 #: crates/romp-app/src/app/settings.rs
 msgid "No game was played in RomP’s last five launches."
@@ -784,15 +784,15 @@ msgstr "Não foi possível criar a coleção: {e}."
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Couldn't get your save from RomM"
-msgstr ""
+msgstr "Não foi possível obter seu save do RomM"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Play with the save on this computer? It may be older than the one on RomM."
-msgstr ""
+msgstr "Jogar com o save deste computador? Ele pode ser mais antigo que o do RomM."
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Play"
-msgstr ""
+msgstr "Jogar"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "New collection"
@@ -828,15 +828,15 @@ msgstr "O estado salvo é removido deste computador e do seu servidor RomM. Um b
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Go back to this save?"
-msgstr ""
+msgstr "Voltar para este save?"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "What is here now is kept as a backup."
-msgstr ""
+msgstr "O que está aqui agora é mantido como backup."
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Restore"
-msgstr ""
+msgstr "Restaurar"
 
 #: crates/romp-app/src/app/collections.rs
 msgid "Couldn't rename \"{0}\": {1}."
@@ -852,7 +852,7 @@ msgstr "Este jogo não está na biblioteca do RomP."
 
 #: crates/romp-app/src/app/installs.rs
 msgid "Your server has no file for this game."
-msgstr ""
+msgstr "Seu servidor não tem nenhum arquivo para este jogo."
 
 #: crates/romp-app/src/app/installs.rs
 msgid "A game"
@@ -932,7 +932,7 @@ msgstr "Não foi possível excluir o estado salvo: {}."
 
 #: crates/romp-app/src/app/updates.rs
 msgid "Couldn't update RomP: {e}"
-msgstr ""
+msgstr "Não foi possível atualizar o RomP: {e}"
 
 #: crates/romp-app/src/app/whats_new.rs
 msgid "New"
@@ -960,7 +960,7 @@ msgstr "Este jogo precisa de arquivos de BIOS que o seu servidor não tem: {}. A
 
 #: crates/romp-app/src/channels.rs
 msgid "This computer"
-msgstr ""
+msgstr "Este computador"
 
 #: crates/romp-app/src/console_settings.rs
 msgid "Emulator core"
@@ -1164,19 +1164,19 @@ msgstr "{d} de {month} de {y}"
 
 #: crates/romp-app/src/details.rs
 msgid "Today {time}"
-msgstr ""
+msgstr "Hoje {time}"
 
 #: crates/romp-app/src/details.rs
 msgid "Yesterday {time}"
-msgstr ""
+msgstr "Ontem {time}"
 
 #: crates/romp-app/src/details.rs
 msgid "{d} {month} {time}"
-msgstr ""
+msgstr "{d} de {month} de {time}"
 
 #: crates/romp-app/src/details.rs
 msgid "{d} {month} {y} {time}"
-msgstr ""
+msgstr "{d} de {month} de {y} {time}"
 
 #: crates/romp-app/src/details.rs
 msgid "1 player"
@@ -1324,15 +1324,15 @@ msgstr "Suave"
 
 #: crates/romp-app/src/looks.rs
 msgid "Smoothed pixel art"
-msgstr ""
+msgstr "Pixel art suavizado"
 
 #: crates/romp-app/src/looks.rs
 msgid "Sharpened 3D"
-msgstr ""
+msgstr "3D nítido"
 
 #: crates/romp-app/src/looks.rs
 msgid "VHS tape"
-msgstr ""
+msgstr "Fita VHS"
 
 #: crates/romp-app/src/looks.rs
 msgid "Handheld screen"
@@ -1340,7 +1340,7 @@ msgstr "Tela de portátil"
 
 #: crates/romp-app/src/looks.rs
 msgid "Vector glow"
-msgstr ""
+msgstr "Brilho vetorial"
 
 #: crates/romp-app/src/looks.rs
 msgid "TV"
@@ -1392,11 +1392,11 @@ msgstr "Mesclar"
 
 #: crates/romp-app/src/looks.rs
 msgid "Clean"
-msgstr ""
+msgstr "Limpo"
 
 #: crates/romp-app/src/looks.rs
 msgid "Composite"
-msgstr ""
+msgstr "Composto"
 
 #: crates/romp-app/src/looks.rs
 msgid "Style"
@@ -1408,7 +1408,7 @@ msgstr "Tela"
 
 #: crates/romp-app/src/looks.rs
 msgid "Signal"
-msgstr ""
+msgstr "Sinal"
 
 #: crates/romp-app/src/looks.rs
 msgid "Curvature"
@@ -1432,7 +1432,7 @@ msgstr "Cores"
 
 #: crates/romp-app/src/looks.rs
 msgid "Ghosting"
-msgstr ""
+msgstr "Efeito fantasma"
 
 #: crates/romp-app/src/looks.rs
 msgid "Dithering"
@@ -1612,7 +1612,7 @@ msgstr "Seu teclado vai para o jogo. Pressione {key} para abrir o menu."
 
 #: crates/romp-app/src/play.rs
 msgid "Unpacking the disc… {percent}%"
-msgstr ""
+msgstr "Descompactando o disco… {percent}%"
 
 #: crates/romp-app/src/play.rs
 msgid "Saved to slot {slot}"
@@ -1718,35 +1718,35 @@ msgstr "outro emulador"
 
 #: crates/romp-app/src/self_update.rs
 msgid "This version has no download for this computer"
-msgstr ""
+msgstr "Esta versão não tem download para este computador"
 
 #: crates/romp-app/src/self_update.rs
 msgid "GitHub has no checksum for this download"
-msgstr ""
+msgstr "O GitHub não tem checksum para este download"
 
 #: crates/romp-app/src/self_update.rs
 msgid "The download did not match its checksum"
-msgstr ""
+msgstr "O download não correspondeu ao seu checksum"
 
 #: crates/romp-app/src/self_update.rs
 msgid "Could not unpack the update ({e})"
-msgstr ""
+msgstr "Não foi possível descompactar a atualização ({e})"
 
 #: crates/romp-app/src/self_update.rs
 msgid "The update did not contain RomP"
-msgstr ""
+msgstr "A atualização não continha o RomP"
 
 #: crates/romp-app/src/self_update.rs
 msgid "Could not put the update in place ({e})"
-msgstr ""
+msgstr "Não foi possível aplicar a atualização ({e})"
 
 #: crates/romp-app/src/self_update.rs
 msgid "The update isn't signed by RomP's developer"
-msgstr ""
+msgstr "A atualização não está assinada pelo desenvolvedor do RomP"
 
 #: crates/romp-app/src/self_update.rs
 msgid "Could not download the update ({e})"
-msgstr ""
+msgstr "Não foi possível baixar a atualização ({e})"
 
 #: crates/romp-app/src/storage.rs
 msgid "Saves and states"
@@ -1766,7 +1766,7 @@ msgstr "Imagens"
 
 #: crates/romp-app/src/storage.rs
 msgid "Unpacked discs"
-msgstr ""
+msgstr "Discos descompactados"
 
 #: crates/romp-app/src/xemu.rs
 msgid "Could not reach GitHub to download the Xbox hard disk"

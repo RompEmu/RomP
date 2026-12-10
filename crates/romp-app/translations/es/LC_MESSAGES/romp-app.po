@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
-"PO-Revision-Date: 2026-12-08 18:53\n"
+"PO-Revision-Date: 2026-12-09 17:54\n"
 "Last-Translator: \n"
 "Language-Team: Spanish\n"
 "Language: es_ES\n"
@@ -261,11 +261,11 @@ msgstr "Actualizar biblioteca"
 
 #: crates/romp-app/ui/app.slint
 msgid "Downloading RomP {}… {}%"
-msgstr ""
+msgstr "Descargando RomP {}… {}%"
 
 #: crates/romp-app/ui/app.slint
 msgid "Installing RomP {}…"
-msgstr ""
+msgstr "Instalando RomP {}…"
 
 #: crates/romp-app/ui/app.slint
 msgid "RomP {} is available. Run “brew upgrade romp” to update."
@@ -273,11 +273,11 @@ msgstr "RomP {} está disponible. Ejecuta \"brew upgrade romp\" para actualizar.
 
 #: crates/romp-app/ui/app.slint
 msgid "RomP {} is available. Close the game to update."
-msgstr ""
+msgstr "RomP {} está disponible. Cierra el juego para actualizar."
 
 #: crates/romp-app/ui/app.slint
 msgid "RomP {} is available. Update now?"
-msgstr ""
+msgstr "RomP {} está disponible. ¿Actualizar ahora?"
 
 #: crates/romp-app/ui/app.slint
 msgid "RomP {} is available."
@@ -285,7 +285,7 @@ msgstr "RomP {} está disponible."
 
 #: crates/romp-app/ui/app.slint
 msgid "Update"
-msgstr ""
+msgstr "Actualizar"
 
 #: crates/romp-app/ui/app.slint
 msgid "Download"
@@ -399,7 +399,7 @@ msgstr "Borrar"
 
 #: crates/romp-app/ui/app.slint
 msgid "History"
-msgstr ""
+msgstr "Historial"
 
 #: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
 msgid "Achievements"
@@ -467,7 +467,7 @@ msgstr "Presiona F11 en una partida para cambiar en cualquier momento."
 
 #: crates/romp-app/ui/app.slint
 msgid "Keep unpacked discs"
-msgstr ""
+msgstr "Mantener discos desempacados"
 
 #: crates/romp-app/ui/app.slint
 msgid "Disc games kept in a zip or .7z start faster after the first time. An unpacked disc takes as much room as the disc itself."
@@ -515,7 +515,7 @@ msgstr "Oscuro"
 
 #: crates/romp-app/ui/app.slint
 msgid "Console order"
-msgstr ""
+msgstr "Orden de consolas"
 
 #: crates/romp-app/ui/app.slint
 msgid "The order of consoles in the sidebar. Release years come from RomM 5.5 or newer; a console with no year comes last."
@@ -523,15 +523,15 @@ msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "By name"
-msgstr ""
+msgstr "Por nombre"
 
 #: crates/romp-app/ui/app.slint
 msgid "Oldest first"
-msgstr ""
+msgstr "Más antiguos primero"
 
 #: crates/romp-app/ui/app.slint
 msgid "Newest first"
-msgstr ""
+msgstr "Más nuevos primero"
 
 #: crates/romp-app/ui/app.slint
 msgid "Check for updates"
@@ -732,15 +732,15 @@ msgstr "Ninguno de los emuladores de este equipo tiene ajustes todavía."
 
 #: crates/romp-app/ui/app.slint
 msgid "PICO-8"
-msgstr ""
+msgstr "PICO-8"
 
 #: crates/romp-app/ui/app.slint
 msgid "Emulator"
-msgstr ""
+msgstr "Emulador"
 
 #: crates/romp-app/ui/app.slint
 msgid "PICO-8 opens in a window of its own. Leave it with Ctrl+Q, or Alt+F4 on Windows."
-msgstr ""
+msgstr "PICO-8 se abre en una ventana propia, puedes salir con Ctrl+Q, o Alt+F4 en Windows."
 
 #: crates/romp-app/ui/app.slint
 msgid "To play in PICO-8 itself, say where your copy is below."
@@ -752,15 +752,15 @@ msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "Not found"
-msgstr ""
+msgstr "No encontrado"
 
 #: crates/romp-app/ui/app.slint
 msgid "Where PICO-8 is"
-msgstr ""
+msgstr "Donde se ubica PICO-8"
 
 #: crates/romp-app/ui/app.slint
 msgid "Choose program…"
-msgstr ""
+msgstr "Elegir programa..."
 
 #: crates/romp-app/ui/app.slint
 msgid "How each console's games are drawn. In a game, Look in the game menu changes it live, so you can see the difference."
@@ -804,15 +804,15 @@ msgstr "Hecho"
 
 #: crates/romp-app/ui/app.slint
 msgid "Syncing saves…"
-msgstr ""
+msgstr "Sincronizando guardados…"
 
 #: crates/romp-app/ui/app.slint
 msgid "RomP quits when it's done."
-msgstr ""
+msgstr "RomP se cierra cuando termina."
 
 #: crates/romp-app/ui/app.slint
 msgid "Quit now"
-msgstr ""
+msgstr "Salir ahora"
 
 #: crates/romp-app/ui/app.slint
 msgid "What’s new in RomP {}"
@@ -1028,26 +1028,26 @@ msgstr "Sin imagen"
 
 #: crates/romp-app/ui/slots.slint
 msgid "Restore"
-msgstr ""
+msgstr "Restaurar"
 
 #: crates/romp-app/ui/slots.slint
 msgid "Unpin"
-msgstr ""
+msgstr "Desanclar"
 
 #: crates/romp-app/ui/slots.slint
 msgid "Pin"
-msgstr ""
+msgstr "Anclar"
 
 #: crates/romp-app/ui/slots.slint
 msgid "Current"
-msgstr ""
+msgstr "Actual"
 
 #: crates/romp-app/ui/slots.slint
 #: crates/romp-app/ui/slots.slint
 msgid "Pinned"
-msgstr ""
+msgstr "Fijado"
 
 #: crates/romp-app/ui/slots.slint
 msgid "Not used"
-msgstr ""
+msgstr "Sin usar"
 
