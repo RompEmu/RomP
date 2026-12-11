@@ -113,6 +113,15 @@ component ToolbarChoice inherits IconButton {
     border-color: Theme.accent-text;
 }
 
+component ToolbarDivider inherits Rectangle {
+    width: 9px;
+    Rectangle {
+        width: 1px;
+        height: 20px;
+        background: Theme.border;
+    }
+}
+
 // The inbox button, with how many notifications are unread.
 component BellButton inherits Rectangle {
     in property <int> unread;
@@ -1419,14 +1428,7 @@ component Library inherits Rectangle {
                                         root.players-changed(i);
                                     }
                                 }
-                                Rectangle {
-                                    width: 9px;
-                                    Rectangle {
-                                        width: 1px;
-                                        height: 20px;
-                                        background: Theme.border;
-                                    }
-                                }
+                                ToolbarDivider {}
                                 for choice[i] in [
                                     { icon: @image-url("icons/sort-name.svg"), tip: @tr("Sort by name (A–Z)") },
                                     { icon: @image-url("icons/date-added.svg"), tip: @tr("Sort by date added (newest first)") },
@@ -1443,6 +1445,7 @@ component Library inherits Rectangle {
                                         }
                                     }
                                 }
+                                ToolbarDivider {}
                                 ToolbarChoice {
                                     icon: @image-url("icons/downloaded.svg");
                                     selected: root.downloaded-only;
