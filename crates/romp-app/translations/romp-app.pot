@@ -117,7 +117,6 @@ msgid "Try again"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
-#: crates/romp-app/ui/app.slint
 msgid "Downloaded"
 msgstr ""
 
@@ -268,6 +267,18 @@ msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "Recently played games are always sorted by last played"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Only downloaded games are available offline"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Show all games"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Show only downloaded games"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint

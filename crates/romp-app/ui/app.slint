@@ -1442,13 +1442,17 @@ component Library inherits Rectangle {
                                         }
                                     }
                                 }
+                                ToolbarChoice {
+                                    icon: @image-url("icons/downloaded.svg");
+                                    selected: root.downloaded-only;
+                                    enabled: !root.offline;
+                                    tooltip: root.offline ? @tr("Only downloaded games are available offline")
+                                        : root.downloaded-only ? @tr("Show all games") : @tr("Show only downloaded games");
+                                    clicked => {
+                                        if self.enabled { root.downloaded-only-toggled(!root.downloaded-only); }
+                                    }
+                                }
                             }
-                        }
-                        Switch {
-                            text: @tr("Downloaded");
-                            checked <=> root.downloaded-only;
-                            enabled: !root.offline;
-                            toggled => { root.downloaded-only-toggled(self.checked); }
                         }
                         VerticalLayout {
                             alignment: center;
