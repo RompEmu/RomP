@@ -255,15 +255,19 @@ msgid "Show games for at least 4 players"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
-msgid "Name"
+msgid "Sort by name (A–Z)"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
-msgid "Date added"
+msgid "Sort by date added (newest first)"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
-msgid "Last played"
+msgid "Sort by last played (most recent first)"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Recently played games are always sorted by last played"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint

@@ -1307,6 +1307,7 @@ component Library inherits Rectangle {
                     padding-bottom: 8px;
                     spacing: 12px;
                     Row {
+                        flex-wrap: wrap;
                         vertical-stretch: 0;
                         spacing: 12px;
                         VerticalLayout {
@@ -1417,16 +1418,30 @@ component Library inherits Rectangle {
                                         root.players-changed(i);
                                     }
                                 }
-                            }
-                        }
-                        VerticalLayout {
-                            alignment: center;
-                            ComboBox {
-                                width: 180px;
-                                model: [@tr("Name"), @tr("Date added"), @tr("Last played")];
-                                current-index <=> root.sort-index;
-                                enabled: root.selected-key != "recent";
-                                selected => { root.sort-changed(self.current-index); }
+                                Rectangle {
+                                    width: 9px;
+                                    Rectangle {
+                                        width: 1px;
+                                        height: 20px;
+                                        background: Theme.border;
+                                    }
+                                }
+                                for choice[i] in [
+                                    { icon: @image-url("icons/sort-name.svg"), tip: @tr("Sort by name (A–Z)") },
+                                    { icon: @image-url("icons/date-added.svg"), tip: @tr("Sort by date added (newest first)") },
+                                    { icon: @image-url("icons/recent.svg"), tip: @tr("Sort by last played (most recent first)") },
+                                ]: ToolbarChoice {
+                                    icon: choice.icon;
+                                    enabled: root.selected-key != "recent";
+                                    tooltip: self.enabled ? choice.tip : @tr("Recently played games are always sorted by last played");
+                                    selected: self.enabled ? root.sort-index == i : i == 2;
+                                    clicked => {
+                                        if self.enabled {
+                                            root.sort-index = i;
+                                            root.sort-changed(i);
+                                        }
+                                    }
+                                }
                             }
                         }
                         Switch {
