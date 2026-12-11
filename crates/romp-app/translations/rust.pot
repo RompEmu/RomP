@@ -188,7 +188,7 @@ msgstr ""
 msgid "RomP is updating. Play once it has restarted."
 msgstr ""
 
-#: crates/romp-app/src/app/game.rs crates/romp-app/src/app/history.rs
+#: crates/romp-app/src/app/game.rs crates/romp-app/src/app/history.rs crates/romp-app/src/app/playthroughs.rs
 msgid "Still syncing your saves. Try again in a moment."
 msgstr ""
 
@@ -232,10 +232,6 @@ msgstr ""
 msgid "macOS stopped PICO-8 from starting. Open PICO-8 once yourself, then try again."
 msgstr ""
 
-#: crates/romp-app/src/app/game.rs crates/romp-app/src/app/history.rs crates/romp-app/src/app/settings.rs crates/romp-app/src/app/slots.rs
-msgid "Close the running game first."
-msgstr ""
-
 #: crates/romp-app/src/app/game.rs
 msgid "You're offline, so this version doesn't become your main one."
 msgstr ""
@@ -250,6 +246,10 @@ msgstr ""
 
 #: crates/romp-app/src/app/game.rs
 msgid "{name}'s Vulkan graphics stopped working, so it now uses OpenGL. You can change it back under Graphics in the Consoles part of Settings."
+msgstr ""
+
+#: crates/romp-app/src/app/game.rs crates/romp-app/src/app/history.rs crates/romp-app/src/app/playthroughs.rs crates/romp-app/src/app/settings.rs crates/romp-app/src/app/slots.rs
+msgid "Close the running game first."
 msgstr ""
 
 #: crates/romp-app/src/app/game.rs
@@ -416,6 +416,22 @@ msgstr ""
 
 #: crates/romp-app/src/app/play_status.rs
 msgid "Couldn't update the game's status: {e}."
+msgstr ""
+
+#: crates/romp-app/src/app/playthroughs.rs
+msgid "Default playthrough"
+msgstr ""
+
+#: crates/romp-app/src/app/playthroughs.rs
+msgid "Unavailable playthrough"
+msgstr ""
+
+#: crates/romp-app/src/app/playthroughs.rs
+msgid "Choose a different playthrough name."
+msgstr ""
+
+#: crates/romp-app/src/app/playthroughs.rs
+msgid "Couldn't create the playthrough: {e}."
 msgstr ""
 
 #: crates/romp-app/src/app/save_sync.rs
@@ -960,6 +976,10 @@ msgstr ""
 
 #: crates/romp-app/src/bios.rs
 msgid "This game needs BIOS files your server doesn't have: {}. Add them to this platform's firmware in RomM."
+msgstr ""
+
+#: crates/romp-app/src/channels.rs
+msgid "This playthrough is no longer available on RomM."
 msgstr ""
 
 #: crates/romp-app/src/channels.rs

@@ -33,6 +33,7 @@ pub(super) struct GameState {
     pub(super) shots: Rc<VecModel<Shot>>,
     similar: Rc<VecModel<GameCard>>,
     versions: Vec<i64>,
+    pub(super) playthroughs: Option<super::playthroughs::Choices>,
 }
 
 fn load_image(path: &Path) -> Option<Image> {
@@ -217,6 +218,7 @@ impl Controller {
             shots: shots.clone(),
             similar: similar.clone(),
             versions: Vec::new(),
+            playthroughs: None,
         });
         self.refresh_game_page(true);
         if let Some(ui) = self.ui() {
@@ -1336,8 +1338,9 @@ impl Controller {
         let Some(detail) = self.current_game() else {
             return;
         };
-        if self.running.borrow().is_some() || self.preparing.get() {
-            return self.game_status(detail.id, tr!("Close the running game first."));
+        if !self.can_switch_saves(detail.id) {
+            self.refresh_file_controls(detail.id);
+            return;
         }
         let Some(file) = self
             .shared

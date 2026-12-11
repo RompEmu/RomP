@@ -144,6 +144,19 @@ impl Client {
         .await
     }
 
+    pub async fn create_channel(&self, file: i64, label: &str) -> Result<Channel, Error> {
+        let response = self
+            .send(
+                self.request(reqwest::Method::POST, "/api/channels")
+                    .json(&serde_json::json!({"rom_file_id": file, "label": label})),
+            )
+            .await?;
+        response
+            .json()
+            .await
+            .map_err(|e| Error::Decode(e.to_string()))
+    }
+
     /// The newest `limit` snapshots of a channel; RomM serves at most 100 a page.
     pub async fn snapshots(&self, channel_id: &str, limit: u32) -> Result<Vec<Snapshot>, Error> {
         self.get_json(

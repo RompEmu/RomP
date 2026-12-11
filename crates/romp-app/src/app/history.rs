@@ -18,7 +18,7 @@ pub(super) enum History {
     /// Nothing: the game does not sync, or this device is not paired.
     Hidden,
     /// With whether the channel's current is hardcore, which nothing may be brought back over.
-    Rows(Vec<HistoryRow>, bool),
+    Rows(Vec<HistoryRow>, bool, Option<super::playthroughs::Choices>),
     NeedsNewer,
     Offline,
     Failed,
@@ -28,8 +28,8 @@ impl History {
     pub(super) fn note(&self) -> String {
         match self {
             History::Hidden => String::new(),
-            History::Rows(_, true) => hardcore_text(),
-            History::Rows(rows, false) if rows.is_empty() => tr!("No earlier saves yet."),
+            History::Rows(_, true, _) => hardcore_text(),
+            History::Rows(rows, false, _) if rows.is_empty() => tr!("No earlier saves yet."),
             History::Rows(..) => String::new(),
             History::NeedsNewer => tr!("Save history needs RomM 5.5 or newer."),
             History::Offline => tr!("Connect to your server to see this game's save history."),
@@ -82,11 +82,12 @@ async fn listed_rows(
 ) -> Result<History, Error> {
     let game = super::save_sync::with_channel_file(client, store, game).await?;
     let Some(file) = game.channel_file_id else {
-        return Ok(History::Rows(Vec::new(), false));
+        return Ok(History::Rows(Vec::new(), false, None));
     };
     let listed = client.channels(file, device_id).await?;
+    let choices = super::playthroughs::Choices::for_game(file, &listed, &game);
     let Some(channel) = channels::selected_channel(&listed, &game) else {
-        return Ok(History::Rows(Vec::new(), false));
+        return Ok(History::Rows(Vec::new(), false, choices));
     };
     let mut snapshots = client.snapshots(&channel.id, HISTORY_LIMIT).await?;
     let current = channel.current.as_ref();
@@ -96,7 +97,11 @@ async fn listed_rows(
     }
     snapshots.sort_by_key(|s| (current.is_none_or(|c| c.id != s.id), !s.is_pinned));
     let rows = channels::history_rows(&snapshots, current, &channel.id, device_id);
-    Ok(History::Rows(rows, current.is_some_and(|c| c.is_hardcore)))
+    Ok(History::Rows(
+        rows,
+        current.is_some_and(|c| c.is_hardcore),
+        choices,
+    ))
 }
 
 /// Pins or unpins a snapshot, then marks its row as RomM now has it.
@@ -221,6 +226,10 @@ impl Controller {
     }
 
     fn render_history(&self, id: i64, history: History) {
+        self.show_playthroughs(match &history {
+            History::Rows(_, _, choices) => choices.clone(),
+            _ => None,
+        });
         self.show_history_rows(id, history.rows().to_vec(), history.note());
     }
 
@@ -385,6 +394,7 @@ mod tests {
             emulator: "nestopia".into(),
             save_file: SRAM_FILE.into(),
             save_emulator: "nestopia".into(),
+            playthrough: None,
             variant: None,
             states_core: None,
             state_base: "Zelda".into(),

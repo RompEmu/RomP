@@ -417,6 +417,18 @@ msgid "Delete"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+msgid "Playthrough"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "New playthrough name"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Create"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "History"
 msgstr ""
 

@@ -1724,6 +1724,11 @@ component GamePage inherits FocusScope {
     callback play-slot(int);
     callback delete-slot(int);
     callback use-other-save();
+    in property <[string]> playthroughs;
+    in property <int> playthrough-index;
+    in property <bool> can-create-playthrough;
+    callback choose-playthrough(int);
+    callback create-playthrough(string);
     in property <[SteamRow]> steam-achievements;
     in property <[HistoryEntry]> history;
     in property <string> history-note;
@@ -2148,6 +2153,26 @@ component GamePage inherits FocusScope {
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+                if root.playthroughs.length > 0: VerticalLayout {
+                    spacing: 6px;
+                    SectionTitle { text: @tr("Playthrough"); }
+                    ComboBox {
+                        max-width: 360px;
+                        model: root.playthroughs;
+                        current-index: root.playthrough-index;
+                        enabled: !root.busy;
+                        selected => { root.choose-playthrough(self.current-index); }
+                    }
+                    if root.can-create-playthrough: Row {
+                        spacing: 6px;
+                        new-name := LineEdit { max-width: 240px; placeholder-text: @tr("New playthrough name"); }
+                        Button {
+                            text: @tr("Create");
+                            enabled: !root.busy && new-name.text != "";
+                            clicked => { root.create-playthrough(new-name.text); new-name.text = ""; }
                         }
                     }
                 }
@@ -3641,6 +3666,11 @@ export component AppWindow inherits Window {
     in property <string> game-stats;
     in property <[SlotCard]> game-save-slots;
     in property <bool> game-slots-hardcore;
+    in property <[string]> game-playthroughs;
+    in property <int> game-playthrough-index;
+    in property <bool> can-create-playthrough;
+    callback choose-playthrough(int);
+    callback create-playthrough(string);
     in property <[SteamRow]> game-steam-achievements;
     in property <[HistoryEntry]> game-history;
     in property <string> game-history-note;
@@ -3927,6 +3957,11 @@ export component AppWindow inherits Window {
             slots-hardcore: root.game-slots-hardcore;
             play-slot(slot) => { root.play-slot(slot); }
             delete-slot(slot) => { root.delete-slot(slot); }
+            playthroughs: root.game-playthroughs;
+            playthrough-index: root.game-playthrough-index;
+            can-create-playthrough: root.can-create-playthrough;
+            choose-playthrough(i) => { root.choose-playthrough(i); }
+            create-playthrough(name) => { root.create-playthrough(name); }
             steam-achievements: root.game-steam-achievements;
             history: root.game-history;
             history-note: root.game-history-note;

@@ -7,6 +7,7 @@ mod installs;
 mod navigation;
 mod notifications;
 mod play_status;
+mod playthroughs;
 mod save_sync;
 mod screenshots;
 mod settings;
@@ -557,6 +558,8 @@ impl Controller {
         ui.on_play_slot(|slot| with_controller(|c| c.play_slot(slot)));
         ui.on_delete_slot(|slot| with_controller(|c| c.delete_slot(slot)));
         ui.on_use_other_save(|| with_controller(|c| c.use_other_save()));
+        ui.on_choose_playthrough(|index| with_controller(|c| c.choose_playthrough(index)));
+        ui.on_create_playthrough(|name| with_controller(|c| c.create_playthrough(name.trim())));
         ui.on_restore_snapshot(|id| with_controller(|c| c.ask_restore_snapshot(id)));
         ui.on_pin_snapshot(|id, pinned| with_controller(|c| c.pin_snapshot(id, pinned)));
         ui.on_downloaded_only_toggled(|on| with_controller(|c| c.set_downloaded_only(on)));

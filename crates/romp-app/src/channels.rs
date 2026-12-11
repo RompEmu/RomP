@@ -336,8 +336,24 @@ fn sync_label(channels: &[Channel], game: &GameSaves) -> String {
     }
 }
 
+pub fn compatible_channel(channel: &Channel, game: &GameSaves) -> bool {
+    channel.is_own
+        && !channel.is_hardcore
+        && !channel.current.as_ref().is_some_and(|s| s.is_hardcore)
+        && !another_emulators(
+            channel.current.as_ref(),
+            &game.save_emulator,
+            is_card_game(game),
+        )
+}
+
 pub fn selected_channel<'a>(listed: &'a [Channel], game: &GameSaves) -> Option<&'a Channel> {
-    pick_channel(listed, &sync_label(listed, game))
+    match &game.playthrough {
+        Some(id) => listed
+            .iter()
+            .find(|c| c.id == *id && compatible_channel(c, game)),
+        None => pick_channel(listed, &sync_label(listed, game)),
+    }
 }
 
 async fn find_channel(
@@ -354,6 +370,11 @@ async fn find_channel(
             label: c.label.clone(),
             current: c.current.clone(),
         },
+        None if game.playthrough.is_some() => {
+            return Err(Error::Decode(tr!(
+                "This playthrough is no longer available on RomM."
+            )))
+        }
         None => Target {
             id: unpushed_channel(store, game, &channels).unwrap_or_else(new_channel_id),
             label: sync_label(&channels, game),
@@ -988,6 +1009,10 @@ fn adopted(store: &Mutex<Store>, game: &GameSaves) -> bool {
 /// The old routes' sync, once, so what an older RomP put on RomM is here before adoption. The
 /// save conflict it finds, if any, is asked with the old prompt before anything else happens.
 async fn old_sync(run: &Run<'_>) -> Result<Option<crate::saves::SramConflict>, Error> {
+    if run.game.playthrough.is_some() {
+        // These save folders originate on snapshot servers and have no legacy slots to adopt.
+        return Ok(None);
+    }
     let Run {
         client,
         store,
@@ -1975,6 +2000,7 @@ mod sync_tests {
             emulator: CORE.into(),
             save_file: SRAM_FILE.into(),
             save_emulator: CORE.into(),
+            playthrough: None,
             variant: None,
             states_core: None,
             state_base: "Zelda".into(),
@@ -2248,6 +2274,59 @@ mod sync_tests {
             sync_channel(&client(&server), &store(), "dev", &game, Session::default()).await;
         assert!(matches!(result, Err(Error::Decode(_))), "{result:?}");
         assert!(server.received_requests().await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_named_playthrough_writes_only_its_selected_channel() {
+        let server = MockServer::start().await;
+        listed(
+            &server,
+            json!([
+                channel("other", "default", None),
+                channel("c1", "First run", None)
+            ]),
+        )
+        .await;
+        push_answers(&server, 201, snap(10, Some(b"P"), &[])).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), SRAM_FILE, b"P");
+        let game = GameSaves {
+            playthrough: Some("c1".into()),
+            variant: Some("channel-c1".into()),
+            ..game(dir.path())
+        };
+        let store = store();
+        let result = sync_channel(&client(&server), &store, "dev", &game, Session::default())
+            .await
+            .unwrap();
+        assert_eq!(result, Outcome::Uploaded);
+        let sent = pushes(&server).await;
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].manifest["channel_id"], "c1");
+        assert_eq!(sent[0].manifest["label"], "First run");
+        assert!(record(&store).is_none());
+        assert!(store
+            .lock()
+            .unwrap()
+            .channel_record(5, "channel-c1", CORE)
+            .is_some());
+    }
+
+    #[tokio::test]
+    async fn a_removed_playthrough_does_not_fall_back_to_default() {
+        let server = MockServer::start().await;
+        listed(&server, json!([channel("other", "default", None)])).await;
+        let dir = tempfile::tempdir().unwrap();
+        let game = GameSaves {
+            playthrough: Some("removed".into()),
+            ..game(dir.path())
+        };
+        assert!(
+            sync_channel(&client(&server), &store(), "dev", &game, Session::default())
+                .await
+                .is_err()
+        );
+        assert!(pushes(&server).await.is_empty());
     }
 
     #[tokio::test]
