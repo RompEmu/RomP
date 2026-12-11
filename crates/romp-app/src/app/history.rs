@@ -39,7 +39,7 @@ impl History {
 
     pub(super) fn rows(&self) -> &[HistoryRow] {
         match self {
-            History::Rows(rows, _) => rows,
+            History::Rows(rows, ..) => rows,
             _ => &[],
         }
     }
@@ -59,7 +59,7 @@ pub(super) async fn load_history(
         None => History::Failed,
         Some(false) => History::NeedsNewer,
         Some(true) => match listed_rows(client, store, device_id, game).await {
-            Ok((rows, hardcore)) => History::Rows(rows, hardcore),
+            Ok(history) => history,
             Err(e) => {
                 tracing::warn!("listing {}'s save history on RomM: {e}", game.title);
                 History::Failed
@@ -73,39 +73,30 @@ fn hardcore_text() -> String {
     tr!("The save on RomM was made in hardcore mode, so earlier saves can't be brought back here.")
 }
 
-/// The recorded channel's snapshots, and whether its current is hardcore; none before this
-/// device has synced the game there.
+/// Browse the channel sync would use without adopting its current snapshot on this device.
 async fn listed_rows(
     client: &Client,
     store: &Mutex<Store>,
     device_id: &str,
     game: &GameSaves,
-) -> Result<(Vec<HistoryRow>, bool), Error> {
-    let record = store.lock().unwrap().channel_record(
-        game.rom_id,
-        game.record_variant(),
-        &game.save_emulator,
-    );
-    let Some(record) = record.filter(|r| r.held_snapshot_id.is_some()) else {
-        return Ok((Vec::new(), false));
+) -> Result<History, Error> {
+    let game = super::save_sync::with_channel_file(client, store, game).await?;
+    let Some(file) = game.channel_file_id else {
+        return Ok(History::Rows(Vec::new(), false));
     };
-    let snapshots = client.snapshots(&record.channel_id, HISTORY_LIMIT).await?;
-    // The listing does not say which is current; the channel does, and another device may have
-    // moved it past what this one holds.
-    let current = match game.channel_file_id {
-        Some(file) => client
-            .channels(file, device_id)
-            .await?
-            .into_iter()
-            .find(|c| c.id == record.channel_id)
-            .and_then(|c| c.current),
-        None => snapshots
-            .iter()
-            .find(|s| Some(s.id) == record.held_snapshot_id)
-            .cloned(),
+    let listed = client.channels(file, device_id).await?;
+    let Some(channel) = channels::selected_channel(&listed, &game) else {
+        return Ok(History::Rows(Vec::new(), false));
     };
-    let rows = channels::history_rows(&snapshots, current.as_ref(), &record.channel_id, device_id);
-    Ok((rows, current.is_some_and(|c| c.is_hardcore)))
+    let mut snapshots = client.snapshots(&channel.id, HISTORY_LIMIT).await?;
+    let current = channel.current.as_ref();
+    // Recent branches can push the current snapshot off the first page.
+    if let Some(current) = current.filter(|c| !snapshots.iter().any(|s| s.id == c.id)) {
+        snapshots.push(current.clone());
+    }
+    snapshots.sort_by_key(|s| (current.is_none_or(|c| c.id != s.id), !s.is_pinned));
+    let rows = channels::history_rows(&snapshots, current, &channel.id, device_id);
+    Ok(History::Rows(rows, current.is_some_and(|c| c.is_hardcore)))
 }
 
 /// Pins or unpins a snapshot, then marks its row as RomM now has it.
@@ -471,7 +462,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_5_5_server_lists_the_recorded_channel() {
+    async fn a_new_device_can_browse_without_adopting_a_snapshot() {
         let server = MockServer::start().await;
         heartbeat(&server, true).await;
         Mock::given(method("GET"))
@@ -487,21 +478,18 @@ mod tests {
             .and(path("/api/snapshots"))
             .and(wiremock::matchers::query_param("channel_id", "c1"))
             .and(wiremock::matchers::query_param("limit", "20"))
-            .respond_with(
-                ResponseTemplate::new(200)
-                    .set_body_json(json!([snapshot(4, false), snapshot(3, true)])),
-            )
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!([snapshot(3, true)])))
             .mount(&server)
             .await;
         let dir = tempfile::tempdir().unwrap();
-        let (asked, history) = load_history(
-            &client(&server),
-            &store_holding_c1(),
-            "dev",
-            &game(dir.path()),
-            None,
-        )
-        .await;
+        let store = Mutex::new(Store::open_in_memory().unwrap());
+        let (asked, history) =
+            load_history(&client(&server), &store, "dev", &game(dir.path()), None).await;
+        assert!(store
+            .lock()
+            .unwrap()
+            .channel_record(5, "", "nestopia")
+            .is_none());
         assert_eq!(asked, Some(true));
         assert_eq!(history.note(), "");
         let rows = history.rows();
@@ -550,8 +538,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_game_never_synced_has_no_history_and_asks_nothing() {
+    async fn a_game_without_a_server_channel_has_no_history() {
         let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/channels"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+            .mount(&server)
+            .await;
         let dir = tempfile::tempdir().unwrap();
         let store = Mutex::new(Store::open_in_memory().unwrap());
         let (_, history) = load_history(
@@ -564,7 +557,7 @@ mod tests {
         .await;
         assert_eq!(history.rows(), []);
         assert_eq!(history.note(), "No earlier saves yet.");
-        assert!(paths(&server).await.is_empty());
+        assert_eq!(paths(&server).await, ["/api/channels"]);
     }
 
     #[tokio::test]

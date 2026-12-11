@@ -322,6 +322,24 @@ struct Target {
     current: Option<Snapshot>,
 }
 
+fn sync_label(channels: &[Channel], game: &GameSaves) -> String {
+    let first = channel_label(game.variant.as_deref());
+    let own_line = own_line_label(&first, &game.save_emulator);
+    let first_current = pick_channel(channels, &first).and_then(|c| c.current.as_ref());
+    // Once RomP has its own line it stays there, even if the first channel's save is ours again.
+    if pick_channel(channels, &own_line).is_some()
+        || another_emulators(first_current, &game.save_emulator, is_card_game(game))
+    {
+        own_line
+    } else {
+        first
+    }
+}
+
+pub fn selected_channel<'a>(listed: &'a [Channel], game: &GameSaves) -> Option<&'a Channel> {
+    pick_channel(listed, &sync_label(listed, game))
+}
+
 async fn find_channel(
     client: &Client,
     store: &Mutex<Store>,
@@ -330,18 +348,7 @@ async fn find_channel(
     file_id: i64,
 ) -> Result<Target, Error> {
     let channels = client.channels(file_id, device_id).await?;
-    let first = channel_label(game.variant.as_deref());
-    let own_line = own_line_label(&first, &game.save_emulator);
-    let first_current = pick_channel(&channels, &first).and_then(|c| c.current.as_ref());
-    // Once RomP has its own line it stays there, even if the first channel's save is ours again.
-    let label = if pick_channel(&channels, &own_line).is_some()
-        || another_emulators(first_current, &game.save_emulator, is_card_game(game))
-    {
-        own_line
-    } else {
-        first
-    };
-    Ok(match pick_channel(&channels, &label) {
+    Ok(match selected_channel(&channels, game) {
         Some(c) => Target {
             id: c.id.clone(),
             label: c.label.clone(),
@@ -349,7 +356,7 @@ async fn find_channel(
         },
         None => Target {
             id: unpushed_channel(store, game, &channels).unwrap_or_else(new_channel_id),
-            label,
+            label: sync_label(&channels, game),
             current: None,
         },
     })
