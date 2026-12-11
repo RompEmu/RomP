@@ -104,6 +104,15 @@ component IconButton inherits Rectangle {
     if root.tooltip != "": Tooltip { text: @markdown("\{root.tooltip}"); }
 }
 
+// A persistent choice in the library toolbar. The outline also marks selection at rest.
+component ToolbarChoice inherits IconButton {
+    in property <bool> selected;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    border-width: root.selected ? 1px : 0px;
+    border-color: Theme.accent-text;
+}
+
 // The inbox button, with how many notifications are unread.
 component BellButton inherits Rectangle {
     in property <int> unread;
@@ -1393,12 +1402,25 @@ component Library inherits Rectangle {
                         }
                         VerticalLayout {
                             alignment: center;
-                            ComboBox {
-                                accessible-label: @tr("Player count");
-                                model: [@tr("Any players"), @tr("2+ players"), @tr("4+ players")];
-                                current-index <=> root.players-index;
-                                selected => { root.players-changed(self.current-index); }
+                            Row {
+                                spacing: 2px;
+                                for choice[i] in [
+                                    { icon: @image-url("icons/gamepad.svg"), tip: @tr("Show games for any number of players") },
+                                    { icon: @image-url("icons/players-two.svg"), tip: @tr("Show games for at least 2 players") },
+                                    { icon: @image-url("icons/players-four.svg"), tip: @tr("Show games for at least 4 players") },
+                                ]: ToolbarChoice {
+                                    icon: choice.icon;
+                                    tooltip: choice.tip;
+                                    selected: root.players-index == i;
+                                    clicked => {
+                                        root.players-index = i;
+                                        root.players-changed(i);
+                                    }
+                                }
                             }
+                        }
+                        VerticalLayout {
+                            alignment: center;
                             ComboBox {
                                 width: 180px;
                                 model: [@tr("Name"), @tr("Date added"), @tr("Last played")];
