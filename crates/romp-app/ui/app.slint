@@ -23,6 +23,7 @@ export struct RemapRow { name: string, binding: string, waiting: bool }
 export struct GameCard { id: int, title: string, platform: string, cover: image, has-cover: bool, downloaded: bool, in-library: bool, focused: bool, favorite: bool, versions: int, aspect: float }
 export struct GameRow { cards: [GameCard], shelf: float }
 export struct Fact { label: string, value: string }
+export struct SteamRow { title: string, description: string, rarity: string, hidden: bool, icon: image }
 export struct Shot { image: image, loaded: bool }
 
 /// A controller button in a hint: its printed label, or a PlayStation symbol.
@@ -1723,6 +1724,7 @@ component GamePage inherits FocusScope {
     callback play-slot(int);
     callback delete-slot(int);
     callback use-other-save();
+    in property <[SteamRow]> steam-achievements;
     in property <[HistoryEntry]> history;
     in property <string> history-note;
     callback restore-snapshot(int);
@@ -2168,6 +2170,29 @@ component GamePage inherits FocusScope {
                             restore => { root.restore-snapshot(entry.id); }
                             pin(pinned) => { root.pin-snapshot(entry.id, pinned); }
                         }
+                    }
+                }
+                if root.steam-achievements.length > 0: VerticalLayout {
+                    spacing: 6px;
+                    SectionTitle { text: @tr("Steam achievements"); }
+                    for achievement in root.steam-achievements: steam-row := HorizontalLayout {
+                        property <bool> revealed: false;
+                        spacing: 8px;
+                        if !achievement.hidden || steam-row.revealed: Image {
+                            width: 40px;
+                            height: 40px;
+                            source: achievement.icon;
+                            image-fit: contain;
+                        }
+                        if achievement.hidden && !steam-row.revealed: Button {
+                            text: @tr("Reveal hidden achievement");
+                            clicked => { steam-row.revealed = true; }
+                        }
+                        if !achievement.hidden || steam-row.revealed: VerticalLayout {
+                            Text { text: achievement.title; color: Theme.text-strong; wrap: word-wrap; }
+                            Text { text: achievement.description; color: Theme.text-muted; wrap: word-wrap; }
+                        }
+                        Text { text: achievement.rarity; color: Theme.text-muted; }
                     }
                 }
                 if root.achievements.length > 0: VerticalLayout {
@@ -3616,6 +3641,7 @@ export component AppWindow inherits Window {
     in property <string> game-stats;
     in property <[SlotCard]> game-save-slots;
     in property <bool> game-slots-hardcore;
+    in property <[SteamRow]> game-steam-achievements;
     in property <[HistoryEntry]> game-history;
     in property <string> game-history-note;
     callback restore-snapshot(int);
@@ -3901,6 +3927,7 @@ export component AppWindow inherits Window {
             slots-hardcore: root.game-slots-hardcore;
             play-slot(slot) => { root.play-slot(slot); }
             delete-slot(slot) => { root.delete-slot(slot); }
+            steam-achievements: root.game-steam-achievements;
             history: root.game-history;
             history-note: root.game-history-note;
             restore-snapshot(id) => { root.restore-snapshot(id); }

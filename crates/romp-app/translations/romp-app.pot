@@ -420,6 +420,14 @@ msgstr ""
 msgid "History"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
+msgid "Steam achievements"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Reveal hidden achievement"
+msgstr ""
+
 #: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
 msgid "Achievements"
 msgstr ""

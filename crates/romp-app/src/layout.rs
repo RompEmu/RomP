@@ -432,6 +432,7 @@ mod tests {
             ra_hash: None,
             ra_id: None,
             merged_ra_metadata: None,
+            steam_metadata: None,
             channel_file_id: None,
         }
     }

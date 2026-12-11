@@ -414,9 +414,41 @@ pub struct RomDetail {
     pub ra_id: Option<i64>,
     #[serde(default)]
     pub merged_ra_metadata: Option<RaMetadata>,
+    #[serde(default)]
+    pub steam_metadata: Option<SteamMetadata>,
     /// The file RomM keys this game's channels to, which is not always the first.
     #[serde(default)]
     pub channel_file_id: Option<i64>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct SteamMetadata {
+    #[serde(default, deserialize_with = "steam_achievements")]
+    pub achievements: Vec<SteamAchievement>,
+}
+
+// Older servers and manually supplied Steam metadata may store only a total here.
+fn steam_achievements<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Vec<SteamAchievement>, D::Error> {
+    let value = serde_json::Value::deserialize(d)?;
+    Ok(match value {
+        serde_json::Value::Array(items) => items
+            .into_iter()
+            .filter_map(|item| serde_json::from_value(item).ok())
+            .collect(),
+        _ => Vec::new(),
+    })
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct SteamAchievement {
+    pub title: String,
+    pub description: Option<String>,
+    #[serde(default)]
+    pub hidden: bool,
+    pub global_percent: Option<f64>,
+    pub icon_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -514,6 +546,27 @@ pub(crate) fn rom(id: i64, platform_id: i64, name: &str, updated_at: &str) -> Ro
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_steam_totals_and_partial_metadata_do_not_hide_the_game() {
+        let mut rom = serde_json::json!({"id": 1, "platform_slug": "nes", "fs_name": "A", "fs_path":"roms/nes", "has_multiple_files":false,"files":[]});
+        for data in [
+            serde_json::Value::Null,
+            serde_json::json!({"achievements":{"total":3}}),
+        ] {
+            rom["steam_metadata"] = data;
+            let detail: RomDetail = serde_json::from_value(rom.clone()).unwrap();
+            assert!(detail
+                .steam_metadata
+                .is_none_or(|m| m.achievements.is_empty()));
+        }
+        rom["steam_metadata"] = serde_json::json!({"achievements":[{}, {"title":"Secret", "hidden": true, "global_percent":1.5}]});
+        let detail: RomDetail = serde_json::from_value(rom).unwrap();
+        let items = detail.steam_metadata.unwrap().achievements;
+        assert_eq!(items.len(), 1);
+        assert!(items[0].hidden);
+        assert_eq!(items[0].global_percent, Some(1.5));
+    }
 
     #[test]
     fn rom_detail_reads_the_channel_file() {

@@ -704,6 +704,10 @@ msgstr ""
 msgid "Signing in…"
 msgstr ""
 
+#: crates/romp-app/src/app/achievements.rs
+msgid "{}% of Steam players"
+msgstr ""
+
 #: crates/romp-app/src/app/collections.rs
 msgid "Series"
 msgstr ""

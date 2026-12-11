@@ -216,6 +216,10 @@ impl Controller {
     /// Shows the game's achievements from the cache, then from RetroAchievements or RomM.
     pub(super) fn load_game_achievements(&self, detail: &GameDetail) {
         let id = detail.id;
+        if let Some(ui) = self.ui() {
+            ui.set_game_steam_achievements(ModelRc::default());
+        }
+        let covers = self.shared.covers.clone();
         let cached = self.shared.store.lock().unwrap().get(&cache_key(id));
         let list: Vec<AchievementInfo> = cached
             .and_then(|json| serde_json::from_str(&json).ok())
@@ -234,6 +238,14 @@ impl Controller {
                 return;
             };
             super::save_sync::remember_channel_file(&store, &rom);
+            if let Some(steam) = &rom.steam_metadata {
+                tokio::spawn(show_steam(
+                    client.clone(),
+                    covers,
+                    id,
+                    steam.achievements.clone(),
+                ));
+            }
             let game_id = rom.ra_id.and_then(|g| u32::try_from(g).ok()).unwrap_or(0);
             let hash = rom.ra_hash.clone().filter(|h| !h.is_empty());
             let from_ra = match &account {
@@ -299,4 +311,85 @@ impl Controller {
         ui.set_game_achievements_summary(achievements::summary(list).into());
         ui.set_game_achievements_hidden((list.len() - shown) as i32);
     }
+}
+
+async fn show_steam(
+    client: crate::romm::client::Client,
+    covers: std::sync::Arc<crate::covers::Covers>,
+    id: i64,
+    items: Vec<crate::romm::types::SteamAchievement>,
+) {
+    use futures_util::{stream, StreamExt};
+    let mut icons = Vec::new();
+    let base = client.base().clone();
+    let rows: Vec<_> = items
+        .into_iter()
+        .enumerate()
+        .map(|(index, item)| {
+            if let Some(path) = item.icon_path {
+                if base
+                    .join(path.trim_start_matches('/'))
+                    .is_ok_and(|url| url.origin() == base.origin())
+                {
+                    icons.push((index, path, item.title.clone()));
+                }
+            }
+            (
+                item.title,
+                item.description.unwrap_or_default(),
+                item.hidden,
+                item.global_percent,
+            )
+        })
+        .collect();
+    on_ui(move |c| {
+        if c.current_game_id() != Some(id) || c.server() != base.as_str() {
+            return;
+        }
+        let rows: Vec<_> = rows
+            .into_iter()
+            .map(|(title, description, hidden, percent)| crate::SteamRow {
+                title: title.into(),
+                description: description.into(),
+                hidden,
+                rarity: percent
+                    .filter(|n| (0.0..=100.0).contains(n))
+                    .map(|n| tr::tr!("{}% of Steam players", format!("{n:.1}")))
+                    .unwrap_or_default()
+                    .into(),
+                icon: Default::default(),
+            })
+            .collect();
+        if let Some(ui) = c.ui() {
+            ui.set_game_steam_achievements(ModelRc::new(VecModel::from(rows)));
+        }
+    });
+    stream::iter(icons)
+        .for_each_concurrent(6, |(index, path, title)| {
+            let covers = &covers;
+            let client = &client;
+            async move {
+                let Ok(path) = covers.ensure_large(client, id, &path).await else {
+                    return;
+                };
+                let base = client.base().clone();
+                on_ui(move |c| {
+                    use slint::Model;
+                    if c.current_game_id() != Some(id) || c.server() != base.as_str() {
+                        return;
+                    }
+                    let Some(ui) = c.ui() else { return };
+                    let rows = ui.get_game_steam_achievements();
+                    if let Some(mut row) =
+                        rows.row_data(index).filter(|r| r.title.as_str() == title)
+                    {
+                        if let Ok(image) = slint::Image::load_from_path(&path) {
+                            row.icon = image;
+                            rows.set_row_data(index, row);
+                        }
+                    }
+                });
+            }
+        })
+        .await;
 }
