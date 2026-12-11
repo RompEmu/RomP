@@ -243,6 +243,22 @@ msgid "Clear search"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+msgid "Player count"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Any players"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "2+ players"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "4+ players"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "Name"
 msgstr ""
 

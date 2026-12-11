@@ -134,6 +134,7 @@ pub struct GameFilter {
     pub scope: Scope,
     pub search: String,
     pub downloaded_only: bool,
+    pub min_players: i32,
     pub sort: SortOrder,
 }
 
@@ -204,6 +205,13 @@ fn library_folder_key(server: &str) -> String {
     format!("library_folder:{}", crate::paths::server_key(server))
 }
 
+/// RomM reports counts as numbers or ranges, and may leave a count unknown.
+fn player_capacity(count: &str) -> Option<u32> {
+    let count = count.trim().trim_end_matches('+');
+    let upper = count.rsplit(['-', '–']).next()?;
+    upper.trim().parse().ok()
+}
+
 impl Store {
     pub fn open(path: &Path) -> rusqlite::Result<Self> {
         if let Some(dir) = path.parent() {
@@ -218,6 +226,17 @@ impl Store {
     }
 
     fn init(conn: Connection) -> rusqlite::Result<Self> {
+        conn.create_scalar_function(
+            "player_capacity",
+            1,
+            rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
+            |ctx| {
+                Ok(ctx
+                    .get::<Option<String>>(0)?
+                    .as_deref()
+                    .and_then(player_capacity))
+            },
+        )?;
         conn.execute_batch(SCHEMA)?;
         let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version < 1 {
@@ -705,6 +724,7 @@ impl Store {
                      AND (?6 = 0 OR r.rom_id IS NOT NULL)
                      AND (?7 = 0 OR g.now_playing = 1)
                      AND (?8 = 0 OR g.backlogged = 1)
+                     AND (?9 = 0 OR player_capacity(json_extract(g.meta, '$.player_count')) >= ?9)
                  ),
                  favorites AS (
                    SELECT DISTINCT m.rom_id FROM collection_roms m
@@ -754,7 +774,8 @@ impl Store {
                 recent,
                 for_you,
                 now_playing,
-                backlog
+                backlog,
+                filter.min_players
             ],
             |r| {
                 Ok(GameItem {
@@ -1524,6 +1545,26 @@ mod tests {
         assert_eq!(ids(&s, f(None, "TRI")), [11, 12]);
         assert_eq!(ids(&s, f(Some(2), "zel")), Vec::<i64>::new());
         assert_eq!(ids(&s, f(None, "50%_")), Vec::<i64>::new());
+    }
+
+    #[test]
+    fn player_filter_uses_the_upper_count_and_skips_unknowns() {
+        let mut store = Store::open_in_memory().unwrap();
+        for (id, count) in [(1, Some("1")), (2, Some("1-2")), (3, Some("4")), (4, None)] {
+            let mut game = rom(id, 1, &id.to_string(), "t");
+            game.metadatum = Some(RomMetadata {
+                player_count: count.map(str::to_owned),
+                ..Default::default()
+            });
+            store.upsert_games(&[game]);
+        }
+        let filter = |min_players| GameFilter {
+            min_players,
+            ..Default::default()
+        };
+        assert_eq!(ids(&store, filter(0)), [1, 2, 3, 4]);
+        assert_eq!(ids(&store, filter(2)), [2, 3]);
+        assert_eq!(ids(&store, filter(4)), [3]);
     }
 
     fn played(id: i64, platform: i64, name: &str, added: &str, last: Option<&str>) -> Rom {

@@ -519,6 +519,19 @@ impl Controller {
             with_controller(|c| c.set_platform_filter(text.to_string()));
         });
         ui.on_sort_changed(|index| with_controller(|c| c.set_sort(SortOrder::from_index(index))));
+        ui.on_players_changed(|index| {
+            with_controller(|c| {
+                c.library.borrow_mut().filter.min_players = match index {
+                    1 => 2,
+                    2 => 4,
+                    _ => 0,
+                };
+                c.reload_games();
+                if let Some(ui) = c.ui() {
+                    ui.set_grid_scroll(0.0);
+                }
+            });
+        });
         ui.on_columns_changed(|n| with_controller(|c| c.set_columns(n)));
         ui.on_row_shown(|i| with_controller(|c| c.row_shown(i.max(0) as usize)));
         ui.on_refresh(|| with_controller(|c| c.sync()));
@@ -772,6 +785,7 @@ impl Controller {
         };
         if let Some(ui) = self.ui() {
             ui.set_sort_index(sort.index());
+            ui.set_players_index(0);
         }
         *self.selected.borrow_mut() = selected.clone();
         self.apply_download_filter();

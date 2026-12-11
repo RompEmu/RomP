@@ -1019,6 +1019,8 @@ component Library inherits Rectangle {
     in property <bool> offline;
     in-out property <int> sort-index;
     callback sort-changed(int);
+    in-out property <int> players-index;
+    callback players-changed(int);
     callback downloaded-only-toggled(bool);
     in property <int> focus-row: -1;
     in-out property <length> scroll-y <=> games.content-y;
@@ -1390,6 +1392,12 @@ component Library inherits Rectangle {
                         }
                         VerticalLayout {
                             alignment: center;
+                            ComboBox {
+                                accessible-label: @tr("Player count");
+                                model: [@tr("Any players"), @tr("2+ players"), @tr("4+ players")];
+                                current-index <=> root.players-index;
+                                selected => { root.players-changed(self.current-index); }
+                            }
                             ComboBox {
                                 width: 180px;
                                 model: [@tr("Name"), @tr("Date added"), @tr("Last played")];
@@ -3721,6 +3729,8 @@ export component AppWindow inherits Window {
     in property <bool> offline;
     in-out property <int> sort-index;
     callback sort-changed(int);
+    in-out property <int> players-index;
+    callback players-changed(int);
     callback downloaded-only-toggled(bool);
 
     MenuBar {
@@ -3858,6 +3868,8 @@ export component AppWindow inherits Window {
         downloaded-only <=> root.downloaded-only;
         offline: root.offline;
         downloaded-only-toggled(on) => { root.downloaded-only-toggled(on); }
+        players-index <=> root.players-index;
+        players-changed(i) => { root.players-changed(i); }
         sort-index <=> root.sort-index;
         sort-changed(i) => { root.sort-changed(i); }
         open-settings => { root.open-settings(); }

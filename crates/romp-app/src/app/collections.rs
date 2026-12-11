@@ -426,11 +426,14 @@ impl Controller {
         let Some(ui) = self.ui() else { return };
         let names = self.sidebar_names.borrow();
         ui.set_heading(heading_for(&self.selected.borrow(), &names).into());
-        ui.set_filters_active(filters_active(
-            &self.library.borrow().filter.search,
-            &self.platform_filter.borrow(),
-            &self.selected.borrow(),
-        ));
+        ui.set_filters_active(
+            self.library.borrow().filter.min_players > 0
+                || filters_active(
+                    &self.library.borrow().filter.search,
+                    &self.platform_filter.borrow(),
+                    &self.selected.borrow(),
+                ),
+        );
         ui.set_heading_detail(games_label(self.library.borrow().games.len()).into());
     }
 
@@ -454,7 +457,9 @@ impl Controller {
         if let Some(ui) = self.ui() {
             ui.set_search("".into());
             ui.set_platform_filter("".into());
+            ui.set_players_index(0);
         }
+        self.library.borrow_mut().filter.min_players = 0;
         self.library.borrow_mut().filter.search.clear();
         self.platform_filter.borrow_mut().clear();
         self.reload_sidebar();
