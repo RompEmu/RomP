@@ -416,6 +416,7 @@ mod tests {
             file_name: name.into(),
             file_path: path.into(),
             file_size_bytes: 1,
+            missing_from_fs: false,
             sha1_hash: None,
             category: None,
         }

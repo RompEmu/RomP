@@ -534,8 +534,13 @@ fn selected_saves(
         .map(|file| crate::saves::variant_of(&file));
     let mut base_dir = base;
     let mut playthrough = None;
+    let mut patched = false;
     if variant.is_none() && allow_channels {
-        if let Some(id) = store.get(&super::playthroughs::key(detail.id, core.id)) {
+        if let Some(patch) = super::patches::selected(store, detail.id) {
+            patched = true;
+            base_dir = base_dir.join("patches");
+            variant = Some(patch.save_label());
+        } else if let Some(id) = store.get(&super::playthroughs::key(detail.id, core.id)) {
             base_dir = base_dir.join("playthroughs");
             variant = Some(format!("channel-{:016x}", paths::fnv1a(id.as_bytes())));
             playthrough = Some(id);
@@ -548,6 +553,7 @@ fn selected_saves(
         variant,
         channel_file(store, detail.id),
     );
+    game.patched = patched;
     game.playthrough = playthrough;
     game
 }
@@ -577,6 +583,7 @@ fn saves_for(
         emulator: core.id.to_string(),
         save_file,
         save_emulator,
+        patched: false,
         playthrough: None,
         variant,
         states_core: (!is_default_core(&detail.platform_slug, core.id))
@@ -1079,6 +1086,7 @@ mod tests {
             emulator: states_core.unwrap_or("mednafen_psx_hw").into(),
             save_file: saves::SRAM_FILE.into(),
             save_emulator: states_core.unwrap_or("mednafen_psx_hw").into(),
+            patched: false,
             playthrough: None,
             variant: None,
             states_core: states_core.map(Into::into),
@@ -1235,6 +1243,7 @@ mod tests {
                 emulator: core.into(),
                 save_file: SRAM_FILE.into(),
                 save_emulator: core.into(),
+                patched: false,
                 playthrough: None,
                 variant: None,
                 states_core: None,

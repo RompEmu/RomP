@@ -238,6 +238,7 @@ impl Controller {
                 return;
             };
             super::save_sync::remember_channel_file(&store, &rom);
+            super::patches::update_catalog(&client, &rom).await;
             if let Some(steam) = &rom.steam_metadata {
                 tokio::spawn(show_steam(
                     client.clone(),

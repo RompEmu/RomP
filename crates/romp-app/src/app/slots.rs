@@ -17,7 +17,10 @@ impl Controller {
         self.show_history(detail);
         // The server is asked only when there's no save here, or no record of syncing it.
         let game = self.game_saves(detail);
-        if game.as_ref().is_some_and(|g| g.playthrough.is_some()) {
+        if game
+            .as_ref()
+            .is_some_and(|g| g.playthrough.is_some() || g.patched)
+        {
             return;
         }
         let local = game.as_ref().and_then(saves::local_md5);

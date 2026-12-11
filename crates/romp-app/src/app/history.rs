@@ -394,6 +394,7 @@ mod tests {
             emulator: "nestopia".into(),
             save_file: SRAM_FILE.into(),
             save_emulator: "nestopia".into(),
+            patched: false,
             playthrough: None,
             variant: None,
             states_core: None,

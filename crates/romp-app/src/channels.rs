@@ -1009,7 +1009,7 @@ fn adopted(store: &Mutex<Store>, game: &GameSaves) -> bool {
 /// The old routes' sync, once, so what an older RomP put on RomM is here before adoption. The
 /// save conflict it finds, if any, is asked with the old prompt before anything else happens.
 async fn old_sync(run: &Run<'_>) -> Result<Option<crate::saves::SramConflict>, Error> {
-    if run.game.playthrough.is_some() {
+    if run.game.playthrough.is_some() || run.game.patched {
         // These save folders originate on snapshot servers and have no legacy slots to adopt.
         return Ok(None);
     }
@@ -2000,6 +2000,7 @@ mod sync_tests {
             emulator: CORE.into(),
             save_file: SRAM_FILE.into(),
             save_emulator: CORE.into(),
+            patched: false,
             playthrough: None,
             variant: None,
             states_core: None,

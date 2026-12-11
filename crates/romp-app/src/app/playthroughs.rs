@@ -24,7 +24,9 @@ impl Choices {
         let channels = listed
             .iter()
             .filter(|c| {
-                channels::compatible_channel(c, game) && automatic.is_none_or(|a| a.id != c.id)
+                channels::compatible_channel(c, game)
+                    && automatic.is_none_or(|a| a.id != c.id)
+                    && !c.label.starts_with("RomP patch ")
             })
             .map(|c| (c.id.clone(), c.label.clone()))
             .collect();
@@ -146,6 +148,7 @@ impl Controller {
         }
         if name.chars().count() > 255
             || name.eq_ignore_ascii_case("default")
+            || name.starts_with("RomP patch ")
             || choices
                 .channels
                 .iter()

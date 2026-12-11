@@ -1702,6 +1702,7 @@ pub(crate) mod tests {
             file_name: "Arc (Disc 1) #1?.chd".into(),
             file_path: String::new(),
             file_size_bytes: 0,
+            missing_from_fs: false,
             sha1_hash: None,
             category: None,
         };

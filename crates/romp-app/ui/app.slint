@@ -1729,6 +1729,9 @@ component GamePage inherits FocusScope {
     in property <bool> can-create-playthrough;
     callback choose-playthrough(int);
     callback create-playthrough(string);
+    in property <[string]> patches;
+    in property <int> patch-index;
+    callback choose-patch(int);
     in property <[SteamRow]> steam-achievements;
     in property <[HistoryEntry]> history;
     in property <string> history-note;
@@ -2154,6 +2157,17 @@ component GamePage inherits FocusScope {
                                 }
                             }
                         }
+                    }
+                }
+                if root.patches.length > 0: VerticalLayout {
+                    spacing: 6px;
+                    SectionTitle { text: @tr("Translation patches and hacks"); }
+                    ComboBox {
+                        max-width: 360px;
+                        model: root.patches;
+                        enabled: !root.busy;
+                        current-index: root.patch-index;
+                        selected => { root.choose-patch(self.current-index); }
                     }
                 }
                 if root.playthroughs.length > 0: VerticalLayout {
@@ -3671,6 +3685,9 @@ export component AppWindow inherits Window {
     in property <bool> can-create-playthrough;
     callback choose-playthrough(int);
     callback create-playthrough(string);
+    in property <[string]> game-patches;
+    in property <int> game-patch-index;
+    callback choose-patch(int);
     in property <[SteamRow]> game-steam-achievements;
     in property <[HistoryEntry]> game-history;
     in property <string> game-history-note;
@@ -3962,6 +3979,9 @@ export component AppWindow inherits Window {
             can-create-playthrough: root.can-create-playthrough;
             choose-playthrough(i) => { root.choose-playthrough(i); }
             create-playthrough(name) => { root.create-playthrough(name); }
+            patches: root.game-patches;
+            patch-index: root.game-patch-index;
+            choose-patch(i) => { root.choose-patch(i); }
             steam-achievements: root.game-steam-achievements;
             history: root.game-history;
             history-note: root.game-history-note;

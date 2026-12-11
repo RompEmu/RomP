@@ -55,6 +55,7 @@ mod tests {
             file_name: name.into(),
             file_path: path.into(),
             file_size_bytes: size,
+            missing_from_fs: false,
             sha1_hash: None,
             category: None,
         }

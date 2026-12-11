@@ -6,6 +6,7 @@ mod history;
 mod installs;
 mod navigation;
 mod notifications;
+mod patches;
 mod play_status;
 mod playthroughs;
 mod save_sync;
@@ -560,6 +561,7 @@ impl Controller {
         ui.on_use_other_save(|| with_controller(|c| c.use_other_save()));
         ui.on_choose_playthrough(|index| with_controller(|c| c.choose_playthrough(index)));
         ui.on_create_playthrough(|name| with_controller(|c| c.create_playthrough(name.trim())));
+        ui.on_choose_patch(|index| with_controller(|c| c.choose_patch(index)));
         ui.on_restore_snapshot(|id| with_controller(|c| c.ask_restore_snapshot(id)));
         ui.on_pin_snapshot(|id, pinned| with_controller(|c| c.pin_snapshot(id, pinned)));
         ui.on_downloaded_only_toggled(|on| with_controller(|c| c.set_downloaded_only(on)));

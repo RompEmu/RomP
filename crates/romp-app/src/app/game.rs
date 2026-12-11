@@ -514,6 +514,7 @@ impl Controller {
         self.refresh_status_controls(detail.id);
         self.refresh_version_controls(detail.id);
         self.refresh_file_controls(detail.id);
+        self.refresh_patches(detail.id);
         ui.set_game_can_download(!self.offline.get() && self.downloading_id().is_none());
         if !playable {
             ui.set_game_status(tr!("RomP can't play {} games yet.", detail.platform).into());
@@ -864,7 +865,17 @@ impl Controller {
         let http = self.shared.http.clone();
         let client = self.client.borrow().clone();
         let offline = self.offline.get();
-        let achievements = self.ra_account().is_some();
+        let patch = {
+            let store = self.shared.store.lock().unwrap();
+            (self.channels.get() != Some(false) && store.chosen_file(detail.id).is_none())
+                .then(|| super::patches::selected(&store, detail.id))
+                .flatten()
+        };
+        let patch_dir = super::patches::cache_dir(&self.server(), detail.id);
+        let achievements = patch.is_none() && self.ra_account().is_some();
+        if patch.is_some() {
+            self.ra_hash.borrow_mut().take();
+        }
         let id = detail.id;
         let known = self.channels.get();
         let sync = self
@@ -873,6 +884,23 @@ impl Controller {
             .filter(|_| !offline);
         let store = self.shared.store.clone();
         self.shared.rt.spawn(async move {
+            let rom = if let Some(patch) = patch {
+                match patch
+                    .prepare(&patch_dir, client.as_ref().filter(|_| !offline))
+                    .await
+                {
+                    Ok(path) => path,
+                    Err(message) => {
+                        on_ui(move |c| {
+                            c.preparing.set(false);
+                            c.game_status(id, message);
+                        });
+                        return;
+                    }
+                }
+            } else {
+                rom
+            };
             let base = crate::cores::download_base(core);
             let current = match cores.installed(core) {
                 Some(path) if offline || !cores.update_available(&http, base, core).await => {
@@ -1862,6 +1890,7 @@ impl Controller {
         if let Some(dir) = download_dir(&detail) {
             let _ = std::fs::remove_dir_all(dir);
         }
+        let _ = std::fs::remove_dir_all(super::patches::cache_dir(&self.server(), detail.id));
         let _ = std::fs::remove_dir_all(paths::unpacked_dir().join(detail.id.to_string()));
         crate::azahar_saves::remove_installed_for_game(&paths::game_save_dir(
             &paths::data_dir(),

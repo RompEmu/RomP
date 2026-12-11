@@ -417,6 +417,10 @@ msgid "Delete"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+msgid "Translation patches and hacks"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "Playthrough"
 msgstr ""
 

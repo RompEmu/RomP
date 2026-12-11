@@ -4,12 +4,20 @@ use serde::{Deserialize, Serialize};
 pub struct Heartbeat {
     #[serde(rename = "SYSTEM")]
     pub system: SystemInfo,
+    #[serde(rename = "ROM_PATCHER", default)]
+    pub rom_patcher: Option<RomPatcher>,
     /// From RomM 5.4: whether games can be sent to devices.
     #[serde(rename = "DEVICE_INSTALL", default)]
     pub device_install: Option<DeviceInstall>,
     /// From RomM 5.5, which converts saves between emulators.
     #[serde(rename = "SAVE_SYNC", default)]
     pub save_sync: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct RomPatcher {
+    #[serde(rename = "SUPPORTED_EXTENSIONS", default)]
+    pub supported_extensions: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -395,6 +403,8 @@ pub struct RomFile {
     pub file_path: String,
     pub file_size_bytes: i64,
     pub sha1_hash: Option<String>,
+    #[serde(default)]
+    pub missing_from_fs: bool,
     /// What RomM filed the file as inside a game's folder: "hack", "manual", "patch"…
     #[serde(default)]
     pub category: Option<String>,
