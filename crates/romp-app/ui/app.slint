@@ -1360,8 +1360,12 @@ component Library inherits Rectangle {
                                 if pair-keys.has-focus: FocusRing { border-radius: parent.border-radius; }
                             }
                         }
-                        VerticalLayout {
-                            alignment: center;
+                        Row {
+                            horizontal-stretch: 1;
+                            alignment: end;
+                            cross-axis-alignment: center;
+                            flex-wrap: wrap;
+                            spacing: 12px;
                             // Esc clears the search, then a second Esc clears every filter.
                             FocusScope {
                                 width: 240px;
@@ -1400,9 +1404,6 @@ component Library inherits Rectangle {
                                     }
                                 }
                             }
-                        }
-                        VerticalLayout {
-                            alignment: center;
                             Row {
                                 spacing: 2px;
                                 for choice[i] in [
@@ -1453,18 +1454,12 @@ component Library inherits Rectangle {
                                     }
                                 }
                             }
-                        }
-                        VerticalLayout {
-                            alignment: center;
                             IconButton {
                                 icon: @image-url("icons/dice.svg");
                                 tooltip: @tr("Surprise me: open a random game from this list");
                                 enabled: root.rows.length > 0;
                                 clicked => { root.surprise-me(); }
                             }
-                        }
-                        VerticalLayout {
-                            alignment: center;
                             if root.syncing: Spinner { indeterminate: true; width: 20px; height: 20px; }
                             if !root.syncing: IconButton { icon: @image-url("icons/refresh.svg"); tooltip: @tr("Refresh library"); clicked => { root.refresh(); } }
                         }
