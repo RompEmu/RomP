@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
 "Report-Msgid-Bugs-To: \n"
-"PO-Revision-Date: 2026-12-08 18:53\n"
+"PO-Revision-Date: 2026-12-12 09:56\n"
 "Last-Translator: \n"
 "Language-Team: German\n"
 "Language: de_DE\n"
@@ -188,7 +188,7 @@ msgstr "Ein Spiel läuft bereits."
 msgid "RomP is updating. Play once it has restarted."
 msgstr ""
 
-#: crates/romp-app/src/app/game.rs crates/romp-app/src/app/history.rs
+#: crates/romp-app/src/app/game.rs crates/romp-app/src/app/history.rs crates/romp-app/src/app/playthroughs.rs
 msgid "Still syncing your saves. Try again in a moment."
 msgstr "Deine Spielstände werden noch synchronisiert. Versuche es gleich noch einmal."
 
@@ -232,10 +232,6 @@ msgstr "Installation der PS3-Systemsoftware…"
 msgid "macOS stopped PICO-8 from starting. Open PICO-8 once yourself, then try again."
 msgstr ""
 
-#: crates/romp-app/src/app/game.rs crates/romp-app/src/app/history.rs crates/romp-app/src/app/settings.rs crates/romp-app/src/app/slots.rs
-msgid "Close the running game first."
-msgstr "Schließe zuerst das laufende Spiel."
-
 #: crates/romp-app/src/app/game.rs
 msgid "You're offline, so this version doesn't become your main one."
 msgstr "Du bist offline, daher wird diese Version nicht zu deiner Hauptversion."
@@ -251,6 +247,10 @@ msgstr "Das Spiel konnte nicht gestartet werden: {e}"
 #: crates/romp-app/src/app/game.rs
 msgid "{name}'s Vulkan graphics stopped working, so it now uses OpenGL. You can change it back under Graphics in the Consoles part of Settings."
 msgstr "Die Vulkan-Grafik von {name} funktioniert nicht mehr, daher wird jetzt OpenGL verwendet. Du kannst das in den Einstellungen im Bereich Konsolen unter Grafik zurückstellen."
+
+#: crates/romp-app/src/app/game.rs crates/romp-app/src/app/history.rs crates/romp-app/src/app/playthroughs.rs crates/romp-app/src/app/settings.rs crates/romp-app/src/app/slots.rs
+msgid "Close the running game first."
+msgstr "Schließe zuerst das laufende Spiel."
 
 #: crates/romp-app/src/app/game.rs
 msgid "Updating {name}…"
@@ -382,6 +382,26 @@ msgstr "Ein Spiel konnte nicht auf einem Gerät installiert werden"
 msgid "Notification"
 msgstr "Benachrichtigung"
 
+#: crates/romp-app/src/app/patches.rs
+msgid "Connect to RomM to download this patch."
+msgstr ""
+
+#: crates/romp-app/src/app/patches.rs
+msgid "Couldn't apply the patch: {e}."
+msgstr ""
+
+#: crates/romp-app/src/app/patches.rs
+msgid "This patch doesn't match the original game."
+msgstr ""
+
+#: crates/romp-app/src/app/patches.rs
+msgid "RomM returned an empty patched game."
+msgstr ""
+
+#: crates/romp-app/src/app/patches.rs
+msgid "Original game"
+msgstr ""
+
 #: crates/romp-app/src/app/play_status.rs
 msgid "Incomplete"
 msgstr "Unvollständig"
@@ -417,6 +437,22 @@ msgstr "Status…"
 #: crates/romp-app/src/app/play_status.rs
 msgid "Couldn't update the game's status: {e}."
 msgstr "Der Status des Spiels konnte nicht aktualisiert werden: {e}."
+
+#: crates/romp-app/src/app/playthroughs.rs
+msgid "Default playthrough"
+msgstr ""
+
+#: crates/romp-app/src/app/playthroughs.rs
+msgid "Unavailable playthrough"
+msgstr ""
+
+#: crates/romp-app/src/app/playthroughs.rs
+msgid "Choose a different playthrough name."
+msgstr ""
+
+#: crates/romp-app/src/app/playthroughs.rs
+msgid "Couldn't create the playthrough: {e}."
+msgstr ""
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "This save can't be read by this emulator"
@@ -704,6 +740,10 @@ msgstr "Gib deinen Benutzernamen und dein Passwort für RetroAchievements ein."
 msgid "Signing in…"
 msgstr "Anmeldung läuft…"
 
+#: crates/romp-app/src/app/achievements.rs
+msgid "{}% of Steam players"
+msgstr ""
+
 #: crates/romp-app/src/app/collections.rs
 msgid "Series"
 msgstr "Serien"
@@ -957,6 +997,10 @@ msgstr "Sicherheit"
 #: crates/romp-app/src/bios.rs
 msgid "This game needs BIOS files your server doesn't have: {}. Add them to this platform's firmware in RomM."
 msgstr "Dieses Spiel benötigt BIOS-Dateien, die dein Server nicht hat: {}. Füge sie in RomM zur Firmware dieser Plattform hinzu."
+
+#: crates/romp-app/src/channels.rs
+msgid "This playthrough is no longer available on RomM."
+msgstr ""
 
 #: crates/romp-app/src/channels.rs
 msgid "This computer"

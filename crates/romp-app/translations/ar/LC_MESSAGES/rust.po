@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
 "Report-Msgid-Bugs-To: \n"
-"PO-Revision-Date: 2026-12-08 18:53\n"
+"PO-Revision-Date: 2026-12-12 09:56\n"
 "Last-Translator: \n"
 "Language-Team: Arabic\n"
 "Language: ar_SA\n"
@@ -196,7 +196,7 @@ msgstr "هناك لعبة قيد التشغيل الآن."
 msgid "RomP is updating. Play once it has restarted."
 msgstr ""
 
-#: crates/romp-app/src/app/game.rs crates/romp-app/src/app/history.rs
+#: crates/romp-app/src/app/game.rs crates/romp-app/src/app/history.rs crates/romp-app/src/app/playthroughs.rs
 msgid "Still syncing your saves. Try again in a moment."
 msgstr "لا تزال ملفات حفظك قيد المزامنة. حاول مرة أخرى بعد قليل."
 
@@ -240,10 +240,6 @@ msgstr "جارٍ تثبيت برنامج نظام PS3…"
 msgid "macOS stopped PICO-8 from starting. Open PICO-8 once yourself, then try again."
 msgstr ""
 
-#: crates/romp-app/src/app/game.rs crates/romp-app/src/app/history.rs crates/romp-app/src/app/settings.rs crates/romp-app/src/app/slots.rs
-msgid "Close the running game first."
-msgstr "أغلق اللعبة قيد التشغيل أولاً."
-
 #: crates/romp-app/src/app/game.rs
 msgid "You're offline, so this version doesn't become your main one."
 msgstr "أنت أوفلاين، لذلك لن تصبح هذه النسخة نسختك الرئيسية."
@@ -259,6 +255,10 @@ msgstr "تعذر تشغيل اللعبة: {e}"
 #: crates/romp-app/src/app/game.rs
 msgid "{name}'s Vulkan graphics stopped working, so it now uses OpenGL. You can change it back under Graphics in the Consoles part of Settings."
 msgstr "توقف Vulkan عن العمل في {name}، لذلك يستخدم الآن OpenGL. يمكنك إرجاعه من الغرافيك في قسم أجهزة الألعاب ضمن الإعدادات."
+
+#: crates/romp-app/src/app/game.rs crates/romp-app/src/app/history.rs crates/romp-app/src/app/playthroughs.rs crates/romp-app/src/app/settings.rs crates/romp-app/src/app/slots.rs
+msgid "Close the running game first."
+msgstr "أغلق اللعبة قيد التشغيل أولاً."
 
 #: crates/romp-app/src/app/game.rs
 msgid "Updating {name}…"
@@ -394,6 +394,26 @@ msgstr "تعذر تثبيت لعبة على جهاز"
 msgid "Notification"
 msgstr "إشعار"
 
+#: crates/romp-app/src/app/patches.rs
+msgid "Connect to RomM to download this patch."
+msgstr ""
+
+#: crates/romp-app/src/app/patches.rs
+msgid "Couldn't apply the patch: {e}."
+msgstr ""
+
+#: crates/romp-app/src/app/patches.rs
+msgid "This patch doesn't match the original game."
+msgstr ""
+
+#: crates/romp-app/src/app/patches.rs
+msgid "RomM returned an empty patched game."
+msgstr ""
+
+#: crates/romp-app/src/app/patches.rs
+msgid "Original game"
+msgstr ""
+
 #: crates/romp-app/src/app/play_status.rs
 msgid "Incomplete"
 msgstr "لم أكملها"
@@ -429,6 +449,22 @@ msgstr "الحالة…"
 #: crates/romp-app/src/app/play_status.rs
 msgid "Couldn't update the game's status: {e}."
 msgstr "تعذر تحديث حالة اللعبة: {e}."
+
+#: crates/romp-app/src/app/playthroughs.rs
+msgid "Default playthrough"
+msgstr ""
+
+#: crates/romp-app/src/app/playthroughs.rs
+msgid "Unavailable playthrough"
+msgstr ""
+
+#: crates/romp-app/src/app/playthroughs.rs
+msgid "Choose a different playthrough name."
+msgstr ""
+
+#: crates/romp-app/src/app/playthroughs.rs
+msgid "Couldn't create the playthrough: {e}."
+msgstr ""
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "This save can't be read by this emulator"
@@ -728,6 +764,10 @@ msgstr "أدخل اسم المستخدم وكلمة المرور لحسابك ف
 msgid "Signing in…"
 msgstr "جارٍ تسجيل الدخول…"
 
+#: crates/romp-app/src/app/achievements.rs
+msgid "{}% of Steam players"
+msgstr ""
+
 #: crates/romp-app/src/app/collections.rs
 msgid "Series"
 msgstr "السلاسل"
@@ -985,6 +1025,10 @@ msgstr "الأمان"
 #: crates/romp-app/src/bios.rs
 msgid "This game needs BIOS files your server doesn't have: {}. Add them to this platform's firmware in RomM."
 msgstr "هذه اللعبة تحتاج إلى ملفات BIOS غير موجودة على سيرفرك: {}. أضفها إلى الفيرموير الخاص بهذه المنصة في RomM."
+
+#: crates/romp-app/src/channels.rs
+msgid "This playthrough is no longer available on RomM."
+msgstr ""
 
 #: crates/romp-app/src/channels.rs
 msgid "This computer"
