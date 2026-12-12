@@ -26,7 +26,9 @@ pub fn buttons(console: &str) -> Vec<(u32, &'static str)> {
     ];
     let mut list = dpad.to_vec();
     match console {
-        "nes" | "famicom" | "gb" | "gbc" | "sgb" => return NES_PAD.to_vec(),
+        "nes" | "famicom" | "gb" | "gbc" | "sgb" | "supervision" | "mega-duck-slash-cougar-boy" => {
+            return NES_PAD.to_vec()
+        }
         // Nestopia reads these from L and R on a Disk System game
         // (poll_fds_buttons in its libretro.cpp); R moves on to the next disk.
         "fds" => {
@@ -62,7 +64,7 @@ pub fn buttons(console: &str) -> Vec<(u32, &'static str)> {
             list.extend([(B, "1"), (A, "2"), (START, gettext_noop!("Start"))]);
         }
         // RPCS3 binds the same sixteen buttons by the PlayStation names, so the PS3 shares the PS1 list.
-        "psx" | "ps3" => {
+        "psx" | "ps2" | "ps3" | "psvita" => {
             list.extend([
                 (B, gettext_noop!("Cross")),
                 (A, gettext_noop!("Circle")),
@@ -145,6 +147,263 @@ pub fn buttons(console: &str) -> Vec<(u32, &'static str)> {
             (L2, "Z"),
             (R2, gettext_noop!("Hold for C buttons")),
             (START, gettext_noop!("Start")),
+        ]),
+        "psp" => list.extend([
+            (B, gettext_noop!("Cross")),
+            (A, gettext_noop!("Circle")),
+            (Y, gettext_noop!("Square")),
+            (X, gettext_noop!("Triangle")),
+            (L, "L"),
+            (R, "R"),
+            (SELECT, gettext_noop!("Select")),
+            (START, gettext_noop!("Start")),
+        ]),
+        "nds" => list.extend([
+            (A, "A"),
+            (B, "B"),
+            (X, "X"),
+            (Y, "Y"),
+            (L, "L"),
+            (R, "R"),
+            (SELECT, gettext_noop!("Select")),
+            (START, gettext_noop!("Start")),
+            (L2, gettext_noop!("Microphone")),
+            (R2, gettext_noop!("Next screen layout")),
+            (L3, gettext_noop!("Close lid")),
+            (R3, gettext_noop!("Touch screen")),
+        ]),
+        "3ds" | "new-nintendo-3ds" => list.extend([
+            (A, "A"),
+            (B, "B"),
+            (X, "X"),
+            (Y, "Y"),
+            (L, "L"),
+            (R, "R"),
+            (L2, "ZL"),
+            (R2, "ZR"),
+            (SELECT, gettext_noop!("Select")),
+            (START, gettext_noop!("Start")),
+            (L3, gettext_noop!("Home / swap screens")),
+            (R3, gettext_noop!("Touch screen")),
+        ]),
+        "ngc" => list.extend([
+            (A, "A"),
+            (B, "B"),
+            (X, "X"),
+            (Y, "Y"),
+            (R, "Z"),
+            (L2, "L"),
+            (R2, "R"),
+            (L3, gettext_noop!("L analog")),
+            (R3, gettext_noop!("R analog")),
+            (START, gettext_noop!("Start")),
+        ]),
+        "virtualboy" => {
+            return vec![
+                (UP, gettext_noop!("Left pad up")),
+                (DOWN, gettext_noop!("Left pad down")),
+                (LEFT, gettext_noop!("Left pad left")),
+                (RIGHT, gettext_noop!("Left pad right")),
+                (L2, gettext_noop!("Right pad up")),
+                (L3, gettext_noop!("Right pad down")),
+                (R2, gettext_noop!("Right pad left")),
+                (R3, gettext_noop!("Right pad right")),
+                (A, "A"),
+                (B, "B"),
+                (L, "L"),
+                (R, "R"),
+                (SELECT, gettext_noop!("Select")),
+                (START, gettext_noop!("Start")),
+            ]
+        }
+        "pokemon-mini" => list.extend([
+            (A, "A"),
+            (B, "B"),
+            (R, "C"),
+            (L, gettext_noop!("Shake")),
+            (SELECT, gettext_noop!("Power")),
+        ]),
+        "wonderswan" | "wonderswan-color" => {
+            return vec![
+                (UP, "X1"),
+                (RIGHT, "X2"),
+                (DOWN, "X3"),
+                (LEFT, "X4"),
+                (R2, "Y1"),
+                (R, "Y2"),
+                (L2, "Y3"),
+                (L, "Y4"),
+                (A, "A"),
+                (B, "B"),
+                (START, gettext_noop!("Start")),
+                (SELECT, gettext_noop!("Rotate screen and controls")),
+            ]
+        }
+        "neo-geo-pocket" | "neo-geo-pocket-color" => {
+            list.extend([(B, "A"), (A, "B"), (START, gettext_noop!("Option"))])
+        }
+        "neo-geo-cd" => list.extend([
+            (B, "A"),
+            (A, "B"),
+            (Y, "C"),
+            (X, "D"),
+            (SELECT, gettext_noop!("Select")),
+            (START, gettext_noop!("Start")),
+        ]),
+        "tg16" | "turbografx-cd" | "supergrafx" => list.extend([
+            (A, "I"),
+            (B, "II"),
+            (Y, "III"),
+            (X, "IV"),
+            (L, "V"),
+            (R, "VI"),
+            (L2, gettext_noop!("Mode switch")),
+            (SELECT, gettext_noop!("Select")),
+            (START, gettext_noop!("Run")),
+        ]),
+        "pc-fx" => list.extend([
+            (A, "I"),
+            (B, "II"),
+            (X, "III"),
+            (Y, "IV"),
+            (L, "V"),
+            (R, "VI"),
+            (L2, gettext_noop!("Mode 1")),
+            (R2, gettext_noop!("Mode 2")),
+            (SELECT, gettext_noop!("Select")),
+            (START, gettext_noop!("Run")),
+        ]),
+        "3do" => list.extend([
+            (Y, "A"),
+            (B, "B"),
+            (A, "C"),
+            (L, "L"),
+            (R, "R"),
+            (SELECT, gettext_noop!("X (Stop)")),
+            (START, gettext_noop!("P (Play / Pause)")),
+        ]),
+        "vectrex" => list.extend([(A, "1"), (B, "2"), (X, "3"), (Y, "4")]),
+        "lynx" => list.extend([
+            (A, "A"),
+            (B, "B"),
+            (L, gettext_noop!("Option 1")),
+            (R, gettext_noop!("Option 2")),
+            (START, gettext_noop!("Pause")),
+        ]),
+        // Stella exposes the Booster Grip and the console switches.
+        "atari2600" => list.extend([
+            (B, gettext_noop!("Fire")),
+            (A, gettext_noop!("Trigger")),
+            (Y, gettext_noop!("Booster")),
+            (SELECT, gettext_noop!("Select")),
+            (START, gettext_noop!("Reset")),
+            (L, gettext_noop!("Left difficulty A")),
+            (L2, gettext_noop!("Left difficulty B")),
+            (R, gettext_noop!("Right difficulty A")),
+            (R2, gettext_noop!("Right difficulty B")),
+            (L3, gettext_noop!("Color")),
+            (R3, gettext_noop!("Black and white")),
+        ]),
+        "atari7800" => list.extend([
+            (B, "1"),
+            (A, "2"),
+            (SELECT, gettext_noop!("Select")),
+            (START, gettext_noop!("Pause")),
+            (X, gettext_noop!("Reset")),
+            (L, gettext_noop!("Left difficulty")),
+            (R, gettext_noop!("Right difficulty")),
+        ]),
+        "atari5200" => list.extend([
+            (A, gettext_noop!("Fire 1")),
+            (B, gettext_noop!("Fire 2")),
+            (X, gettext_noop!("Keypad #")),
+            (Y, gettext_noop!("Keypad *")),
+            (R, gettext_noop!("Keypad 0")),
+            (R2, gettext_noop!("Keypad 1")),
+            (L2, gettext_noop!("Keypad 3")),
+            (R3, gettext_noop!("Keypad 5")),
+            (L3, gettext_noop!("Keypad 7")),
+            (L, gettext_noop!("Keypad 9 / on-screen keypad")),
+            (SELECT, gettext_noop!("Pause")),
+            (START, gettext_noop!("Start")),
+        ]),
+        "jaguar" | "atari-jaguar-cd" => list.extend([
+            (A, "A"),
+            (B, "B"),
+            (Y, "C"),
+            (X, gettext_noop!("X (Pro) / keypad 0")),
+            (L2, gettext_noop!("Y (Pro) / keypad 3")),
+            (R2, gettext_noop!("Z (Pro) / keypad 4")),
+            (L, gettext_noop!("L (Pro) / keypad 1")),
+            (R, gettext_noop!("R (Pro) / keypad 2")),
+            (L3, gettext_noop!("Keypad 5")),
+            (R3, gettext_noop!("Keypad 6")),
+            (SELECT, gettext_noop!("Pause")),
+            (START, gettext_noop!("Option")),
+        ]),
+        "tic-80" => list.extend([(B, "A"), (A, "B"), (Y, "X"), (X, "Y")]),
+        // Each GW simulation assigns its own actions and has its own controller overlay.
+        "g-and-w" => list.extend([
+            (A, "A"),
+            (B, "B"),
+            (X, "X"),
+            (Y, "Y"),
+            (L, "L1"),
+            (R, "R1"),
+            (L2, "L2"),
+            (R2, "R2"),
+            (L3, "L3"),
+            (R3, "R3"),
+            (SELECT, gettext_noop!("Select")),
+            (START, gettext_noop!("Start / show game controls")),
+        ]),
+        "fairchild-channel-f" => {
+            return vec![
+                (UP, gettext_noop!("Forward")),
+                (DOWN, gettext_noop!("Back")),
+                (LEFT, gettext_noop!("Left")),
+                (RIGHT, gettext_noop!("Right")),
+                (B, gettext_noop!("Push")),
+                (X, gettext_noop!("Pull")),
+                (Y, gettext_noop!("Rotate left")),
+                (A, gettext_noop!("Rotate right")),
+                (SELECT, gettext_noop!("Swap controllers")),
+                (START, gettext_noop!("Switch console / controller")),
+            ]
+        }
+        // Gearcoleco assigns 0, 9 and the Super Action Controller’s other two colors to analog axes.
+        "colecovision" => list.extend([
+            (B, gettext_noop!("Yellow (left)")),
+            (A, gettext_noop!("Red (right)")),
+            (Y, gettext_noop!("Keypad 1")),
+            (X, gettext_noop!("Keypad 2")),
+            (L, gettext_noop!("Keypad 3")),
+            (R, gettext_noop!("Keypad 4")),
+            (L2, gettext_noop!("Keypad 5")),
+            (R2, gettext_noop!("Keypad 6")),
+            (L3, gettext_noop!("Keypad 7")),
+            (R3, gettext_noop!("Keypad 8")),
+            (START, gettext_noop!("Keypad *")),
+            (SELECT, gettext_noop!("Keypad #")),
+        ]),
+        "intellivision" => list.extend([
+            (A, gettext_noop!("Right action")),
+            (B, gettext_noop!("Left action")),
+            (Y, gettext_noop!("Top action")),
+            (X, gettext_noop!("Last keypad key")),
+            (L, gettext_noop!("Open keypad (left)")),
+            (R, gettext_noop!("Open keypad (right)")),
+            (L2, gettext_noop!("Keypad clear")),
+            (R2, gettext_noop!("Keypad enter")),
+            (L3, gettext_noop!("Keypad 0")),
+            (R3, gettext_noop!("Keypad 5")),
+            (START, gettext_noop!("Pause")),
+            (SELECT, gettext_noop!("Swap controllers")),
+        ]),
+        "odyssey-2" | "videopac-g7400" => list.extend([
+            (B, gettext_noop!("Action")),
+            (SELECT, gettext_noop!("Show keyboard")),
+            (Y, gettext_noop!("Move keyboard")),
         ]),
         _ => return BUTTONS.to_vec(),
     }
@@ -229,7 +488,6 @@ mod tests {
 
     #[test]
     fn a_console_without_an_entry_lists_every_button() {
-        assert_eq!(buttons("atari7800").len(), BUTTONS.len());
         assert_eq!(buttons("not-a-console").len(), BUTTONS.len());
     }
 }
