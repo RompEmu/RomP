@@ -822,6 +822,12 @@ mod tests {
             let photo = for_console(slug).unwrap_or_else(|| panic!("missing layout for {slug}"));
             let size = photo.image().size();
             let buttons = crate::controllers::buttons(slug);
+            assert_eq!(size.width, 960, "{slug}: unexpected coordinate scale");
+            for &(id, name) in &buttons {
+                if shoulder_callout(slug, id) {
+                    assert!(photo.point(id).is_some(), "{slug}: missing {name} callout");
+                }
+            }
             let mut used = HashSet::new();
             for &(id, x, y) in photo.points {
                 assert!(

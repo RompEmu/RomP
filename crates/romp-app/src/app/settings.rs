@@ -1,6 +1,7 @@
 use super::{on_ui, with_controller, Controller, SCREEN_LIBRARY, SCREEN_SETTINGS};
 use crate::achievements::popups;
 use crate::console_settings::{self, Chosen};
+use crate::controller_photos::{self, Artwork};
 use crate::cores::core_for_platform;
 use crate::details::human_size;
 use crate::gamepads::Button;
@@ -506,15 +507,13 @@ impl Controller {
                 .map_or_else(|| tr!("All consoles"), |(_, name)| name.clone())
                 .into(),
         );
-        let photo = console
-            .as_deref()
-            .and_then(crate::controller_photos::for_console);
+        let photo = console.as_deref().and_then(controller_photos::for_console);
         let photo_console = console
             .as_deref()
             .filter(|_| photo.is_some())
             .unwrap_or_default();
         if ui.get_remap_photo_console() != photo_console {
-            ui.set_remap_photo_image(photo.map_or_else(Default::default, |p| p.image()));
+            ui.set_remap_photo_image(photo.map(Artwork::image).unwrap_or_default());
             ui.set_remap_photo_console(photo_console.into());
         }
         let view = match &console {
@@ -530,7 +529,7 @@ impl Controller {
                     photo_x,
                     photo_y,
                     hit_size: photo.map_or(0, |p| p.hit_size(*button)),
-                    shoulder: crate::controller_photos::shoulder_callout(photo_console, *button),
+                    shoulder: controller_photos::shoulder_callout(photo_console, *button),
                     name: translate(name).into(),
                     binding: if keyboard {
                         mapping::key_label(&view.key_for(*button))
