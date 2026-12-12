@@ -51,7 +51,7 @@ pub fn buttons(console: &str) -> Vec<(u32, &'static str)> {
                 (START, gettext_noop!("Start")),
             ]);
         }
-        "genesis" => {
+        "genesis" | "segacd" | "sega32" => {
             list.extend([(Y, "A"), (B, "B"), (A, "C"), (L, "X"), (X, "Y"), (R, "Z")]);
             list.extend([
                 (SELECT, gettext_noop!("Mode")),
@@ -106,6 +106,46 @@ pub fn buttons(console: &str) -> Vec<(u32, &'static str)> {
                 (SELECT, gettext_noop!("Select")),
             ]);
         }
+        // Beetle Saturn, 3D Control Pad.
+        "saturn" => list.extend([
+            (B, "A"),
+            (A, "B"),
+            (R, "C"),
+            (Y, "X"),
+            (X, "Y"),
+            (L, "Z"),
+            (L2, "L"),
+            (R2, "R"),
+            (SELECT, gettext_noop!("Mode switch")),
+            (START, gettext_noop!("Start")),
+        ]),
+        // Flycast’s extended Dreamcast pad adds C, D and Z to the standard pad.
+        "dc" => list.extend([
+            (B, "A"),
+            (A, "B"),
+            (L, "C"),
+            (SELECT, "D"),
+            (Y, "X"),
+            (X, "Y"),
+            (R, "Z"),
+            (L2, gettext_noop!("Left trigger")),
+            (R2, gettext_noop!("Right trigger")),
+            (START, gettext_noop!("Start")),
+        ]),
+        // FAKE-08 exposes pause alongside the two cartridge action buttons.
+        "pico" => list.extend([(B, "O"), (A, "X"), (START, gettext_noop!("Pause"))]),
+        // Mupen64Plus-Next multiplexes the four face buttons while R2 is held.
+        "n64" => list.extend([
+            (B, gettext_noop!("A / C down")),
+            (Y, gettext_noop!("B / C left")),
+            (A, gettext_noop!("C right")),
+            (X, gettext_noop!("C up")),
+            (L, "L"),
+            (R, "R"),
+            (L2, "Z"),
+            (R2, gettext_noop!("Hold for C buttons")),
+            (START, gettext_noop!("Start")),
+        ]),
         _ => return BUTTONS.to_vec(),
     }
     list

@@ -1130,6 +1130,34 @@ msgstr ""
 msgid "Right stick"
 msgstr ""
 
+#: crates/romp-app/src/controllers.rs
+msgid "Mode switch"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs crates/romp-app/src/mapping.rs
+msgid "Pause"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "A / C down"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "B / C left"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "C right"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "C up"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Hold for C buttons"
+msgstr ""
+
 #: crates/romp-app/src/cores.rs
 msgid "Could not reach the download server"
 msgstr ""
@@ -1480,10 +1508,6 @@ msgstr ""
 
 #: crates/romp-app/src/looks.rs
 msgid "Dithering"
-msgstr ""
-
-#: crates/romp-app/src/mapping.rs
-msgid "Pause"
 msgstr ""
 
 #: crates/romp-app/src/mapping.rs
