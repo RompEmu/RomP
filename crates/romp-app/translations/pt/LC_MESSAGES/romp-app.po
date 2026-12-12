@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
-"PO-Revision-Date: 2026-12-09 17:54\n"
+"PO-Revision-Date: 2026-12-12 09:56\n"
 "Last-Translator: \n"
 "Language-Team: Portuguese, Brazilian\n"
 "Language: pt_BR\n"
@@ -116,7 +116,6 @@ msgstr "Aguardando aprovação… ({}:{}{})"
 msgid "Try again"
 msgstr "Tentar novamente"
 
-#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "Downloaded"
 msgstr "Baixados"
@@ -240,16 +239,44 @@ msgid "Clear search"
 msgstr "Limpar busca"
 
 #: crates/romp-app/ui/app.slint
-msgid "Name"
-msgstr "Nome"
+msgid "Show games for any number of players"
+msgstr ""
 
 #: crates/romp-app/ui/app.slint
-msgid "Date added"
-msgstr "Data de adição"
+msgid "Show games for at least 2 players"
+msgstr ""
 
 #: crates/romp-app/ui/app.slint
-msgid "Last played"
-msgstr "Jogado por último"
+msgid "Show games for at least 4 players"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Sort by name (A–Z)"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Sort by date added (newest first)"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Sort by last played (most recent first)"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Recently played games are always sorted by last played"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Only downloaded games are available offline"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Show all games"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Show only downloaded games"
+msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "Surprise me: open a random game from this list"
@@ -398,8 +425,32 @@ msgid "Delete"
 msgstr "Excluir"
 
 #: crates/romp-app/ui/app.slint
+msgid "Translation patches and hacks"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Playthrough"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "New playthrough name"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Create"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "History"
 msgstr "Histórico"
+
+#: crates/romp-app/ui/app.slint
+msgid "Steam achievements"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Reveal hidden achievement"
+msgstr ""
 
 #: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
 msgid "Achievements"
