@@ -527,7 +527,14 @@ impl Controller {
         ui.set_remap_rows(ModelRc::new(VecModel::from(rows)));
         ui.set_remap_waiting(waiting.is_some());
         let hint = notice.map_or_else(
-            || translate(if keyboard { KEYBOARD_HINT } else { PAD_HINT }),
+            || {
+                let mut hint = translate(if keyboard { KEYBOARD_HINT } else { PAD_HINT });
+                if let Some(note) = console.as_deref().and_then(crate::controllers::layout_note) {
+                    hint.push(' ');
+                    hint.push_str(&translate(note));
+                }
+                hint
+            },
             str::to_string,
         );
         ui.set_remap_hint(hint.into());

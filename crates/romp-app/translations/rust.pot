@@ -1130,6 +1130,10 @@ msgstr ""
 msgid "Right stick"
 msgstr ""
 
+#: crates/romp-app/src/controllers.rs crates/romp-app/src/pad_labels.rs
+msgid "Home"
+msgstr ""
+
 #: crates/romp-app/src/controllers.rs
 msgid "Mode switch"
 msgstr ""
@@ -1179,11 +1183,11 @@ msgid "Home / swap screens"
 msgstr ""
 
 #: crates/romp-app/src/controllers.rs
-msgid "L analog"
+msgid "L soft press"
 msgstr ""
 
 #: crates/romp-app/src/controllers.rs
-msgid "R analog"
+msgid "R soft press"
 msgstr ""
 
 #: crates/romp-app/src/controllers.rs
@@ -1535,7 +1539,11 @@ msgid "Help"
 msgstr ""
 
 #: crates/romp-app/src/controllers.rs
-msgid "Fire (alternate)"
+msgid "Fire (X)"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Fire (Y)"
 msgstr ""
 
 #: crates/romp-app/src/controllers.rs
@@ -1555,27 +1563,11 @@ msgid "Shortcut modifier"
 msgstr ""
 
 #: crates/romp-app/src/controllers.rs
-msgid "Jump"
+msgid "Fire 2 / jump"
 msgstr ""
 
 #: crates/romp-app/src/controllers.rs
-msgid "Emulator settings"
-msgstr ""
-
-#: crates/romp-app/src/controllers.rs
-msgid "Switch joystick"
-msgstr ""
-
-#: crates/romp-app/src/controllers.rs
-msgid "Mouse speed"
-msgstr ""
-
-#: crates/romp-app/src/controllers.rs
-msgid "Mouse mode"
-msgstr ""
-
-#: crates/romp-app/src/controllers.rs
-msgid "Mouse and keyboard status"
+msgid "Fire 3"
 msgstr ""
 
 #: crates/romp-app/src/controllers.rs
@@ -1652,6 +1644,46 @@ msgstr ""
 
 #: crates/romp-app/src/controllers.rs
 msgid "Service"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Shows the six-button Mega Drive pad."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Shows the Saturn 3D Control Pad."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "C, D and Z are on the extended Dreamcast pad."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Use the right stick for C, or hold the C-buttons modifier and press a face button."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "These bindings apply to FAKE-08. Standalone PICO-8 uses its own controls."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Shows the Wii Classic Controller Pro."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Use the mode switch for six-button games."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Each handheld has its own controls. Press Start in the game to see its layout."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Shows the four-button Gravis GamePad. DOSBox can also choose a mapping for the game."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "The cabinet buttons used depend on the game."
 msgstr ""
 
 #: crates/romp-app/src/cores.rs
@@ -2100,10 +2132,6 @@ msgstr ""
 
 #: crates/romp-app/src/pad_labels.rs
 msgid "PS button"
-msgstr ""
-
-#: crates/romp-app/src/pad_labels.rs
-msgid "Home"
 msgstr ""
 
 #: crates/romp-app/src/pad_labels.rs

@@ -1,8 +1,12 @@
+//! Digital targets in RomP's remapper. IDs are the emulator inputs, not positions
+//! on the player’s physical pad. See the [libretro controller tables](https://docs.libretro.com/library/)
+//! and the named cores’ input descriptors for assignments. Sticks and touch travel separately.
+
 use crate::gettext_noop;
 use crate::input::{A, B, DOWN, L, L2, L3, LEFT, R, R2, R3, RIGHT, SELECT, START, UP, X, Y};
 use crate::mapping::BUTTONS;
 
-/// NES, Famicom, Game Boy and their kin share one pad shape, so they share one list.
+/// Two face buttons, Start and Select, shared by several consoles and handhelds.
 const NES_PAD: [(u32, &str); 8] = [
     (UP, gettext_noop!("Up")),
     (DOWN, gettext_noop!("Down")),
@@ -63,7 +67,7 @@ pub fn buttons(console: &str) -> Vec<(u32, &'static str)> {
         "sms" | "gamegear" | "sg1000" => {
             list.extend([(B, "1"), (A, "2"), (START, gettext_noop!("Start"))]);
         }
-        // RPCS3 binds the same sixteen buttons by the PlayStation names, so the PS3 shares the PS1 list.
+        // DualShock layouts, including the extended Vita TV buttons exposed by Vita3K.
         "psx" | "ps2" | "ps3" | "psvita" => {
             list.extend([
                 (B, gettext_noop!("Cross")),
@@ -101,13 +105,20 @@ pub fn buttons(console: &str) -> Vec<(u32, &'static str)> {
                 (START, gettext_noop!("Start")),
             ]);
         }
-        "wii" => {
-            list.extend([(A, "A"), (B, "B"), (X, "X"), (Y, "Y"), (L, "L"), (R, "R")]);
-            list.extend([
-                (START, gettext_noop!("Start")),
-                (SELECT, gettext_noop!("Select")),
-            ]);
-        }
+        // Dolphin's Classic Controller Pro has both pairs of shoulder buttons and Home.
+        "wii" => list.extend([
+            (A, "A"),
+            (B, "B"),
+            (X, "X"),
+            (Y, "Y"),
+            (L, "L"),
+            (R, "R"),
+            (L2, "ZL"),
+            (R2, "ZR"),
+            (START, "+"),
+            (SELECT, "−"),
+            (R3, gettext_noop!("Home")),
+        ]),
         // Beetle Saturn, 3D Control Pad.
         "saturn" => list.extend([
             (B, "A"),
@@ -194,8 +205,8 @@ pub fn buttons(console: &str) -> Vec<(u32, &'static str)> {
             (R, "Z"),
             (L2, "L"),
             (R2, "R"),
-            (L3, gettext_noop!("L analog")),
-            (R3, gettext_noop!("R analog")),
+            (L3, gettext_noop!("L soft press")),
+            (R3, gettext_noop!("R soft press")),
             (START, gettext_noop!("Start")),
         ]),
         "virtualboy" => {
@@ -240,7 +251,7 @@ pub fn buttons(console: &str) -> Vec<(u32, &'static str)> {
             ]
         }
         "neo-geo-pocket" | "neo-geo-pocket-color" => {
-            list.extend([(B, "A"), (A, "B"), (START, gettext_noop!("Option"))])
+            list.extend([(B, "A"), (A, "B"), (START, gettext_noop!("Option"))]);
         }
         "neo-geo-cd" => list.extend([
             (B, "A"),
@@ -440,8 +451,8 @@ pub fn buttons(console: &str) -> Vec<(u32, &'static str)> {
         ]),
         "zxs" => list.extend([
             (A, gettext_noop!("Fire")),
-            (X, gettext_noop!("Fire (alternate)")),
-            (Y, gettext_noop!("Fire (alternate)")),
+            (X, gettext_noop!("Fire (X)")),
+            (Y, gettext_noop!("Fire (Y)")),
             (B, gettext_noop!("Jump (up)")),
             (L, gettext_noop!("Return")),
             (R, gettext_noop!("Space")),
@@ -456,17 +467,12 @@ pub fn buttons(console: &str) -> Vec<(u32, &'static str)> {
             (R2, "F2"),
             (SELECT, gettext_noop!("Shortcut modifier")),
         ]),
+        // Hatari's src/retro/main_retro.c and joy_ui.c agree on these three fire inputs.
         "atari-st" => list.extend([
-            (A, gettext_noop!("Fire")),
-            (B, gettext_noop!("Jump")),
-            (Y, gettext_noop!("Emulator settings")),
-            (L, gettext_noop!("Switch joystick")),
-            (R, gettext_noop!("Mouse speed")),
-            (SELECT, gettext_noop!("Mouse mode")),
-            (START, gettext_noop!("Virtual keyboard")),
-            (L2, gettext_noop!("Mouse and keyboard status")),
+            (B, gettext_noop!("Fire")),
+            (Y, gettext_noop!("Fire 2 / jump")),
+            (A, gettext_noop!("Fire 3")),
         ]),
-        // DOSBox Pure’s four-button Gravis GamePad. Automatic keyboard mappings are game-specific.
         "dos" => list.extend([
             (Y, gettext_noop!("Button 1")),
             (X, gettext_noop!("Button 2")),
@@ -543,24 +549,55 @@ pub fn buttons(console: &str) -> Vec<(u32, &'static str)> {
     list
 }
 
+/// Explain layouts whose extra buttons depend on the controller type or game.
+pub fn layout_note(console: &str) -> Option<&'static str> {
+    Some(match console {
+        "genesis" | "segacd" | "sega32" => gettext_noop!("Shows the six-button Mega Drive pad."),
+        "saturn" => gettext_noop!("Shows the Saturn 3D Control Pad."),
+        "dc" => gettext_noop!("C, D and Z are on the extended Dreamcast pad."),
+        "n64" => gettext_noop!(
+            "Use the right stick for C, or hold the C-buttons modifier and press a face button."
+        ),
+        "pico" => gettext_noop!(
+            "These bindings apply to FAKE-08. Standalone PICO-8 uses its own controls."
+        ),
+        "wii" => gettext_noop!("Shows the Wii Classic Controller Pro."),
+        "tg16" | "turbografx-cd" | "supergrafx" => {
+            gettext_noop!("Use the mode switch for six-button games.")
+        }
+        "g-and-w" => gettext_noop!(
+            "Each handheld has its own controls. Press Start in the game to see its layout."
+        ),
+        "dos" => gettext_noop!(
+            "Shows the four-button Gravis GamePad. DOSBox can also choose a mapping for the game."
+        ),
+        slug if crate::bios::ARCADE.contains(&slug)
+            || crate::bios::FLYCAST_ARCADE.contains(&slug) =>
+        {
+            gettext_noop!("The cabinet buttons used depend on the game.")
+        }
+        _ => return None,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn every_listed_button_is_a_known_button_once() {
-        for slug in [
-            "nes", "famicom", "fds", "gb", "gbc", "gba", "snes", "sfam", "genesis", "sms",
-            "gamegear", "sg1000", "psx", "ps3", "xbox", "wii",
-        ] {
+        for slug in
+            crate::cores::all_platforms().chain([crate::rpcs3::PLATFORM, crate::xemu::PLATFORM])
+        {
             let list = buttons(slug);
+            assert_ne!(list, BUTTONS, "{slug} uses the unknown-console fallback");
             let mut seen = Vec::new();
             for (id, _) in &list {
                 assert!(BUTTONS.iter().any(|(b, _)| b == id), "{slug}");
                 assert!(!seen.contains(id), "{slug} repeats a button");
                 seen.push(*id);
             }
-            for must in [UP, DOWN, LEFT, RIGHT, START] {
+            for must in [UP, DOWN, LEFT, RIGHT] {
                 assert!(seen.contains(&must), "{slug} lacks a required button");
             }
         }
@@ -572,6 +609,53 @@ mod tests {
         for want in [(Y, "A"), (B, "B"), (A, "C"), (L, "X"), (X, "Y"), (R, "Z")] {
             assert!(list.contains(&want), "{want:?}");
         }
+    }
+
+    #[test]
+    fn sega_add_ons_share_the_six_button_pad_but_saturn_has_its_own_wiring() {
+        for slug in ["segacd", "sega32"] {
+            assert_eq!(buttons(slug), buttons("genesis"));
+        }
+        let saturn = buttons("saturn");
+        for button in [
+            (B, "A"),
+            (R, "C"),
+            (L, "Z"),
+            (L2, "L"),
+            (SELECT, "Mode switch"),
+        ] {
+            assert!(saturn.contains(&button));
+        }
+    }
+
+    #[test]
+    fn reported_consoles_expose_their_core_inputs() {
+        let n64 = buttons("n64");
+        for button in [
+            (B, "A / C down"),
+            (Y, "B / C left"),
+            (A, "C right"),
+            (X, "C up"),
+            (R2, "Hold for C buttons"),
+            (L2, "Z"),
+        ] {
+            assert!(n64.contains(&button));
+        }
+        let dc = buttons("dc");
+        for button in [
+            (B, "A"),
+            (L, "C"),
+            (SELECT, "D"),
+            (R, "Z"),
+            (L2, "Left trigger"),
+            (R2, "Right trigger"),
+        ] {
+            assert!(dc.contains(&button));
+        }
+        assert_eq!(
+            &buttons("pico")[4..],
+            &[(B, "O"), (A, "X"), (START, "Pause")]
+        );
     }
 
     #[test]
