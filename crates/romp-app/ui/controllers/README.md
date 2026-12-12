@@ -31,3 +31,30 @@ Bundled photos are resized, framed, and in some cases cropped to show the contro
 | [virtualboy](https://commons.wikimedia.org/wiki/File:Virtual-Boy-Controller.jpg) | Evan-Amos | Public domain |
 | [wii](https://commons.wikimedia.org/wiki/File:Wii-classic-controller-pro.jpg) | M ASEM ( t ) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) |
 | [xbox](https://commons.wikimedia.org/wiki/File:Xbox-Controller-S-FR.jpg) | Evan-Amos | Public domain |
+| [3do](https://commons.wikimedia.org/wiki/File:Panasonic-3DO-Controller.jpg) | WikiRami12 | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) |
+| [aes](https://commons.wikimedia.org/wiki/File:Neo-Geo-AES-Controller-FL.jpg) | Evan-Amos | Public domain |
+| [arcade](https://commons.wikimedia.org/wiki/File:Sega-Dreamcast-Arcade-Stick.jpg) | Evan-Amos | Public domain |
+| [atari5200](https://commons.wikimedia.org/wiki/File:Atari-5200-Controller.jpg) | Evan-Amos | Public domain |
+| [atari7800](https://commons.wikimedia.org/wiki/File:Atari-CX78-7800-Controller-FL.jpg) | Evan-Amos | Public domain |
+| [avenue](https://commons.wikimedia.org/wiki/File:Arcade_Pad_6.jpg) | Jzh2074 John Cummings https://en.wikipedia.org/wiki/ja:User:VIC Hotaru3 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) |
+| [cd32](https://commons.wikimedia.org/wiki/File:Amiga-CD32-Controller-Flat.jpg) | Evan-Amos | Public domain |
+| [cdi](https://commons.wikimedia.org/wiki/File:Philips-CDi-Controller-Gamepad.jpg) | Evan-Amos | Public domain |
+| [channel](https://commons.wikimedia.org/wiki/File:Fairchild-Channel-F.jpg) | Evan-Amos | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) |
+| [coleco](https://commons.wikimedia.org/wiki/File:Super_Action_Controller_Coleco_DSCF0353.JPG) | Museo8bits | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) |
+| [comp](https://commons.wikimedia.org/wiki/File:Competition_pro_first_version_45deg.png) | Kshade | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) |
+| [gravis](https://commons.wikimedia.org/wiki/File:Gravis_pc_gamepad_%28cropped%29.jpg) | Tosiabunio | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0) |
+| [gxpad](https://commons.wikimedia.org/wiki/File:Amstrad-GX4000-Controller-FL.jpg) | Evan-Amos | Public domain |
+| [intv](https://commons.wikimedia.org/wiki/File:Intellivision-Controller.jpg) | Evan-Amos | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) |
+| [jaguar](https://commons.wikimedia.org/wiki/File:Atari-Jaguar-Pro-Controller-Flat.jpg) | Evan-Amos | Public domain |
+| [joystick](https://commons.wikimedia.org/wiki/File:Atari-2600-Joystick.jpg) | Evan-Amos | Public domain |
+| [lynx](https://commons.wikimedia.org/wiki/File:Atari-Lynx-II-Front-Flat.jpg) | Evan-Amos | Public domain |
+| [megaduck](https://commons.wikimedia.org/wiki/File:Mega-Duck-Handheld-FL.jpg) | Evan-Amos | Public domain |
+| [neocd](https://commons.wikimedia.org/wiki/File:Neo-Geo-CD-Controller-FL.jpg) | Evan-Amos | Public domain |
+| [ngp](https://commons.wikimedia.org/wiki/File:Neo-Geo-Pocket-Anthra-Left.jpg) | Evan-Amos | Public domain |
+| [ngpc](https://commons.wikimedia.org/wiki/File:Neo-Geo-Pocket-Color-Blue-Left.jpg) | Evan-Amos | Public domain |
+| [odyssey](https://commons.wikimedia.org/wiki/File:Magnavox-Odyssey-2-Console-Set.jpg) | Evan-Amos | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) |
+| [pcfx](https://commons.wikimedia.org/wiki/File:NEC-PC-FX-Controller-Flat.jpg) | Evan-Amos | Public domain |
+| [supervision](https://commons.wikimedia.org/wiki/File:Watara-Supervision-FR.jpg) | Evan-Amos | Public domain |
+| [vectrex](https://commons.wikimedia.org/wiki/File:Vectrex_controller_MB.jpg) | Ubahnverleih | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) |
+| [ws](https://commons.wikimedia.org/wiki/File:WonderSwan-Black-Left.jpg) | Evan-Amos | Public domain |
+| [wsc](https://commons.wikimedia.org/wiki/File:WonderSwan-Color-Blue-Left.jpg) | Evan-Amos | Public domain |
