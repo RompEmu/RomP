@@ -419,6 +419,7 @@ impl Controller {
         let waiting = self.remap_waiting.get();
         let mappings = self.mappings.borrow();
         if device == SHORTCUTS {
+            ui.set_remap_photo_console(Default::default());
             let mut rows: Vec<RemapRow> = HOTKEYS
                 .iter()
                 .enumerate()
@@ -426,6 +427,7 @@ impl Controller {
                     name: translate(label).into(),
                     binding: mapping::combo_label(&mappings.hotkey_key(*hotkey)).into(),
                     waiting: waiting == Some(i as u32),
+                    ..Default::default()
                 })
                 .collect();
             let combo = mappings.menu_combo();
@@ -440,6 +442,7 @@ impl Controller {
                 }
                 .into(),
                 waiting: menu_waiting,
+                ..Default::default()
             });
             ui.set_remap_rows(ModelRc::new(VecModel::from(rows)));
             ui.set_remap_waiting(waiting.is_some());
@@ -503,6 +506,11 @@ impl Controller {
                 .map_or_else(|| tr!("All consoles"), |(_, name)| name.clone())
                 .into(),
         );
+        let photo_console = console
+            .as_deref()
+            .filter(|slug| matches!(*slug, "nes" | "snes"))
+            .unwrap_or_default();
+        ui.set_remap_photo_console(photo_console.into());
         let view = match &console {
             Some(slug) => mappings.for_console(slug),
             None => mappings.clone(),
@@ -510,18 +518,26 @@ impl Controller {
         let rows: Vec<RemapRow> = self
             .remap_buttons()
             .iter()
-            .map(|(button, name)| RemapRow {
-                name: translate(name).into(),
-                binding: if keyboard {
-                    mapping::key_label(&view.key_for(*button))
-                } else {
-                    translate(crate::pad_labels::name(
-                        family,
-                        view.pad_button(model, *button),
-                    ))
+            .map(|(button, name)| {
+                let (photo_x, photo_y) =
+                    crate::controllers::photo_point(photo_console, *button).unwrap_or_default();
+                RemapRow {
+                    photo_x,
+                    photo_y,
+                    shoulder: photo_console == "snes"
+                        && matches!(*button, crate::input::L | crate::input::R),
+                    name: translate(name).into(),
+                    binding: if keyboard {
+                        mapping::key_label(&view.key_for(*button))
+                    } else {
+                        translate(crate::pad_labels::name(
+                            family,
+                            view.pad_button(model, *button),
+                        ))
+                    }
+                    .into(),
+                    waiting: waiting == Some(*button),
                 }
-                .into(),
-                waiting: waiting == Some(*button),
             })
             .collect();
         ui.set_remap_rows(ModelRc::new(VecModel::from(rows)));

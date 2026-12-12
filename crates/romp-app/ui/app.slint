@@ -19,7 +19,7 @@ export struct LookConsole { slug: string, name: string, settings: [LookSetting] 
 export struct KeyHint { keys: string, action: string }
 export struct PadKey { text: string, shape: string }
 export struct PadHint { keys: [PadKey], action: string }
-export struct RemapRow { name: string, binding: string, waiting: bool }
+export struct RemapRow { name: string, binding: string, waiting: bool, photo-x: int, photo-y: int, shoulder: bool }
 export struct GameCard { id: int, title: string, platform: string, cover: image, has-cover: bool, downloaded: bool, in-library: bool, focused: bool, favorite: bool, versions: int, aspect: float }
 export struct GameRow { cards: [GameCard], shelf: float }
 export struct Fact { label: string, value: string }
@@ -3072,6 +3072,16 @@ component RemapDialog inherits Rectangle {
     in property <[string]> consoles;
     in property <int> console;
     in property <string> console-name;
+    in property <string> photo-console;
+    property <bool> prefer-list;
+    property <bool> showing-photo: root.photo-console != "" && !root.prefer-list;
+    property <int> last-picked: -1;
+    function pick-photo(index: int) {
+        root.last-picked = index;
+        root.pick(index);
+        remap-keys.focus();
+    }
+    changed photo-console => { root.last-picked = -1; }
     callback labels-chosen(int);
     callback console-chosen(int);
     callback console-search(string);
@@ -3082,7 +3092,7 @@ component RemapDialog inherits Rectangle {
     background: Theme.scrim;
     TouchArea { }
     Rectangle {
-        width: 600px;
+        width: min(600px, parent.width - 24px);
         height: min(parent.height - 64px, remap-box.preferred-height);
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
@@ -3148,7 +3158,50 @@ component RemapDialog inherits Rectangle {
                         }
                     }
                 }
-                ScrollView {
+                if root.showing-photo: VerticalLayout {
+                    spacing: 4px;
+                    ScrollView {
+                        vertical-stretch: 1;
+                        min-height: 120px;
+                        preferred-height: photo.height;
+                        content-width: self.visible-width;
+                        content-height: photo.height;
+                        photo := Image {
+                            width: parent.width;
+                            height: self.width * self.source.height / self.source.width;
+                            source: root.photo-console == "nes" ? @image-url("controllers/nes.jpg") : @image-url("controllers/snes.jpg");
+                            for row[i] in root.rows: Rectangle {
+                                width: photo.width * (row.shoulder ? 0.075 : 0.050);
+                                height: photo.width * 0.050;
+                                x: photo.width * row.photo-x / 960 - self.width / 2;
+                                y: photo.width * row.photo-y / 960 - self.height / 2;
+                                border-radius: self.height / 2;
+                                property <bool> highlighted: row.waiting || touch.has-hover || keys.has-focus;
+                                border-width: self.highlighted ? 3px : 1px;
+                                border-color: self.highlighted ? Theme.accent : #ffffff99;
+                                background: row.shoulder ? #24242c : transparent;
+                                accessible-role: button;
+                                accessible-label: @tr("{} bound to {}", row.name, row.binding);
+                                accessible-action-default => { root.pick-photo(i); }
+                                if row.shoulder: Text { text: row.name; color: white; font-weight: 700; }
+                                touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.pick-photo(i); }
+                                }
+                                keys := KeyActivator { activate => { root.pick-photo(i); } }
+                                Tooltip { text: @markdown("\{row.name} · \{row.binding}"); }
+                            }
+                        }
+                    }
+                    Text {
+                        horizontal-alignment: center;
+                        color: Theme.text-secondary;
+                        text: root.last-picked >= 0 && root.last-picked < root.rows.length
+                            ? root.rows[root.last-picked].name + "  ·  " + (root.rows[root.last-picked].waiting ? @tr("Press…") : root.rows[root.last-picked].binding)
+                            : @tr("Choose a button on the controller");
+                    }
+                }
+                if !root.showing-photo: ScrollView {
                     vertical-stretch: 1;
                     min-height: 200px;
                     preferred-height: remap-list.preferred-height;
@@ -3173,6 +3226,11 @@ component RemapDialog inherits Rectangle {
                 }
                 Row {
                     spacing: 10px;
+                    if root.photo-console != "": Button {
+                        text: root.showing-photo ? @tr("Show list") : @tr("Show controller");
+                        enabled: !root.waiting;
+                        clicked => { root.prefer-list = !root.prefer-list; }
+                    }
                     Button { text: @tr("Reset to default"); clicked => { root.reset(); } }
                     Rectangle { horizontal-stretch: 1; }
                     Button { text: @tr("Done"); primary: true; clicked => { root.close(); } }
@@ -3683,6 +3741,7 @@ export component AppWindow inherits Window {
     in property <[string]> remap-consoles;
     in property <int> remap-console;
     in property <string> remap-console-name;
+    in property <string> remap-photo-console;
     callback remap-labels-chosen(int);
     callback remap-console-chosen(int);
     callback remap-console-search(string);
@@ -4160,6 +4219,7 @@ export component AppWindow inherits Window {
         consoles: root.remap-consoles;
         console: root.remap-console;
         console-name: root.remap-console-name;
+        photo-console: root.remap-photo-console;
         labels-chosen(i) => { root.remap-labels-chosen(i); }
         console-chosen(i) => { root.remap-console-chosen(i); }
         console-search(q) => { root.remap-console-search(q); }

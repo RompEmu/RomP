@@ -549,6 +549,34 @@ pub fn buttons(console: &str) -> Vec<(u32, &'static str)> {
     list
 }
 
+/// Button centres in the 960-pixel-wide photographs in ui/controllers. The
+/// SNES shoulder buttons have labeled callouts along the top edge of the pad.
+pub fn photo_point(console: &str, button: u32) -> Option<(i32, i32)> {
+    Some(match (console, button) {
+        ("nes", UP) => (184, 243),
+        ("nes", DOWN) => (184, 345),
+        ("nes", LEFT) => (132, 294),
+        ("nes", RIGHT) => (236, 294),
+        ("nes", SELECT) => (387, 339),
+        ("nes", START) => (505, 339),
+        ("nes", B) => (662, 340),
+        ("nes", A) => (780, 340),
+        ("snes", UP) => (250, 201),
+        ("snes", DOWN) => (222, 291),
+        ("snes", LEFT) => (191, 235),
+        ("snes", RIGHT) => (278, 256),
+        ("snes", SELECT) => (385, 310),
+        ("snes", START) => (472, 334),
+        ("snes", Y) => (623, 343),
+        ("snes", X) => (721, 302),
+        ("snes", B) => (684, 421),
+        ("snes", A) => (782, 380),
+        ("snes", L) => (249, 90),
+        ("snes", R) => (759, 220),
+        _ => return None,
+    })
+}
+
 /// Explain layouts whose extra buttons depend on the controller type or game.
 pub fn layout_note(console: &str) -> Option<&'static str> {
     Some(match console {
@@ -583,6 +611,19 @@ pub fn layout_note(console: &str) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn both_controller_photos_cover_every_remappable_button_once() {
+        for (slug, height) in [("nes", 482), ("snes", 632)] {
+            let mut used = std::collections::HashSet::new();
+            for (id, name) in buttons(slug) {
+                let (x, y) = photo_point(slug, id).expect(name);
+                assert!((0..960).contains(&x) && (0..height).contains(&y));
+                assert!(used.insert((x, y)), "{slug} repeats the hotspot for {name}");
+            }
+        }
+        assert_eq!(photo_point("gb", A), None);
+    }
 
     #[test]
     fn every_listed_button_is_a_known_button_once() {
