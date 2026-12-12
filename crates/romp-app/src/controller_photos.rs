@@ -1,14 +1,25 @@
 //! Physical button centres in the bundled 960-pixel-wide controller photographs.
 use crate::input::*;
 
-pub struct Photo {
-    bytes: &'static [u8],
+enum Source {
+    Jpeg(&'static [u8]),
+    Svg(&'static [u8]),
+}
+
+pub struct Artwork {
+    source: Source,
     points: &'static [(u32, i32, i32)],
 }
 
-impl Photo {
+impl Artwork {
     pub fn image(&self) -> slint::Image {
-        let pixels = image::load_from_memory_with_format(self.bytes, image::ImageFormat::Jpeg)
+        let bytes = match self.source {
+            Source::Jpeg(bytes) => bytes,
+            Source::Svg(bytes) => {
+                return slint::Image::load_from_svg_data(bytes).expect("valid controller diagram")
+            }
+        };
+        let pixels = image::load_from_memory_with_format(bytes, image::ImageFormat::Jpeg)
             .expect("valid bundled controller photograph")
             .to_rgb8();
         let buffer = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::clone_from_slice(
@@ -29,14 +40,14 @@ impl Photo {
 
 macro_rules! photo {
     ($file:literal, $( $button:ident: ($x:literal, $y:literal) ),+ $(,)?) => {
-        &Photo {
-            bytes: include_bytes!(concat!("../ui/controllers/", $file, ".jpg")),
+        &Artwork {
+            source: Source::Jpeg(include_bytes!(concat!("../ui/controllers/", $file, ".jpg"))),
             points: &[$(($button, $x, $y)),+],
         }
     };
 }
 
-pub fn for_console(console: &str) -> Option<&'static Photo> {
+pub fn for_console(console: &str) -> Option<&'static Artwork> {
     Some(match console {
         "nes" => photo!("nes",
             UP: (184, 243),
@@ -717,6 +728,31 @@ pub fn for_console(console: &str) -> Option<&'static Photo> {
             L: (708, 324),
             START: (680, 224),
         ),
+        "pico" => &Artwork {
+            source: Source::Svg(include_bytes!("../ui/controllers/pico.svg")),
+            points: &[
+                (UP, 234, 143),
+                (DOWN, 234, 262),
+                (LEFT, 171, 202),
+                (RIGHT, 295, 202),
+                (B, 650, 250),
+                (A, 787, 201),
+                (START, 480, 282),
+            ],
+        },
+        "tic-80" => &Artwork {
+            source: Source::Svg(include_bytes!("../ui/controllers/tic-80.svg")),
+            points: &[
+                (UP, 234, 143),
+                (DOWN, 234, 262),
+                (LEFT, 171, 202),
+                (RIGHT, 295, 202),
+                (B, 722, 291),
+                (A, 808, 211),
+                (Y, 636, 211),
+                (X, 722, 131),
+            ],
+        },
         _ => return None,
     })
 }
@@ -727,14 +763,12 @@ mod tests {
     use std::collections::HashSet;
 
     #[test]
-    fn photographs_place_distinct_targets_inside_the_image() {
+    fn every_supported_system_has_distinct_targets_inside_its_artwork() {
         for slug in
             crate::cores::all_platforms().chain([crate::rpcs3::PLATFORM, crate::xemu::PLATFORM])
         {
-            let Some(photo) = for_console(slug) else {
-                continue;
-            };
-            let pixels = image::load_from_memory(photo.bytes).unwrap();
+            let photo = for_console(slug).unwrap_or_else(|| panic!("missing layout for {slug}"));
+            let size = photo.image().size();
             let buttons = crate::controllers::buttons(slug);
             let mut used = HashSet::new();
             for &(id, x, y) in photo.points {
@@ -745,8 +779,7 @@ mod tests {
                 assert!(used.insert((x, y)), "{slug}: duplicate position");
                 assert_eq!(photo.point(id), Some((x, y)), "{slug}: duplicate button");
                 assert!(
-                    (0..pixels.width() as i32).contains(&x)
-                        && (0..pixels.height() as i32).contains(&y),
+                    (0..size.width as i32).contains(&x) && (0..size.height as i32).contains(&y),
                     "{slug}: point outside photo"
                 );
             }
