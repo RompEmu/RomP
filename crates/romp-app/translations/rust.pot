@@ -1470,6 +1470,190 @@ msgstr ""
 msgid "Move keyboard"
 msgstr ""
 
+#: crates/romp-app/src/controllers.rs
+msgid "Space"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Run / Stop"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Return"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Virtual keyboard"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Red / fire"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Blue / second fire"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Green"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Yellow"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Rewind"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Fast forward"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Play / Pause"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Left mouse button"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Right mouse button"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Space / fire 3"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Escape"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Help"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Fire (alternate)"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Jump (up)"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Control"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Enter"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Shortcut modifier"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Jump"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Emulator settings"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Switch joystick"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Mouse speed"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Mouse mode"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Mouse and keyboard status"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Button 1"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Button 2"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Button 3"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Button 4"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Button 5"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Button 6"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Coin"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Light punch"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Medium punch"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Heavy punch"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Light kick"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Medium kick"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Heavy kick"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Button 7"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Button 8"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Button 9"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Button 10"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Test"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Service"
+msgstr ""
+
 #: crates/romp-app/src/cores.rs
 msgid "Could not reach the download server"
 msgstr ""
