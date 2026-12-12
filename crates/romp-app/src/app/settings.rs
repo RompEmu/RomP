@@ -529,8 +529,8 @@ impl Controller {
                 RemapRow {
                     photo_x,
                     photo_y,
-                    shoulder: photo_console == "snes"
-                        && matches!(*button, crate::input::L | crate::input::R),
+                    hit_size: photo.map_or(0, |p| p.hit_size(*button)),
+                    shoulder: crate::controller_photos::shoulder_callout(photo_console, *button),
                     name: translate(name).into(),
                     binding: if keyboard {
                         mapping::key_label(&view.key_for(*button))

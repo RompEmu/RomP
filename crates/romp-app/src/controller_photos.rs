@@ -1,4 +1,4 @@
-//! Physical button centres in the bundled 960-pixel-wide controller photographs.
+//! Button centres in the bundled 960-pixel-wide controller photos and diagrams.
 use crate::input::*;
 
 enum Source {
@@ -36,6 +36,19 @@ impl Artwork {
             .find(|p| p.0 == button)
             .map(|p| (p.1, p.2))
     }
+
+    /// Cap a hit box at the gap to its nearest neighbour on the more distant
+    /// axis. Even on a tightly spaced keypad, each button keeps its own target.
+    pub fn hit_size(&self, button: u32) -> i32 {
+        let Some((x, y)) = self.point(button) else {
+            return 0;
+        };
+        self.points
+            .iter()
+            .filter(|(id, _, _)| *id != button)
+            .map(|&(_, px, py)| (px - x).abs().max((py - y).abs()))
+            .fold(48, i32::min)
+    }
 }
 
 macro_rules! photo {
@@ -45,6 +58,18 @@ macro_rules! photo {
             points: &[$(($button, $x, $y)),+],
         }
     };
+}
+
+/// Mark the edge of the housing for controls operated from behind the pad.
+pub fn shoulder_callout(console: &str, button: u32) -> bool {
+    match console {
+        "snes" | "sfam" | "gba" | "nds" | "virtualboy" => matches!(button, L | R),
+        "ngc" | "saturn" => matches!(button, L2 | R2),
+        "3ds" | "new-nintendo-3ds" | "psx" | "ps2" | "ps3" | "wii" => {
+            matches!(button, L | R | L2 | R2)
+        }
+        _ => false,
+    }
 }
 
 pub fn for_console(console: &str) -> Option<&'static Artwork> {
@@ -104,6 +129,8 @@ pub fn for_console(console: &str) -> Option<&'static Artwork> {
             A: (780, 424),
             SELECT: (380, 356),
             START: (472, 376),
+            L: (243, 126),
+            R: (762, 255),
         ),
         "gb" => photo!("gb",
             UP: (348, 452),
@@ -134,35 +161,41 @@ pub fn for_console(console: &str) -> Option<&'static Artwork> {
             A: (804, 404),
             SELECT: (196, 356),
             START: (216, 316),
-            L: (228, 160),
-            R: (852, 376),
+            L: (264, 93),
+            R: (837, 279),
         ),
         "nds" => photo!("nds",
-            UP: (224, 360),
-            DOWN: (208, 392),
-            LEFT: (200, 368),
-            RIGHT: (232, 384),
-            Y: (600, 476),
-            X: (648, 468),
-            B: (624, 528),
-            A: (684, 516),
-            SELECT: (548, 592),
-            START: (576, 592),
+            UP: (233, 358),
+            DOWN: (202, 398),
+            LEFT: (187, 373),
+            RIGHT: (247, 386),
+            Y: (612, 496),
+            X: (660, 482),
+            B: (628, 528),
+            A: (676, 516),
+            SELECT: (536, 596),
+            START: (552, 572),
             R3: (400, 488),
+            L: (240, 261),
+            R: (744, 417),
         ),
         "3ds" | "new-nintendo-3ds" => photo!("3ds",
             UP: (232, 508),
             DOWN: (232, 540),
             LEFT: (216, 524),
             RIGHT: (248, 524),
-            X: (752, 408),
-            A: (784, 456),
-            B: (760, 496),
-            Y: (720, 464),
+            X: (754, 436),
+            A: (798, 460),
+            B: (770, 488),
+            Y: (728, 460),
             SELECT: (764, 592),
-            START: (764, 556),
+            START: (752, 552),
             R3: (492, 512),
             L3: (512, 652),
+            L: (201, 330),
+            L2: (297, 348),
+            R: (810, 330),
+            R2: (720, 348),
         ),
         "ngc" => photo!("ngc",
             UP: (420, 244),
@@ -175,6 +208,8 @@ pub fn for_console(console: &str) -> Option<&'static Artwork> {
             Y: (764, 140),
             START: (556, 204),
             R: (832, 148),
+            L2: (366, 54),
+            R2: (765, 72),
         ),
         "n64" => photo!("n64",
             UP: (260, 208),
@@ -202,6 +237,8 @@ pub fn for_console(console: &str) -> Option<&'static Artwork> {
             B: (588, 252),
             SELECT: (392, 180),
             START: (432, 212),
+            L: (246, 270),
+            R: (717, 378),
         ),
         "pokemon-mini" => photo!("pmini",
             UP: (320, 464),
@@ -224,6 +261,10 @@ pub fn for_console(console: &str) -> Option<&'static Artwork> {
             SELECT: (408, 204),
             R3: (468, 204),
             START: (524, 204),
+            L: (231, 99),
+            L2: (315, 54),
+            R: (711, 105),
+            R2: (618, 57),
         ),
         "g-and-w" => photo!("gw",
             UP: (236, 436),
@@ -282,6 +323,8 @@ pub fn for_console(console: &str) -> Option<&'static Artwork> {
             L: (648, 296),
             START: (432, 464),
             SELECT: (432, 536),
+            L2: (285, 120),
+            R2: (660, 123),
         ),
         "dc" => photo!("dc",
             UP: (312, 256),
@@ -307,6 +350,10 @@ pub fn for_console(console: &str) -> Option<&'static Artwork> {
             R3: (580, 312),
             SELECT: (452, 196),
             START: (584, 240),
+            L: (348, 51),
+            L2: (261, 30),
+            R: (819, 165),
+            R2: (882, 117),
         ),
         "ps2" => photo!("ps2",
             UP: (280, 180),
@@ -321,6 +368,10 @@ pub fn for_console(console: &str) -> Option<&'static Artwork> {
             R3: (580, 396),
             SELECT: (436, 256),
             START: (564, 276),
+            L: (306, 90),
+            L2: (231, 45),
+            R: (750, 183),
+            R2: (816, 132),
         ),
         "ps3" => photo!("ps3",
             UP: (272, 148),
@@ -335,30 +386,32 @@ pub fn for_console(console: &str) -> Option<&'static Artwork> {
             R3: (580, 376),
             SELECT: (428, 220),
             START: (568, 256),
+            L: (309, 63),
+            L2: (228, 33),
+            R: (762, 150),
+            R2: (831, 102),
         ),
         "psp" => photo!("psp",
-            UP: (140, 188),
-            DOWN: (124, 244),
-            LEFT: (104, 208),
-            RIGHT: (160, 224),
+            UP: (156, 196),
+            DOWN: (118, 268),
+            LEFT: (98, 220),
+            RIGHT: (181, 240),
             Y: (760, 372),
             X: (828, 344),
             A: (868, 404),
             B: (796, 436),
-            SELECT: (536, 476),
-            START: (600, 492),
-            L: (176, 120),
-            R: (808, 248),
+            SELECT: (589, 512),
+            START: (646, 525),
         ),
         "psvita" => photo!("psvita",
-            UP: (136, 192),
-            DOWN: (120, 248),
-            LEFT: (100, 212),
-            RIGHT: (156, 228),
-            Y: (808, 372),
-            X: (816, 320),
-            B: (840, 416),
-            A: (868, 364),
+            UP: (148, 180),
+            DOWN: (126, 240),
+            LEFT: (108, 204),
+            RIGHT: (172, 216),
+            Y: (806, 362),
+            X: (860, 332),
+            B: (836, 406),
+            A: (888, 380),
             SELECT: (752, 548),
             START: (788, 560),
         ),
@@ -393,8 +446,7 @@ pub fn for_console(console: &str) -> Option<&'static Artwork> {
             Y: (276, 528),
             R: (336, 548),
             X: (392, 568),
-            SELECT: (472, 312),
-            START: (420, 292),
+            SELECT: (624, 84),
         ),
         "atari7800" => photo!("atari7800",
             UP: (296, 180),
@@ -605,11 +657,11 @@ pub fn for_console(console: &str) -> Option<&'static Artwork> {
             R3: (540, 253),
         ),
         "fairchild-channel-f" => photo!("channel",
-            UP: (352, 544),
-            DOWN: (344, 584),
-            LEFT: (328, 560),
-            RIGHT: (368, 568),
-            B: (352, 564),
+            UP: (640, 417),
+            DOWN: (624, 525),
+            LEFT: (592, 467),
+            RIGHT: (664, 473),
+            B: (632, 470),
         ),
         "odyssey-2" | "videopac-g7400" => photo!("odyssey",
             UP: (648, 344),
@@ -636,8 +688,8 @@ pub fn for_console(console: &str) -> Option<&'static Artwork> {
             A: (860, 356),
             Y: (752, 296),
             X: (836, 272),
-            L: (192, 212),
-            R: (776, 212),
+            L: (192, 165),
+            R: (776, 165),
             START: (596, 448),
         ),
         "c64" | "c128" | "c16" | "c-plus-4" | "vic-20" => photo!("comp",

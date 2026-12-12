@@ -19,7 +19,7 @@ export struct LookConsole { slug: string, name: string, settings: [LookSetting] 
 export struct KeyHint { keys: string, action: string }
 export struct PadKey { text: string, shape: string }
 export struct PadHint { keys: [PadKey], action: string }
-export struct RemapRow { name: string, binding: string, waiting: bool, photo-x: int, photo-y: int, shoulder: bool }
+export struct RemapRow { name: string, binding: string, waiting: bool, photo-x: int, photo-y: int, hit-size: int, shoulder: bool }
 export struct GameCard { id: int, title: string, platform: string, cover: image, has-cover: bool, downloaded: bool, in-library: bool, focused: bool, favorite: bool, versions: int, aspect: float }
 export struct GameRow { cards: [GameCard], shelf: float }
 export struct Fact { label: string, value: string }
@@ -3179,8 +3179,8 @@ component RemapDialog inherits Rectangle {
                                 source: root.photo-image;
                                 for row[i] in root.rows: Rectangle {
                                     visible: row.photo-x >= 0;
-                                    width: photo.width * (row.shoulder ? 0.075 : 0.050);
-                                    height: photo.width * 0.050;
+                                    width: row.shoulder ? photo.width * 0.075 : self.height;
+                                    height: photo.width * row.hit-size / 960;
                                     x: photo.width * row.photo-x / 960 - self.width / 2;
                                     y: photo.width * row.photo-y / 960 - self.height / 2;
                                     border-radius: self.height / 2;

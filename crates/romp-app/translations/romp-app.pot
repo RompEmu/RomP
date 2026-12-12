@@ -889,6 +889,7 @@ msgid "{} bound to {}"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Press…"
 msgstr ""
 
