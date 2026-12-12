@@ -142,6 +142,30 @@ impl InputState {
         }
     }
 
+    /// The CD-i gamepad and remote use the same relative motion and two button bits
+    /// as the mouse. The third pad button presses both bits together.
+    pub fn cdi_mouse_state(&self, id: u32) -> i16 {
+        let mouse = self.mouse_state(0, id);
+        let pad = self.ports.lock()[0].buttons;
+        let held = |button| i16::from(pad & (1u16 << button) != 0u16);
+        match id {
+            lr::RETRO_DEVICE_ID_MOUSE_X => mouse.saturating_add(
+                4 * (held(lr::RETRO_DEVICE_ID_JOYPAD_RIGHT)
+                    - held(lr::RETRO_DEVICE_ID_JOYPAD_LEFT)),
+            ),
+            lr::RETRO_DEVICE_ID_MOUSE_Y => mouse.saturating_add(
+                4 * (held(lr::RETRO_DEVICE_ID_JOYPAD_DOWN) - held(lr::RETRO_DEVICE_ID_JOYPAD_UP)),
+            ),
+            lr::RETRO_DEVICE_ID_MOUSE_LEFT => {
+                mouse | held(lr::RETRO_DEVICE_ID_JOYPAD_A) | held(lr::RETRO_DEVICE_ID_JOYPAD_X)
+            }
+            lr::RETRO_DEVICE_ID_MOUSE_RIGHT => {
+                mouse | held(lr::RETRO_DEVICE_ID_JOYPAD_B) | held(lr::RETRO_DEVICE_ID_JOYPAD_X)
+            }
+            _ => mouse,
+        }
+    }
+
     pub fn apply_pointer(&self, pointer: Pointer) {
         *self.pointer.lock() = pointer;
     }

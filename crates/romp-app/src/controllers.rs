@@ -482,7 +482,7 @@ pub fn buttons(console: &str) -> Vec<(u32, &'static str)> {
             (START, gettext_noop!("Button 5")),
             (SELECT, gettext_noop!("Button 6")),
         ]),
-        // SAME CDi registers these joystick buttons in MAME’s Inputs menu.
+        // The runner translates these pad inputs to the CD-i pointing device.
         "philips-cd-i" => list.extend([
             (A, gettext_noop!("Button 1")),
             (B, gettext_noop!("Button 2")),

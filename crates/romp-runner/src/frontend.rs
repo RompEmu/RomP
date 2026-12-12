@@ -16,6 +16,7 @@ pub struct Frontend {
     pub aspect: f32,
     pub audio: SharedAudio,
     pub input: InputState,
+    pub cdi_controller: bool,
     pub shutdown: bool,
     pub hw_frame_dirty: bool,
     pub hw_frame_width: u32,
@@ -34,6 +35,7 @@ impl Frontend {
             aspect: 0.0,
             audio: SharedAudio::default(),
             input: InputState::default(),
+            cdi_controller: false,
             shutdown: false,
             hw_frame_dirty: false,
             hw_frame_width: 0,
@@ -97,6 +99,12 @@ impl lr::Frontend for Frontend {
     }
 
     fn input_state(&mut self, port: u32, device: u32, index: u32, id: u32) -> i16 {
+        if self.cdi_controller
+            && port == 0
+            && device & lr::RETRO_DEVICE_MASK == lr::RETRO_DEVICE_MOUSE
+        {
+            return self.input.cdi_mouse_state(id);
+        }
         self.input.state(port, device, index, id)
     }
 
@@ -126,6 +134,32 @@ impl lr::Frontend for Frontend {
 mod tests {
     use super::*;
     use romp_libretro::Frontend as _;
+
+    #[test]
+    fn cdi_pad_drives_the_pointer_alongside_the_mouse() {
+        let mut frontend = Frontend::new();
+        let mouse =
+            |frontend: &mut Frontend, id| frontend.input_state(0, lr::RETRO_DEVICE_MOUSE, 0, id);
+        let mut pad = romp_proto::msg::PadState {
+            buttons: 1 << lr::RETRO_DEVICE_ID_JOYPAD_LEFT | 1 << lr::RETRO_DEVICE_ID_JOYPAD_X,
+            ..Default::default()
+        };
+        frontend.input.apply_pad(0, pad);
+        frontend.input.apply_mouse(1, 0, 0);
+        frontend.input_poll();
+        assert_eq!(mouse(&mut frontend, lr::RETRO_DEVICE_ID_MOUSE_X), 1);
+        assert_eq!(mouse(&mut frontend, lr::RETRO_DEVICE_ID_MOUSE_LEFT), 0);
+        frontend.cdi_controller = true;
+        assert!(mouse(&mut frontend, lr::RETRO_DEVICE_ID_MOUSE_X) < 0);
+        assert_eq!(mouse(&mut frontend, lr::RETRO_DEVICE_ID_MOUSE_LEFT), 1);
+        assert_eq!(mouse(&mut frontend, lr::RETRO_DEVICE_ID_MOUSE_RIGHT), 1);
+        pad.buttons = 1 << lr::RETRO_DEVICE_ID_JOYPAD_B;
+        frontend.input.apply_pad(0, pad);
+        assert_eq!(mouse(&mut frontend, lr::RETRO_DEVICE_ID_MOUSE_LEFT), 0);
+        assert_eq!(mouse(&mut frontend, lr::RETRO_DEVICE_ID_MOUSE_RIGHT), 1);
+        frontend.input.apply_mouse(0, 0, crate::input::MOUSE_LEFT);
+        assert_eq!(mouse(&mut frontend, lr::RETRO_DEVICE_ID_MOUSE_LEFT), 1);
+    }
 
     #[test]
     fn rumble_reports_each_port_once_per_change() {

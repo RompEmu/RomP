@@ -211,6 +211,7 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
     let mut core = unsafe { lr::Core::load(&args.core) }.context("load core")?;
     lr::set_core_option_values(&args.options);
     let sys = core.system_info();
+    frontend.cdi_controller = sys.library_name == "SAME_CDI";
     info!(core = %sys.library_name, version = %sys.library_version, "core loaded");
     let session_tag = std::process::id().to_string();
     let rom = archive::open_rom(
