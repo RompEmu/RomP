@@ -3159,16 +3159,19 @@ component RemapDialog inherits Rectangle {
                     }
                 }
                 if root.showing-photo: VerticalLayout {
-                    spacing: 4px;
-                    ScrollView {
+                    spacing: 8px;
+                    stage := Rectangle {
                         vertical-stretch: 1;
-                        min-height: 120px;
-                        preferred-height: photo.height;
-                        content-width: self.visible-width;
-                        content-height: photo.height;
+                        min-height: 100px;
+                        preferred-height: root.photo-console == "nes" ? 244px : 302px;
+                        background: white;
+                        border-radius: Theme.radius-large;
+                        clip: true;
                         photo := Image {
-                            width: parent.width;
+                            width: min(parent.width - 16px, (parent.height - 8px) * self.source.width / self.source.height);
                             height: self.width * self.source.height / self.source.width;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
                             source: root.photo-console == "nes" ? @image-url("controllers/nes.jpg") : @image-url("controllers/snes.jpg");
                             for row[i] in root.rows: Rectangle {
                                 width: photo.width * (row.shoulder ? 0.075 : 0.050);
@@ -3191,6 +3194,12 @@ component RemapDialog inherits Rectangle {
                                 keys := KeyActivator { activate => { root.pick-photo(i); } }
                                 Tooltip { text: @markdown("\{row.name} · \{row.binding}"); }
                             }
+                        }
+                        Rectangle {
+                            border-radius: stage.border-radius;
+                            border-width: 1px;
+                            border-color: Theme.border-subtle;
+                            background: @linear-gradient(150deg, #64799a06, #64799a14);
                         }
                     }
                     Text {
