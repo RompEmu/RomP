@@ -506,11 +506,17 @@ impl Controller {
                 .map_or_else(|| tr!("All consoles"), |(_, name)| name.clone())
                 .into(),
         );
+        let photo = console
+            .as_deref()
+            .and_then(crate::controller_photos::for_console);
         let photo_console = console
             .as_deref()
-            .filter(|slug| matches!(*slug, "nes" | "snes"))
+            .filter(|_| photo.is_some())
             .unwrap_or_default();
-        ui.set_remap_photo_console(photo_console.into());
+        if ui.get_remap_photo_console() != photo_console {
+            ui.set_remap_photo_image(photo.map_or_else(Default::default, |p| p.image()));
+            ui.set_remap_photo_console(photo_console.into());
+        }
         let view = match &console {
             Some(slug) => mappings.for_console(slug),
             None => mappings.clone(),
@@ -519,8 +525,7 @@ impl Controller {
             .remap_buttons()
             .iter()
             .map(|(button, name)| {
-                let (photo_x, photo_y) =
-                    crate::controllers::photo_point(photo_console, *button).unwrap_or_default();
+                let (photo_x, photo_y) = photo.and_then(|p| p.point(*button)).unwrap_or((-1, -1));
                 RemapRow {
                     photo_x,
                     photo_y,
@@ -540,6 +545,7 @@ impl Controller {
                 }
             })
             .collect();
+        ui.set_remap_extra_controls(rows.iter().any(|row| row.photo_x < 0));
         ui.set_remap_rows(ModelRc::new(VecModel::from(rows)));
         ui.set_remap_waiting(waiting.is_some());
         let hint = notice.map_or_else(

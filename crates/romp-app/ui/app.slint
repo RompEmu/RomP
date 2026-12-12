@@ -3073,6 +3073,8 @@ component RemapDialog inherits Rectangle {
     in property <int> console;
     in property <string> console-name;
     in property <string> photo-console;
+    in property <image> photo-image;
+    in property <bool> extra-controls;
     property <bool> prefer-list;
     property <bool> showing-photo: root.photo-console != "" && !root.prefer-list;
     property <int> last-picked: -1;
@@ -3160,64 +3162,87 @@ component RemapDialog inherits Rectangle {
                 }
                 if root.showing-photo: VerticalLayout {
                     spacing: 8px;
-                    stage := Rectangle {
-                        vertical-stretch: 1;
-                        min-height: 100px;
-                        preferred-height: root.photo-console == "nes" ? 244px : 302px;
-                        background: white;
-                        border-radius: Theme.radius-large;
-                        clip: true;
-                        photo := Image {
-                            width: min(parent.width - 16px, (parent.height - 8px) * self.source.width / self.source.height);
-                            height: self.width * self.source.height / self.source.width;
-                            x: (parent.width - self.width) / 2;
-                            y: (parent.height - self.height) / 2;
-                            source: root.photo-console == "nes" ? @image-url("controllers/nes.jpg") : @image-url("controllers/snes.jpg");
-                            for row[i] in root.rows: Rectangle {
-                                width: photo.width * (row.shoulder ? 0.075 : 0.050);
-                                height: photo.width * 0.050;
-                                x: photo.width * row.photo-x / 960 - self.width / 2;
-                                y: photo.width * row.photo-y / 960 - self.height / 2;
-                                border-radius: self.height / 2;
-                                property <bool> highlighted: row.waiting || touch.has-hover || keys.has-focus;
-                                border-width: self.highlighted ? 2px : 0px;
-                                border-color: Theme.accent;
-                                background: row.waiting ? Theme.accent-soft-strong
-                                    : self.highlighted ? Theme.accent-soft : transparent;
-                                accessible-role: button;
-                                accessible-label: @tr("{} bound to {}", row.name, row.binding);
-                                accessible-action-default => { root.pick-photo(i); }
-                                if row.shoulder: Rectangle {
-                                    width: 22px;
-                                    height: 15px;
-                                    x: (parent.width - self.width) / 2;
-                                    y: 0px;
-                                    border-radius: 4px;
-                                    border-width: 1px;
-                                    border-color: #b6bcc6;
-                                    background: #f7f8fa;
-                                    Text {
-                                        text: row.name;
-                                        color: #38404c;
-                                        font-size: Theme.font-caption;
-                                        font-weight: 600;
-                                        horizontal-alignment: center;
-                                        vertical-alignment: center;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        stage := Rectangle {
+                            vertical-stretch: 1;
+                            min-height: 100px;
+                            preferred-height: root.photo-console == "nes" ? 244px : 302px;
+                            background: white;
+                            border-radius: Theme.radius-large;
+                            clip: true;
+                            photo := Image {
+                                width: min(parent.width - 16px, (parent.height - 8px) * self.source.width / self.source.height);
+                                height: self.width * self.source.height / self.source.width;
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                source: root.photo-image;
+                                for row[i] in root.rows: Rectangle {
+                                    visible: row.photo-x >= 0;
+                                    width: photo.width * (row.shoulder ? 0.075 : 0.050);
+                                    height: photo.width * 0.050;
+                                    x: photo.width * row.photo-x / 960 - self.width / 2;
+                                    y: photo.width * row.photo-y / 960 - self.height / 2;
+                                    border-radius: self.height / 2;
+                                    property <bool> highlighted: row.waiting || touch.has-hover || keys.has-focus;
+                                    border-width: self.highlighted ? 2px : 0px;
+                                    border-color: Theme.accent;
+                                    background: row.waiting ? Theme.accent-soft-strong
+                                        : self.highlighted ? Theme.accent-soft : transparent;
+                                    accessible-role: button;
+                                    accessible-label: @tr("{} bound to {}", row.name, row.binding);
+                                    accessible-action-default => { root.pick-photo(i); }
+                                    if row.shoulder: Rectangle {
+                                        width: 22px;
+                                        height: 15px;
+                                        x: (parent.width - self.width) / 2;
+                                        y: 0px;
+                                        border-radius: 4px;
+                                        border-width: 1px;
+                                        border-color: #b6bcc6;
+                                        background: #f7f8fa;
+                                        Text {
+                                            text: row.name;
+                                            color: #38404c;
+                                            font-size: Theme.font-caption;
+                                            font-weight: 600;
+                                            horizontal-alignment: center;
+                                            vertical-alignment: center;
+                                        }
                                     }
+                                    touch := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.pick-photo(i); }
+                                    }
+                                    keys := KeyActivator { activate => { root.pick-photo(i); } }
+                                    Tooltip { text: @markdown("\{row.name} · \{row.binding}"); }
                                 }
-                                touch := TouchArea {
-                                    mouse-cursor: pointer;
-                                    clicked => { root.pick-photo(i); }
-                                }
-                                keys := KeyActivator { activate => { root.pick-photo(i); } }
-                                Tooltip { text: @markdown("\{row.name} · \{row.binding}"); }
+                            }
+                            Rectangle {
+                                border-radius: stage.border-radius;
+                                border-width: 1px;
+                                border-color: Theme.border-subtle;
+                                background: @linear-gradient(150deg, #64799a06, #64799a14);
                             }
                         }
-                        Rectangle {
-                            border-radius: stage.border-radius;
-                            border-width: 1px;
-                            border-color: Theme.border-subtle;
-                            background: @linear-gradient(150deg, #64799a06, #64799a14);
+                        if root.extra-controls: ScrollView {
+                            width: min(158px, root.width * 0.26);
+                            min-height: 0px;
+                            content-width: self.visible-width;
+                            content-height: extra-buttons.preferred-height;
+                            extra-buttons := VerticalLayout {
+                                width: parent.width;
+                                for row[i] in root.rows: Rectangle {
+                                    height: row.photo-x < 0 ? 40px : 0px;
+                                    if row.photo-x < 0: Button {
+                                        height: 36px;
+                                        width: parent.width;
+                                        text: row.waiting ? @tr("Press…") : row.name;
+                                        clicked => { root.pick-photo(i); }
+                                        Tooltip { text: @markdown("\{row.name} · \{row.binding}"); }
+                                    }
+                                }
+                            }
                         }
                     }
                     Text {
@@ -3769,6 +3794,8 @@ export component AppWindow inherits Window {
     in property <int> remap-console;
     in property <string> remap-console-name;
     in property <string> remap-photo-console;
+    in property <image> remap-photo-image;
+    in property <bool> remap-extra-controls;
     callback remap-labels-chosen(int);
     callback remap-console-chosen(int);
     callback remap-console-search(string);
@@ -4247,6 +4274,8 @@ export component AppWindow inherits Window {
         console: root.remap-console;
         console-name: root.remap-console-name;
         photo-console: root.remap-photo-console;
+        photo-image: root.remap-photo-image;
+        extra-controls: root.remap-extra-controls;
         labels-chosen(i) => { root.remap-labels-chosen(i); }
         console-chosen(i) => { root.remap-console-chosen(i); }
         console-search(q) => { root.remap-console-search(q); }

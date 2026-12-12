@@ -9,6 +9,7 @@ mod bios;
 mod channels;
 mod collections;
 mod console_settings;
+mod controller_photos;
 mod controllers;
 mod cores;
 mod covers;
