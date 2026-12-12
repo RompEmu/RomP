@@ -367,6 +367,17 @@ pub fn notices() -> Vec<Notice> {
     notices.push(RCHEEVOS);
     notices.push(SDL);
     notices.push(SLINT);
+    for credit in include_str!("../ui/controllers/credits.tsv")
+        .lines()
+        .skip(1)
+    {
+        let mut fields = credit.split('\t');
+        if let (Some(name), Some(attribution), Some(source)) =
+            (fields.next(), fields.next(), fields.next())
+        {
+            notices.push(notice(name, attribution, source));
+        }
+    }
     notices
 }
 
