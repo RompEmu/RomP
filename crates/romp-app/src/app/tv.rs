@@ -28,7 +28,7 @@ fn tile_images(
 }
 pub(super) const TAB_SEARCH: i32 = 3;
 pub(super) const TV_TABS: i32 = 4;
-pub(super) const BAR_ITEMS: i32 = 7;
+pub(super) const BAR_ITEMS: i32 = 8;
 const HERO_DELAY: Duration = Duration::from_millis(250);
 const SAY_FOR: Duration = Duration::from_secs(10);
 const TV_MONITOR_KEY: &str = "tv_monitor";
@@ -228,6 +228,7 @@ impl Controller {
             return;
         }
         let downloaded_only = self.library.borrow().filter.downloaded_only || self.offline.get();
+        let library_sort = self.library.borrow().filter.sort;
         let show_collections = self.has_scope("collections.read");
         let sources = {
             let store = self.shared.store.lock().unwrap();
@@ -251,7 +252,7 @@ impl Controller {
                 )
                 .into_iter()
                 .map(|p| {
-                    let games = list(Scope::Platform(p.id), SortOrder::Name);
+                    let games = list(Scope::Platform(p.id), library_sort);
                     (p, games)
                 })
                 .collect(),
@@ -261,7 +262,7 @@ impl Controller {
                         .into_iter()
                         .filter(|c| tv::on_home(c.kind))
                         .map(|c| {
-                            let games = list(Scope::Collection(c.key.clone()), SortOrder::Name);
+                            let games = list(Scope::Collection(c.key.clone()), library_sort);
                             (c, games)
                         })
                         .collect()
@@ -897,8 +898,9 @@ impl Controller {
     pub(super) fn tv_bar_clicked(&self, item: i32) {
         match item {
             0..=TAB_SEARCH => self.tv_tab_clicked(item),
-            4 => self.open_notifications(),
-            5 => self.open_settings(),
+            4 => self.open_tv_filters(),
+            5 => self.open_notifications(),
+            6 => self.open_settings(),
             _ => self.open_power(),
         }
     }

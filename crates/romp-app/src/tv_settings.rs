@@ -22,6 +22,17 @@ const VOLUME_STEP: i32 = 5;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Id {
+    KeepUnpacked,
+    ConsoleOrder,
+    PlayersFilter,
+    GameSort,
+    Downloaded,
+    PicoEmulator,
+    PicoProgram,
+    PicoChoose,
+    PicoClear,
+    PicoHeading,
+
     PauseUnfocused,
     Resume,
     Fullscreen,
@@ -81,6 +92,16 @@ impl Id {
     /// What the screen looks a fixed row's words up by.
     pub fn key(&self) -> &'static str {
         match self {
+            Self::KeepUnpacked => "keep-unpacked",
+            Self::ConsoleOrder => "console-order",
+            Self::PlayersFilter => "players-filter",
+            Self::GameSort => "game-sort",
+            Self::Downloaded => "downloaded",
+            Self::PicoEmulator => "pico-emulator",
+            Self::PicoProgram => "pico-program",
+            Self::PicoChoose => "pico-choose",
+            Self::PicoClear => "pico-clear",
+            Self::PicoHeading => "pico-heading",
             Self::PauseUnfocused => "pause-unfocused",
             Self::Resume => "resume",
             Self::Fullscreen => "fullscreen",
@@ -237,6 +258,16 @@ pub struct State {
     pub resume: bool,
     pub fullscreen: bool,
     pub split_fullscreen: bool,
+    pub keep_unpacked: bool,
+    pub console_order: usize,
+    pub players_filter: usize,
+    pub game_sort: usize,
+    pub downloaded: bool,
+    pub pico_emulator: usize,
+    pub pico_usable: bool,
+    pub pico_set: bool,
+    pub pico_path: String,
+    pub pico_note: String,
     pub volume: u8,
     pub ui_scale: usize,
     pub tv_mode: bool,
@@ -312,6 +343,16 @@ fn setting(id: Id, setting: &Setting) -> Row {
 
 /// The rows of a section, or of the page behind one of its rows.
 pub fn rows(state: &State, section: usize, page: Option<usize>) -> Vec<Row> {
+    let named_choice = |id, current, count| {
+        Row::new(
+            id,
+            Kind::Choice {
+                current,
+                count,
+                steps: true,
+            },
+        )
+    };
     let action = |id| Row::new(id, Kind::Action { danger: false });
     match (section, page) {
         (GENERAL, _) => vec![
@@ -334,6 +375,11 @@ pub fn rows(state: &State, section: usize, page: Option<usize>) -> Vec<Row> {
                 },
             ),
             switch(Id::CheckUpdates, state.check_updates),
+            switch(Id::KeepUnpacked, state.keep_unpacked),
+            named_choice(Id::ConsoleOrder, state.console_order, 3),
+            named_choice(Id::PlayersFilter, state.players_filter, 3),
+            named_choice(Id::GameSort, state.game_sort, 3),
+            switch(Id::Downloaded, state.downloaded || state.offline).enabled(!state.offline),
         ],
         (ACCOUNT, _) => {
             let mut rows = vec![
@@ -443,7 +489,19 @@ pub fn rows(state: &State, section: usize, page: Option<usize>) -> Vec<Row> {
             rows.push(action(Id::LibraryClear).enabled(!state.library_folder.is_empty()));
             rows
         }
-        (CONSOLES, None) => groups(&state.consoles, Id::ConsoleGroup),
+        (CONSOLES, None) => {
+            let mut rows = groups(&state.consoles, Id::ConsoleGroup);
+            rows.extend([
+                Row::new(Id::PicoHeading, Kind::Heading),
+                named_choice(Id::PicoEmulator, state.pico_emulator, 2).enabled(state.pico_usable),
+                Row::new(Id::PicoProgram, Kind::Text { secret: false })
+                    .value(&state.pico_path)
+                    .detail(&state.pico_note),
+                action(Id::PicoChoose),
+                action(Id::PicoClear).enabled(state.pico_set),
+            ]);
+            rows
+        }
         (CONSOLES, Some(g)) => settings(&state.consoles, g, |i| Id::ConsoleOption(g, i)),
         (LOOKS, None) => groups(&state.looks, Id::LookConsole),
         (LOOKS, Some(g)) => settings(&state.looks, g, |i| Id::LookSetting(g, i)),
@@ -813,7 +871,12 @@ mod tests {
                 TvScale,
                 Language,
                 Appearance,
-                CheckUpdates
+                CheckUpdates,
+                KeepUnpacked,
+                ConsoleOrder,
+                PlayersFilter,
+                GameSort,
+                Downloaded
             ]
         );
     }
@@ -1042,7 +1105,17 @@ mod tests {
     #[test]
     fn consoles_drill_down_to_their_options() {
         let s = state();
-        assert_eq!(ids(&rows(&s, CONSOLES, None)), [Id::ConsoleGroup(0)]);
+        assert_eq!(
+            ids(&rows(&s, CONSOLES, None)),
+            [
+                Id::ConsoleGroup(0),
+                Id::PicoHeading,
+                Id::PicoEmulator,
+                Id::PicoProgram,
+                Id::PicoChoose,
+                Id::PicoClear
+            ]
+        );
         let options = rows(&s, CONSOLES, Some(0));
         assert_eq!(options[0].id, Id::ConsoleOption(0, 0));
         assert_eq!(options[0].value, "Beetle");

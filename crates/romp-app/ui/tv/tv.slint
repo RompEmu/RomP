@@ -152,9 +152,10 @@ export component TvShell inherits FocusScope {
             BarItem { text: @tr("Search"); selected: root.tab == 3; focused: root.bar-focused && root.bar-item == 3; clicked => { root.bar-clicked(3); } }
             Rectangle { horizontal-stretch: 1; }
             if root.activity != "": Text { text: root.activity; color: Theme.text-secondary; vertical-alignment: center; }
-            BarItem { text: @tr("Notifications"); has-icon: true; icon: @image-url("../icons/bell.svg"); badge: root.unread; focused: root.bar-focused && root.bar-item == 4; clicked => { root.bar-clicked(4); } }
-            BarItem { text: @tr("Settings"); has-icon: true; icon: @image-url("../icons/settings.svg"); focused: root.bar-focused && root.bar-item == 5; clicked => { root.bar-clicked(5); } }
-            BarItem { text: @tr("Power"); has-icon: true; icon: @image-url("../icons/power.svg"); focused: root.bar-focused && root.bar-item == 6; clicked => { root.bar-clicked(6); } }
+            BarItem { text: @tr("Library filters"); has-icon: true; icon: @image-url("../icons/sort-name.svg"); focused: root.bar-focused && root.bar-item == 4; clicked => { root.bar-clicked(4); } }
+            BarItem { text: @tr("Notifications"); has-icon: true; icon: @image-url("../icons/bell.svg"); badge: root.unread; focused: root.bar-focused && root.bar-item == 5; clicked => { root.bar-clicked(5); } }
+            BarItem { text: @tr("Settings"); has-icon: true; icon: @image-url("../icons/settings.svg"); focused: root.bar-focused && root.bar-item == 6; clicked => { root.bar-clicked(6); } }
+            BarItem { text: @tr("Power"); has-icon: true; icon: @image-url("../icons/power.svg"); focused: root.bar-focused && root.bar-item == 7; clicked => { root.bar-clicked(7); } }
             Text { text: root.clock; font-size: Theme.font-subtitle; color: Theme.text-secondary; vertical-alignment: center; }
         }
         if root.offline: Text {
