@@ -764,7 +764,7 @@ impl Controller {
             DialogAction::CreatePlaythrough(id)
                 if self.current_game_id() == Some(id) && !name.is_empty() =>
             {
-                self.create_playthrough(&name)
+                self.create_playthrough(&name);
             }
             DialogAction::Rename(key) if !name.is_empty() => self.rename(key, name),
             DialogAction::Delete(key) => self.delete(key),

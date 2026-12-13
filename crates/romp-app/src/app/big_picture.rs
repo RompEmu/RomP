@@ -730,7 +730,11 @@ impl Controller {
                 return self.leave_big_picture();
             }
             1 => {
+                self.close_power();
                 self.save_session();
+                if !self.may_quit() {
+                    return;
+                }
                 let _ = slint::quit_event_loop();
                 return;
             }
@@ -745,6 +749,10 @@ impl Controller {
         ui.set_big_picture_power_confirm(-1);
         if self.running.borrow().is_some() {
             ui.set_big_picture_power_error(tr!("Quit the game first.").into());
+            return;
+        }
+        if !self.syncs.borrow().is_empty() {
+            ui.set_big_picture_power_error(tr!("Wait for saves to finish syncing.").into());
             return;
         }
         self.save_session();

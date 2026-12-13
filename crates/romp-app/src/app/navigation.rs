@@ -71,6 +71,11 @@ impl Controller {
         let place = self.pad_place(&ui);
         let shell = self.big_picture.get() && place.is_none();
         let hints = match (family, place) {
+            (Some(family), _) if ui.get_quit_waiting() => vec![(
+                vec![badge(family, default_physical(Y))],
+                gettext_noop!("Quit now"),
+            )],
+            _ if ui.get_quit_waiting() => Vec::new(),
             (Some(family), _) if self.osk.borrow().is_open() => osk_hints(family),
             (None, _) if self.osk.borrow().is_open() => Vec::new(),
             _ if ui.get_dialog_open() || ui.get_remap_open() => Vec::new(),
@@ -120,6 +125,7 @@ impl Controller {
     pub(super) fn mouse_back(&self, window: slint::winit_030::winit::window::WindowId) {
         let Some(ui) = self.ui() else { return };
         if crate::mouse::window_id(ui.window()) != Some(window)
+            || ui.get_quit_waiting()
             || ui.get_dialog_open()
             || ui.get_remap_open()
         {
@@ -143,6 +149,12 @@ impl Controller {
     fn nav_button(&self, button: u32) {
         let button = crate::mapping::as_seen(button, crate::i18n::rtl());
         let Some(ui) = self.ui() else { return };
+        if ui.get_quit_waiting() {
+            if self.big_picture.get() && button == Y {
+                ui.invoke_quit_now();
+            }
+            return;
+        }
         if self.big_picture.get() && self.osk_button(button) {
             return;
         }
@@ -256,6 +268,9 @@ impl Controller {
 
     fn big_picture_guide(&self) {
         let Some(ui) = self.ui() else { return };
+        if ui.get_quit_waiting() {
+            return;
+        }
         if ui.get_notifications_open() {
             ui.set_notifications_open(false);
         } else if ui.get_big_picture_power_open() {
@@ -270,6 +285,9 @@ impl Controller {
             return false;
         }
         let Some(ui) = self.ui() else { return false };
+        if ui.get_quit_waiting() {
+            return true;
+        }
         let f11 = char::from(Key::F11).to_string();
         let escape = char::from(Key::Escape).to_string();
         let view = self.big_picture_view(&ui);

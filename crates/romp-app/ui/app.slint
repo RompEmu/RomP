@@ -3485,6 +3485,7 @@ component Dialog inherits Rectangle {
 }
 
 component SyncingDialog inherits Rectangle {
+    in property <[PadHint]> hints;
     in property <string> games;
     callback quit-now();
     background: Theme.scrim;
@@ -3512,6 +3513,7 @@ component SyncingDialog inherits Rectangle {
                 Text { horizontal-alignment: Locale.start; text: @tr("RomP quits when it's done."); color: Theme.text-secondary; wrap: word-wrap; }
                 Row {
                     alignment: end;
+                    for hint in root.hints: Row { for key in hint.keys: PadBadge { key: key; } }
                     Button { text: @tr("Quit now"); clicked => { root.quit-now(); } }
                 }
             }
@@ -4704,6 +4706,7 @@ export component AppWindow inherits Window {
     }
     if root.quit-waiting: SyncingDialog {
         games: root.quit-waiting-games;
+        hints: root.big-picture ? root.pad-hints : [];
         quit-now => { root.quit-now(); }
     }
     if root.osk-open: BigPictureKeyboard {
