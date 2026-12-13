@@ -314,6 +314,7 @@ msgid "Show all games"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Show only downloaded games"
 msgstr ""
 
@@ -362,9 +363,11 @@ msgid "What's new"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Skip this version"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "Hide until RomP restarts"
 msgstr ""
@@ -456,6 +459,7 @@ msgstr ""
 msgid "Loading save states is off in hardcore mode."
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "Use this save"
 msgstr ""
@@ -578,6 +582,7 @@ msgid "Press F11 in a game to switch at any time."
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Keep unpacked discs"
 msgstr ""
 
@@ -589,7 +594,7 @@ msgstr ""
 
 #: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
-msgid "Use two displays for Nintendo DS games in full screen"
+msgid "Use two displays for Nintendo DS and 3DS games in full screen"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
@@ -669,6 +674,7 @@ msgid "Dark"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Console order"
 msgstr ""
 
@@ -679,13 +685,17 @@ msgid ""
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "By name"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Oldest first"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "Newest first"
 msgstr ""
@@ -947,6 +957,7 @@ msgstr ""
 
 #: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Clear"
 msgstr ""
 
@@ -963,19 +974,23 @@ msgid "None of the emulators on this computer has settings yet."
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "PICO-8"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Emulator"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid ""
 "PICO-8 opens in a window of its own. Leave it with Ctrl+Q, or Alt+F4 on "
 "Windows."
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "To play in PICO-8 itself, say where your copy is below."
 msgstr ""
@@ -992,9 +1007,11 @@ msgid "Not found"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Where PICO-8 is"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "Choose program…"
 msgstr ""
@@ -1032,7 +1049,24 @@ msgid "For controllers that say they're another kind."
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+msgid "{} bound to {}"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Press…"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Choose a button on the controller"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Show list"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Show controller"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
@@ -1341,6 +1375,10 @@ msgid "Home"
 msgstr ""
 
 #: crates/romp-app/ui/big_picture/big_picture.slint
+msgid "Library filters"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture.slint
 #: crates/romp-app/ui/big_picture/big_picture.slint
 msgid "Power"
 msgstr ""
@@ -1370,11 +1408,49 @@ msgid "Search your games"
 msgstr ""
 
 #: crates/romp-app/ui/big_picture/big_picture_settings.slint
+msgid "Any number of players"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture_settings.slint
+msgid "At least 2 players"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture_settings.slint
+msgid "At least 4 players"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture_settings.slint
+msgid "Date added"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture_settings.slint
+msgid "Last played"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture_settings.slint
+msgid "Number of players"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture_settings.slint
+msgid "Sort games"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture_settings.slint
 msgid "Player"
 msgstr ""
 
 #: crates/romp-app/ui/big_picture/big_picture_settings.slint
+msgid "Release notes"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture_settings.slint
 msgid "Website"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture_settings.slint
+msgid ""
+"Release years come from RomM 5.5 or newer. Consoles without a release year "
+"come last."
 msgstr ""
 
 #: crates/romp-app/ui/big_picture/big_picture_settings.slint

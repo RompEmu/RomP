@@ -160,6 +160,54 @@ msgstr ""
 msgid "Favorites"
 msgstr ""
 
+#: crates/romp-app/src/app/big_picture_features.rs crates/romp-app/src/app/collections.rs
+msgid "New playthrough name"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture_features.rs crates/romp-app/src/app/big_picture.rs
+msgid "Translation patches and hacks"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture_features.rs crates/romp-app/src/app/big_picture.rs
+msgid "Playthrough"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture_features.rs
+msgid "Current"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture_features.rs
+msgid "Pinned"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture_features.rs
+msgid "Not used"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture_features.rs crates/romp-app/src/app/collections.rs
+msgid "Restore"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture_features.rs
+msgid "Unpin"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture_features.rs
+msgid "Pin"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture_features.rs crates/romp-app/src/app/big_picture.rs
+msgid "History"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture_features.rs
+msgid "Reveal hidden achievement"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture_features.rs crates/romp-app/src/app/big_picture.rs
+msgid "Steam achievements"
+msgstr ""
+
 #: crates/romp-app/src/app/game.rs
 msgid "Plays from"
 msgstr ""
@@ -795,6 +843,10 @@ msgid "Quit the game first."
 msgstr ""
 
 #: crates/romp-app/src/app/big_picture.rs
+msgid "Wait for saves to finish syncing."
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture.rs
 msgid "Couldn't do that: {}"
 msgstr ""
 
@@ -888,6 +940,22 @@ msgstr ""
 msgid "Shut down"
 msgstr ""
 
+#: crates/romp-app/src/app/big_picture_settings.rs
+msgid "Downloading RomP {}… {}%"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture_settings.rs
+msgid "Installing RomP {}…"
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture_settings.rs
+msgid "RomP {} is available. Close the game to update."
+msgstr ""
+
+#: crates/romp-app/src/app/big_picture_settings.rs
+msgid "RomP {} is available. Update now?"
+msgstr ""
+
 #: crates/romp-app/src/app/collections.rs
 msgid "Series"
 msgstr ""
@@ -966,12 +1034,12 @@ msgstr ""
 msgid "Play with the save on this computer? It may be older than the one on RomM."
 msgstr ""
 
-#: crates/romp-app/src/app/collections.rs
-msgid "New collection"
-msgstr ""
-
 #: crates/romp-app/src/app/collections.rs crates/romp-app/src/pad_labels.rs
 msgid "Create"
+msgstr ""
+
+#: crates/romp-app/src/app/collections.rs
+msgid "New collection"
 msgstr ""
 
 #: crates/romp-app/src/app/collections.rs
@@ -1007,10 +1075,6 @@ msgid "What is here now is kept as a backup."
 msgstr ""
 
 #: crates/romp-app/src/app/collections.rs
-msgid "Restore"
-msgstr ""
-
-#: crates/romp-app/src/app/collections.rs
 msgid "Couldn't rename \"{0}\": {1}."
 msgstr ""
 
@@ -1040,6 +1104,14 @@ msgstr ""
 
 #: crates/romp-app/src/app/installs.rs
 msgid "Paused on this device"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Quit now"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Use this save"
 msgstr ""
 
 #: crates/romp-app/src/app/navigation.rs
