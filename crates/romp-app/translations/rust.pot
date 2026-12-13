@@ -712,6 +712,54 @@ msgstr ""
 msgid "Favorites"
 msgstr ""
 
+#: crates/romp-app/src/app/tv_features.rs crates/romp-app/src/app/collections.rs
+msgid "New playthrough name"
+msgstr ""
+
+#: crates/romp-app/src/app/tv_features.rs crates/romp-app/src/app/tv.rs
+msgid "Translation patches and hacks"
+msgstr ""
+
+#: crates/romp-app/src/app/tv_features.rs crates/romp-app/src/app/tv.rs
+msgid "Playthrough"
+msgstr ""
+
+#: crates/romp-app/src/app/tv_features.rs
+msgid "Current"
+msgstr ""
+
+#: crates/romp-app/src/app/tv_features.rs
+msgid "Pinned"
+msgstr ""
+
+#: crates/romp-app/src/app/tv_features.rs
+msgid "Not used"
+msgstr ""
+
+#: crates/romp-app/src/app/tv_features.rs crates/romp-app/src/app/collections.rs
+msgid "Restore"
+msgstr ""
+
+#: crates/romp-app/src/app/tv_features.rs
+msgid "Unpin"
+msgstr ""
+
+#: crates/romp-app/src/app/tv_features.rs
+msgid "Pin"
+msgstr ""
+
+#: crates/romp-app/src/app/tv_features.rs crates/romp-app/src/app/tv.rs
+msgid "History"
+msgstr ""
+
+#: crates/romp-app/src/app/tv_features.rs
+msgid "Reveal hidden achievement"
+msgstr ""
+
+#: crates/romp-app/src/app/tv_features.rs crates/romp-app/src/app/tv.rs
+msgid "Steam achievements"
+msgstr ""
+
 #: crates/romp-app/src/app.rs
 msgid "The request was declined."
 msgstr ""
@@ -842,16 +890,16 @@ msgstr ""
 msgid "Play with the save on this computer? It may be older than the one on RomM."
 msgstr ""
 
-#: crates/romp-app/src/app/collections.rs
+#: crates/romp-app/src/app/collections.rs crates/romp-app/src/app/navigation.rs crates/romp-app/src/app/tv.rs
 msgid "Play"
-msgstr ""
-
-#: crates/romp-app/src/app/collections.rs
-msgid "New collection"
 msgstr ""
 
 #: crates/romp-app/src/app/collections.rs crates/romp-app/src/pad_labels.rs
 msgid "Create"
+msgstr ""
+
+#: crates/romp-app/src/app/collections.rs
+msgid "New collection"
 msgstr ""
 
 #: crates/romp-app/src/app/collections.rs
@@ -887,10 +935,6 @@ msgid "What is here now is kept as a backup."
 msgstr ""
 
 #: crates/romp-app/src/app/collections.rs
-msgid "Restore"
-msgstr ""
-
-#: crates/romp-app/src/app/collections.rs
 msgid "Couldn't rename \"{0}\": {1}."
 msgstr ""
 
@@ -920,6 +964,14 @@ msgstr ""
 
 #: crates/romp-app/src/app/installs.rs
 msgid "Paused on this device"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Quit now"
+msgstr ""
+
+#: crates/romp-app/src/app/navigation.rs
+msgid "Use this save"
 msgstr ""
 
 #: crates/romp-app/src/app/navigation.rs
@@ -994,10 +1046,6 @@ msgstr ""
 msgid "Type"
 msgstr ""
 
-#: crates/romp-app/src/app/navigation.rs crates/romp-app/src/app/tv.rs
-msgid "Play"
-msgstr ""
-
 #: crates/romp-app/src/app/navigation.rs
 msgid "Cancel"
 msgstr ""
@@ -1018,7 +1066,7 @@ msgstr ""
 msgid "Adjust"
 msgstr ""
 
-#: crates/romp-app/src/app/navigation.rs crates/romp-app/src/app/osk.rs
+#: crates/romp-app/src/app/navigation.rs crates/romp-app/src/app/osk.rs crates/romp-app/src/controllers.rs
 msgid "Space"
 msgstr ""
 
@@ -1030,7 +1078,7 @@ msgstr ""
 msgid "Done"
 msgstr ""
 
-#: crates/romp-app/src/app/navigation.rs
+#: crates/romp-app/src/app/navigation.rs crates/romp-app/src/controllers.rs
 msgid "Enter"
 msgstr ""
 
@@ -1064,6 +1112,126 @@ msgstr ""
 
 #: crates/romp-app/src/app/slots.rs
 msgid "Couldn't delete the save state: {}."
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "{n} game"
+msgid_plural "{n} games"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Quit the game first."
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Wait for saves to finish syncing."
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Couldn't do that: {}"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Resume"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Download"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Cancel download ({}%)"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Not available"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Version: {}"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "File: {}"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Status"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Status: {}"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Play and install a system"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Remove from favorites"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Add to favorites"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Remove download"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "{n} version"
+msgid_plural "{n} versions"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/romp-app/src/app/tv.rs crates/romp-app/src/details.rs
+msgid "Version"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "File"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Downloaded"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Switch to desktop mode"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Quit RomP"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Sleep"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Restart"
+msgstr ""
+
+#: crates/romp-app/src/app/tv.rs
+msgid "Shut down"
+msgstr ""
+
+#: crates/romp-app/src/app/tv_settings.rs
+msgid "Downloading RomP {}… {}%"
+msgstr ""
+
+#: crates/romp-app/src/app/tv_settings.rs
+msgid "Installing RomP {}…"
+msgstr ""
+
+#: crates/romp-app/src/app/tv_settings.rs
+msgid "RomP {} is available. Close the game to update."
+msgstr ""
+
+#: crates/romp-app/src/app/tv_settings.rs
+msgid "RomP {} is available. Update now?"
 msgstr ""
 
 #: crates/romp-app/src/app/updates.rs
@@ -1567,10 +1735,6 @@ msgid "Move keyboard"
 msgstr ""
 
 #: crates/romp-app/src/controllers.rs
-msgid "Space"
-msgstr ""
-
-#: crates/romp-app/src/controllers.rs
 msgid "Run / Stop"
 msgstr ""
 
@@ -1644,10 +1808,6 @@ msgstr ""
 
 #: crates/romp-app/src/controllers.rs
 msgid "Control"
-msgstr ""
-
-#: crates/romp-app/src/controllers.rs
-msgid "Enter"
 msgstr ""
 
 #: crates/romp-app/src/controllers.rs

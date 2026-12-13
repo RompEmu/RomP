@@ -2646,7 +2646,7 @@ component SettingsPage inherits FocusScope {
                             }
                             SettingRow {
                                 divider: true;
-                                label: @tr("Use two displays for Nintendo DS games in full screen");
+                                label: @tr("Use two displays for Nintendo DS and 3DS games in full screen");
                                 detail: @tr("Each screen fills a display. When off, and always in TV mode, both screens share one.");
                                 Switch { checked <=> root.split-fullscreen; toggled => { root.prefs-changed(); } }
                             }

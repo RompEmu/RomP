@@ -311,6 +311,7 @@ msgid "Show all games"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Show only downloaded games"
 msgstr ""
 
@@ -359,9 +360,11 @@ msgid "What's new"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Skip this version"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "Hide until RomP restarts"
 msgstr ""
@@ -448,7 +451,7 @@ msgstr ""
 msgid "Loading save states is off in hardcore mode."
 msgstr ""
 
-#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint crates/romp-app/ui/tv/tv_game.slint
 msgid "Use this save"
 msgstr ""
 
@@ -570,6 +573,7 @@ msgid "Press F11 in a game to switch at any time."
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Keep unpacked discs"
 msgstr ""
 
@@ -577,6 +581,17 @@ msgstr ""
 msgid ""
 "Disc games kept in a zip or .7z start faster after the first time. An "
 "unpacked disc takes as much room as the disc itself."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
+msgid "Use two displays for Nintendo DS and 3DS games in full screen"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid ""
+"Each screen fills a display. When off, and always in TV mode, both screens "
+"share one."
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
@@ -650,6 +665,7 @@ msgid "Dark"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Console order"
 msgstr ""
 
@@ -660,17 +676,22 @@ msgid ""
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "By name"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "Oldest first"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Newest first"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "Check for updates"
 msgstr ""
@@ -735,7 +756,8 @@ msgid ""
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
-#: crates/romp-app/ui/app.slint crates/romp-app/ui/tv/tv_settings.slint
+#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Sign out"
 msgstr ""
 
@@ -926,6 +948,7 @@ msgstr ""
 
 #: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Clear"
 msgstr ""
 
@@ -942,19 +965,23 @@ msgid "None of the emulators on this computer has settings yet."
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "PICO-8"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Emulator"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid ""
 "PICO-8 opens in a window of its own. Leave it with Ctrl+Q, or Alt+F4 on "
 "Windows."
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid "To play in PICO-8 itself, say where your copy is below."
 msgstr ""
@@ -971,13 +998,16 @@ msgid "Not found"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Where PICO-8 is"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Choose program…"
 msgstr ""
 
+#: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 msgid ""
 "How each console's games are drawn. In a game, Look in the game menu changes "
@@ -1311,4 +1341,122 @@ msgstr ""
 
 #: crates/romp-app/ui/slots.slint
 msgid "Not used"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv.slint
+msgid "Home"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv.slint
+msgid "Library filters"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv.slint crates/romp-app/ui/tv/tv_power.slint
+msgid "Power"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv.slint
+msgid "Showing downloaded games: RomM can't be reached"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv.slint
+msgid "Nothing new."
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_game.slint
+msgid "Start over"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_home.slint
+msgid "See all"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_power.slint
+msgid "Press again to {}"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_search.slint
+msgid "Search your games"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "Any number of players"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "At least 2 players"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "At least 4 players"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "Date added"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "Last played"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "Number of players"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "Sort games"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "Player"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "Release notes"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "Website"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid ""
+"Release years come from RomM 5.5 or newer. Consoles without a release year "
+"come last."
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "TV mode always starts games in full screen."
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "TV mode always shows both screens on one display."
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "TV mode has its own size: TV text size."
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "Each screen fills a display. When off, both screens share one."
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "Run “brew upgrade romp” to update."
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "Opens the download in this computer's browser."
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "Opens in this computer's browser."
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "Desktop mode only"
+msgstr ""
+
+#: crates/romp-app/ui/tv/tv_settings.slint
+msgid "On"
 msgstr ""
