@@ -414,10 +414,6 @@ mod tests {
             cover: None,
             downloaded: false,
             favorite: false,
-            patches: false,
-            playthrough: false,
-            history: false,
-            steam: false,
             versions: 1,
             local_path: None,
         }
@@ -446,6 +442,7 @@ mod tests {
             name: name.into(),
             count: 0,
             aliases: vec![],
+            release_year: None,
         }
     }
 
@@ -462,6 +459,10 @@ mod tests {
 
     fn plain() -> MoreState {
         MoreState {
+            patches: false,
+            playthrough: false,
+            history: false,
+            steam: false,
             versions: 1,
             files: 1,
             can_edit_status: false,
