@@ -49,6 +49,16 @@ fn state(ui: &crate::AppWindow) -> State {
         pause_unfocused: ui.get_pref_pause_unfocused(),
         resume: ui.get_pref_resume(),
         fullscreen: ui.get_pref_fullscreen(),
+        keep_unpacked: ui.get_pref_keep_unpacked_discs(),
+        console_order: index(ui.get_pref_console_order()),
+        players_filter: index(ui.get_players_index()),
+        game_sort: index(ui.get_sort_index()),
+        downloaded: ui.get_downloaded_only(),
+        pico_path: ui.get_settings_pico8_program().to_string(),
+        pico_note: ui.get_settings_pico8_note().to_string(),
+        pico_set: ui.get_settings_pico8_set(),
+        pico_usable: ui.get_settings_pico8_usable(),
+        pico_emulator: index(ui.get_settings_pico8_plays()),
         split_fullscreen: ui.get_pref_split_fullscreen(),
         volume: ui.get_pref_volume().round().clamp(0.0, 100.0) as u8,
         ui_scale: index(ui.get_pref_ui_scale()),
@@ -163,6 +173,8 @@ fn choices(ui: &crate::AppWindow, state: &State, id: &Id) -> Vec<String> {
     match id {
         Id::UiScale | Id::BigPictureScale => state.scales.clone(),
         Id::Language => state.languages.clone(),
+        Id::PlayersFilter | Id::GameSort | Id::ConsoleOrder => named(3),
+        Id::PicoEmulator => named(2),
         Id::Appearance => named(model::APPEARANCES),
         Id::RaPopups => state.ra_popup_levels.clone(),
         Id::RaCorner => state.ra_corners.clone(),
@@ -198,7 +210,12 @@ fn shown_row(ui: &crate::AppWindow, state: &State, row: &Row) -> BigPictureSetti
     };
     let brand = ui.global::<crate::Brand>();
     let value = match &row.id {
-        Id::Appearance | Id::DevicePlayer(_) => ui
+        Id::Appearance
+        | Id::PlayersFilter
+        | Id::GameSort
+        | Id::ConsoleOrder
+        | Id::PicoEmulator
+        | Id::DevicePlayer(_) => ui
             .global::<crate::BigPictureWords>()
             .invoke_choice_name(row.id.key().into(), current as i32)
             .to_string(),
@@ -382,6 +399,22 @@ impl Controller {
         self.show_big_picture_settings();
     }
 
+    pub(super) fn open_big_picture_filters(&self) {
+        self.open_settings();
+        self.big_picture_settings_section_clicked(model::GENERAL);
+        let mut settings = self.big_picture_settings.borrow_mut();
+        if let Some(i) = settings
+            .rows
+            .iter()
+            .position(|row| row.id == Id::PlayersFilter)
+        {
+            settings.focus.row = i;
+            if let Some(ui) = self.ui() {
+                ui.set_big_picture_settings_row(i as i32);
+            }
+        }
+    }
+
     pub(super) fn big_picture_settings_hints(&self) -> Vec<Hint> {
         let settings = self.big_picture_settings.borrow();
         if settings.choosing.is_some() {
@@ -482,6 +515,7 @@ impl Controller {
             Press::Run(id) => self.big_picture_settings_run(&ui, &id),
             Press::Edit(id) => {
                 let text = match id {
+                    Id::PicoProgram => ui.get_settings_pico8_program(),
                     Id::RaUsername => ui.get_ra_username_input(),
                     Id::RaPassword => ui.get_ra_password_input(),
                     _ => ui.get_settings_library_folder(),
@@ -510,6 +544,11 @@ impl Controller {
             Id::PauseUnfocused => ui.set_pref_pause_unfocused(!ui.get_pref_pause_unfocused()),
             Id::Resume => ui.set_pref_resume(!ui.get_pref_resume()),
             Id::Fullscreen => ui.set_pref_fullscreen(!ui.get_pref_fullscreen()),
+            Id::Downloaded => {
+                ui.invoke_downloaded_only_toggled(!ui.get_downloaded_only());
+                return self.refresh_big_picture();
+            }
+            Id::KeepUnpacked => ui.set_pref_keep_unpacked_discs(!ui.get_pref_keep_unpacked_discs()),
             Id::SplitFullscreen => ui.set_pref_split_fullscreen(!ui.get_pref_split_fullscreen()),
             Id::BigPictureMode => ui.set_pref_big_picture_mode(!ui.get_pref_big_picture_mode()),
             Id::CheckUpdates => ui.set_pref_check_updates(!ui.get_pref_check_updates()),
@@ -534,6 +573,22 @@ impl Controller {
     fn big_picture_settings_choose(&self, ui: &crate::AppWindow, id: &Id, choice: usize) {
         let choice = choice as i32;
         match id {
+            Id::ConsoleOrder => {
+                ui.set_pref_console_order(choice);
+                ui.invoke_prefs_changed();
+                return self.refresh_big_picture();
+            }
+            Id::GameSort => {
+                ui.set_sort_index(choice);
+                ui.invoke_sort_changed(choice);
+                return self.refresh_big_picture();
+            }
+            Id::PlayersFilter => {
+                ui.set_players_index(choice);
+                ui.invoke_players_changed(choice);
+                return self.refresh_big_picture();
+            }
+            Id::PicoEmulator => return ui.invoke_pico8_emulator_changed(choice),
             Id::UiScale => ui.set_pref_ui_scale(choice),
             Id::BigPictureScale => ui.set_pref_big_picture_scale(choice),
             Id::Language => ui.set_pref_language(choice),
@@ -575,6 +630,8 @@ impl Controller {
             Id::DeviceCustomize(key) => ui.invoke_customize(key.as_str().into()),
             Id::ShortcutsCustomize => ui.invoke_customize(super::settings::SHORTCUTS.into()),
             Id::ClearImages => ui.invoke_clear_images(),
+            Id::PicoChoose => ui.invoke_choose_pico8_program(),
+            Id::PicoClear => ui.invoke_clear_pico8_program(),
             Id::LibraryClear => ui.invoke_clear_library_folder(),
             Id::Update => self.download_update(),
             Id::Website => ui.invoke_open_url(ui.global::<crate::Brand>().get_website()),
@@ -677,6 +734,7 @@ impl Controller {
         match id {
             Id::RaUsername => ui.set_ra_username_input(text.into()),
             Id::RaPassword => ui.set_ra_password_input(text.into()),
+            Id::PicoProgram => ui.invoke_set_pico8_program(text.into()),
             Id::LibraryFolder => ui.invoke_set_library_folder(text.into()),
             _ => {}
         }

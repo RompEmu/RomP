@@ -1207,7 +1207,7 @@ impl Controller {
     }
 
     fn play_with_pico8(&self, detail: GameDetail, cart: &Path, exe: &Path) {
-        let prefs = self.prefs.get();
+        let prefs = self.launch_prefs();
         let home = paths::data_dir().join("pico8");
         let config = pico8::LaunchConfig {
             home: &home,

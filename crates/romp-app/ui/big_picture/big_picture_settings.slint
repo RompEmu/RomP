@@ -7,6 +7,10 @@ import { TextField } from "../text_field.slint";
 // The words Rust needs for the rows it builds: the names of choices and of the pages behind rows.
 export global BigPictureWords {
     public pure function choice-name(key: string, i: int) -> string {
+        if key == "console-order" { return i == 0 ? @tr("By name") : i == 1 ? @tr("Oldest first") : @tr("Newest first"); }
+        if key == "players-filter" { return i == 0 ? @tr("Any number of players") : i == 1 ? @tr("At least 2 players") : @tr("At least 4 players"); }
+        if key == "game-sort" { return i == 0 ? @tr("By name") : i == 1 ? @tr("Date added") : @tr("Last played"); }
+        if key == "pico-emulator" { return i == 0 ? "FAKE-08" : "PICO-8"; }
         if key == "appearance" { return i == 0 ? @tr("System") : i == 1 ? @tr("Light") : @tr("Dark"); }
         return i == 0 ? @tr("Off") : @tr("Player {}", i);
     }
@@ -73,6 +77,16 @@ export component BigPictureSettings inherits FocusScope {
     }
 
     pure function label(row: BigPictureSettingRow) -> string {
+        if row.key == "keep-unpacked" { return @tr("Keep unpacked discs"); }
+        if row.key == "console-order" { return @tr("Console order"); }
+        if row.key == "players-filter" { return @tr("Number of players"); }
+        if row.key == "game-sort" { return @tr("Sort games"); }
+        if row.key == "downloaded" { return @tr("Show only downloaded games"); }
+        if row.key == "pico-emulator" { return @tr("Emulator"); }
+        if row.key == "pico-program" { return @tr("Where PICO-8 is"); }
+        if row.key == "pico-choose" { return @tr("Choose program…"); }
+        if row.key == "pico-clear" { return @tr("Clear"); }
+        if row.key == "pico-heading" { return @tr("PICO-8"); }
         if row.label != "" { return row.label; }
         if row.key == "pause-unfocused" { return @tr("Pause when the game window isn't focused"); }
         if row.key == "resume" { return @tr("Resume where you left off"); }
@@ -115,6 +129,8 @@ export component BigPictureSettings inherits FocusScope {
 
     pure function detail(row: BigPictureSettingRow) -> string {
         if row.key == "device" && row.active { return @tr("Button pressed"); }
+        if row.key == "console-order" { return @tr("Release years come from RomM 5.5 or newer. Consoles without a release year come last."); }
+        if row.key == "pico-emulator" { return row.enabled ? @tr("PICO-8 opens in a window of its own. Leave it with Ctrl+Q, or Alt+F4 on Windows.") : @tr("To play in PICO-8 itself, say where your copy is below."); }
         if row.detail != "" { return row.detail; }
         if row.key == "fullscreen" && !row.enabled { return @tr("Big Picture mode always starts games in full screen."); }
         if row.key == "split-fullscreen" && !row.enabled { return @tr("Big Picture mode always shows both screens on one display."); }
