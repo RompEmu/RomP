@@ -121,6 +121,9 @@ export component TvSettings inherits FocusScope {
         if row.key == "library-heading" || row.key == "library-folder" { return @tr("RomM's library on this computer"); }
         if row.key == "library-clear" { return @tr("Clear"); }
         if row.key == "whats-new" { return @tr("What’s new"); }
+        if row.key == "update-notes" { return @tr("Release notes"); }
+        if row.key == "skip-update" { return @tr("Skip this version"); }
+        if row.key == "dismiss-update" { return @tr("Hide until RomP restarts"); }
         if row.key == "update" { return @tr("Version {} is available", row.value); }
         if row.key == "licenses" { return @tr("Licenses"); }
         if row.key == "website" { return @tr("Website"); }
