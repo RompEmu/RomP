@@ -80,6 +80,9 @@ pub enum Id {
     AboutVersion,
     WhatsNew,
     Update,
+    UpdateNotes,
+    SkipUpdate,
+    DismissUpdate,
     Licenses,
     Website,
     NoteHeading(usize),
@@ -146,6 +149,9 @@ impl Id {
             Self::LookSetting(..) => "look-setting",
             Self::AboutVersion => "about-version",
             Self::WhatsNew => "whats-new",
+            Self::UpdateNotes => "update-notes",
+            Self::SkipUpdate => "skip-update",
+            Self::DismissUpdate => "dismiss-update",
             Self::Update => "update",
             Self::Licenses => "licenses",
             Self::Website => "website",
@@ -308,6 +314,12 @@ pub struct State {
     /// The newer version there is to get, if one is known.
     pub update_version: String,
     pub update_homebrew: bool,
+    pub update_install: bool,
+    pub update_playing: bool,
+    pub update_working: bool,
+    pub update_failed: bool,
+    pub update_shown: bool,
+    pub update_detail: String,
     /// This version's notes: each section as (its title, its notes).
     pub notes: Vec<(String, Vec<String>)>,
     /// Each part RomP is built from as (its name, its licence).
@@ -523,7 +535,26 @@ pub fn rows(state: &State, section: usize, page: Option<usize>) -> Vec<Row> {
                 } else {
                     Kind::Action { danger: false }
                 };
-                rows.push(Row::new(Id::Update, kind).value(&state.update_version));
+                rows.push(
+                    Row::new(Id::Update, kind)
+                        .value(&state.update_version)
+                        .detail(&state.update_detail)
+                        .enabled(
+                            !(state.update_working
+                                || state.update_install
+                                    && state.update_playing
+                                    && !state.update_failed),
+                        ),
+                );
+                if !state.update_working && !state.update_failed {
+                    rows.push(action(Id::UpdateNotes));
+                    if state.update_shown {
+                        rows.push(action(Id::SkipUpdate));
+                    }
+                }
+                if state.update_shown && !state.update_working {
+                    rows.push(action(Id::DismissUpdate));
+                }
             }
             rows.push(Row::new(Id::Licenses, Kind::Submenu(LICENSES_PAGE)));
             rows.push(action(Id::Website));
@@ -929,6 +960,14 @@ mod tests {
         assert_eq!(row(&s).id, Id::Update);
         assert_eq!(row(&s).value, "1.3.0");
         assert_eq!(row(&s).kind, Kind::Action { danger: false });
+        s.update_install = true;
+        s.update_playing = true;
+        assert!(!row(&s).enabled);
+        s.update_failed = true;
+        assert!(row(&s).enabled);
+        s.update_working = true;
+        assert!(!row(&s).enabled);
+        assert!(!ids(&rows(&s, ABOUT, None)).contains(&Id::UpdateNotes));
         s.update_homebrew = true;
         assert_eq!(row(&s).kind, Kind::Info);
     }

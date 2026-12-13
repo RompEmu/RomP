@@ -147,6 +147,32 @@ fn state(ui: &crate::AppWindow) -> State {
         version: crate::whats_new::VERSION.into(),
         update_version: ui.get_update_version().to_string(),
         update_homebrew: ui.get_update_homebrew(),
+        update_install: ui.get_update_in_place(),
+        update_playing: ui.get_update_playing(),
+        update_working: ui.get_update_working(),
+        update_failed: ui.get_update_failed(),
+        update_shown: ui.get_update_shown(),
+        update_detail: if ui.get_update_failed() {
+            ui.get_update_status().to_string()
+        } else if ui.get_update_working() {
+            let percent = (ui.get_update_progress() * 100.0).floor() as i32;
+            if percent < 100 {
+                tr::tr!("Downloading RomP {}… {}%", ui.get_update_version(), percent)
+            } else {
+                tr::tr!("Installing RomP {}…", ui.get_update_version())
+            }
+        } else if ui.get_update_in_place() && !ui.get_update_homebrew() {
+            if ui.get_update_playing() {
+                tr::tr!(
+                    "RomP {} is available. Close the game to update.",
+                    ui.get_update_version()
+                )
+            } else {
+                tr::tr!("RomP {} is available. Update now?", ui.get_update_version())
+            }
+        } else {
+            String::new()
+        },
         notes: Vec::new(),
         licenses: Vec::new(),
     }
@@ -633,7 +659,13 @@ impl Controller {
             Id::PicoChoose => ui.invoke_choose_pico8_program(),
             Id::PicoClear => ui.invoke_clear_pico8_program(),
             Id::LibraryClear => ui.invoke_clear_library_folder(),
+            Id::Update if ui.get_update_in_place() && !ui.get_update_failed() => {
+                self.install_update();
+            }
             Id::Update => self.download_update(),
+            Id::UpdateNotes => self.open_update_notes(),
+            Id::SkipUpdate => self.skip_update(),
+            Id::DismissUpdate => self.dismiss_update(),
             Id::Website => ui.invoke_open_url(ui.global::<crate::Brand>().get_website()),
             _ => {}
         }
