@@ -587,7 +587,13 @@ impl Controller {
             })
     }
 
-    fn resumable(&self, detail: &GameDetail) -> bool {
+    pub(super) fn resumable(&self, detail: &GameDetail) -> bool {
+        if detail.platform_slug == pico8::PLATFORM
+            && downloaded_path(detail).is_some_and(|p| pico8::loads(&p))
+            && self.pico8_to_play_in().is_some()
+        {
+            return false;
+        }
         let Some(core) =
             crate::console_settings::chosen_core(&self.console_choices(), &detail.platform_slug)
         else {

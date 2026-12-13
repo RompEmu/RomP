@@ -967,7 +967,7 @@ impl Controller {
         if action == MainAction::Resume {
             buttons.push(BUTTON_START_OVER);
         }
-        if state.downloaded && ui.get_game_save_slots().row_count() > 0 {
+        if ui.get_game_save_slots().row_count() > 0 {
             buttons.push(BUTTON_SLOTS);
         }
         if ui.get_game_achievements().row_count() > 0 {
@@ -1408,8 +1408,15 @@ impl Controller {
             PANEL_SLOTS => {
                 // A hardcore game never starts from a save state, as on the desktop page.
                 let slot = ui.get_game_save_slots().row_data(index);
-                if let Some(slot) = slot.filter(|_| !ui.get_game_slots_hardcore()) {
-                    self.play_slot(slot.slot);
+                if let Some(slot) = slot.filter(|_| !ui.get_game_busy()) {
+                    if slot.offer {
+                        self.use_other_save();
+                    } else if !slot.in_game
+                        && ui.get_game_downloaded()
+                        && !ui.get_game_slots_hardcore()
+                    {
+                        self.play_slot(slot.slot);
+                    }
                 }
             }
             PANEL_CONFLICT => self.keep_save(if index == 0 {

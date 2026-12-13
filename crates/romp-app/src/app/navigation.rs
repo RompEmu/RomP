@@ -90,8 +90,19 @@ impl Controller {
                 tv_game_hints(
                     ui.get_tv_game_panel(),
                     family,
-                    slot.is_some_and(|s| !s.in_game) && !ui.get_game_busy(),
-                    ui.get_game_slots_hardcore(),
+                    slot.as_ref().is_some_and(|s| !s.in_game) && !ui.get_game_busy(),
+                    slot.filter(|_| !ui.get_game_busy()).and_then(|slot| {
+                        if slot.offer {
+                            Some(gettext_noop!("Use this save"))
+                        } else if !slot.in_game
+                            && ui.get_game_downloaded()
+                            && !ui.get_game_slots_hardcore()
+                        {
+                            Some(gettext_noop!("Play"))
+                        } else {
+                            None
+                        }
+                    }),
                 )
             }
             (Some(family), None) if shell => {
@@ -770,7 +781,7 @@ fn tv_hints(view: TvView, family: Family, surprise: bool) -> Vec<Hint> {
             (tabs, gettext_noop!("Switch tabs")),
             pointer,
         ],
-        TvView::Game => tv_game_hints(0, family, false, false),
+        TvView::Game => tv_game_hints(0, family, false, None),
         TvView::Power => vec![
             (confirm, gettext_noop!("Choose")),
             (back, gettext_noop!("Close")),
@@ -806,16 +817,20 @@ fn tv_inbox_hints(row: Option<crate::tv::InboxRow>, family: Family) -> Vec<Hint>
 }
 
 /// What the controller does on the TV game page, by the panel that is open.
-fn tv_game_hints(panel: i32, family: Family, slot_deletable: bool, hardcore: bool) -> Vec<Hint> {
+fn tv_game_hints(
+    panel: i32,
+    family: Family,
+    slot_deletable: bool,
+    slot_action: Option<&'static str>,
+) -> Vec<Hint> {
     let key = |button: Button| badge(family, button);
     let confirm = |action| (vec![key(family.confirm())], action);
     let back = (vec![key(family.back())], gettext_noop!("Back"));
     match panel {
         PANEL_SLOTS => {
             let mut hints = Vec::new();
-            // A hardcore game never starts from a save state.
-            if !hardcore {
-                hints.push(confirm(gettext_noop!("Play")));
+            if let Some(action) = slot_action {
+                hints.push(confirm(action));
             }
             if slot_deletable {
                 hints.push((vec![key(default_physical(Y))], gettext_noop!("Delete")));
@@ -1053,10 +1068,15 @@ mod tests {
     #[test]
     fn the_tv_game_page_names_what_its_panels_do() {
         let actions = |panel, deletable, hardcore| {
-            tv_game_hints(panel, Family::Xbox, deletable, hardcore)
-                .into_iter()
-                .map(|(_, action)| action)
-                .collect::<Vec<_>>()
+            tv_game_hints(
+                panel,
+                Family::Xbox,
+                deletable,
+                if hardcore { None } else { Some("Play") },
+            )
+            .into_iter()
+            .map(|(_, action)| action)
+            .collect::<Vec<_>>()
         };
         assert_eq!(actions(0, false, false), ["Choose", "Back", "Favorite"]);
         assert_eq!(actions(PANEL_VERSIONS, false, false), ["Choose", "Back"]);
@@ -1068,7 +1088,7 @@ mod tests {
         assert_eq!(actions(PANEL_SLOTS, false, false), ["Play", "Back"]);
         assert_eq!(actions(PANEL_SLOTS, true, true), ["Delete", "Back"]);
         assert_eq!(
-            tv_game_hints(PANEL_SLOTS, Family::Xbox, true, false)[1].0,
+            tv_game_hints(PANEL_SLOTS, Family::Xbox, true, Some("Play"))[1].0,
             [Badge::Text("X")]
         );
     }
