@@ -66,6 +66,7 @@ impl Controller {
         if let Some(game) = self.game.borrow_mut().as_mut() {
             game.playthroughs = choices;
         }
+        self.show_big_picture_game();
     }
 
     pub(super) fn can_switch_saves(&self, id: i64) -> bool {

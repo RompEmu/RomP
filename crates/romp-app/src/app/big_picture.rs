@@ -46,6 +46,10 @@ pub(super) const PANEL_MORE: i32 = 3;
 pub(super) const PANEL_CONFLICT: i32 = 4;
 pub(super) const PANEL_VERSIONS: i32 = 5;
 pub(super) const PANEL_FILES: i32 = 6;
+pub(super) const PANEL_PATCHES: i32 = 8;
+pub(super) const PANEL_PLAYTHROUGH: i32 = 9;
+pub(super) const PANEL_HISTORY: i32 = 10;
+pub(super) const PANEL_STEAM: i32 = 11;
 pub(super) const PANEL_STATUS: i32 = 7;
 
 #[derive(Default)]
@@ -69,6 +73,8 @@ pub(super) struct BigPictureState {
     pub hero: Option<Timer>,
     pub guide_held: bool,
     pub pointer_hidden: bool,
+    pub feature_actions: Vec<super::big_picture_features::Action>,
+    pub revealed: std::collections::HashSet<String>,
     pub more: Vec<big_picture::MoreItem>,
     pub pointer: crate::pointer::StickPointer,
     pub pointer_at: Option<std::time::Instant>,
@@ -970,6 +976,11 @@ impl Controller {
             buttons.push(BUTTON_ACHIEVEMENTS);
         }
         let more = big_picture::more_items(MoreState {
+            patches: ui.get_game_patches().row_count() > 0,
+            playthrough: ui.get_game_playthroughs().row_count() > 0,
+            history: ui.get_game_history().row_count() > 0
+                || !ui.get_game_history_note().is_empty(),
+            steam: ui.get_game_steam_achievements().row_count() > 0,
             versions: ui.get_game_versions().row_count(),
             files: ui.get_game_files().row_count(),
             can_edit_status: ui.get_can_edit_status(),
@@ -1002,6 +1013,10 @@ impl Controller {
         let labels: Vec<slint::SharedString> = more
             .iter()
             .map(|item| match item {
+                MoreItem::Patches => tr!("Translation patches and hacks"),
+                MoreItem::Playthrough => tr!("Playthrough"),
+                MoreItem::History => tr!("History"),
+                MoreItem::Steam => tr!("Steam achievements"),
                 MoreItem::Version => tr!(
                     "Version: {}",
                     current(ui.get_game_versions(), ui.get_game_version_index())
@@ -1104,6 +1119,7 @@ impl Controller {
                     .map(|o| row(o.label, o.checked, String::new()))
                     .collect(),
             ),
+            panel if panel >= PANEL_PATCHES => self.big_picture_feature_rows(ui, panel),
             _ => return,
         };
         if rows.is_empty() {
@@ -1117,6 +1133,7 @@ impl Controller {
     }
 
     fn open_big_picture_game_list(&self, ui: &crate::AppWindow, panel: i32, focus: i32) {
+        self.big_picture_state.borrow_mut().revealed.clear();
         ui.set_big_picture_game_panel(panel);
         ui.set_big_picture_game_panel_focus(focus.max(0));
         self.show_big_picture_game_list(ui);
@@ -1358,7 +1375,7 @@ impl Controller {
         let Some(ui) = self.ui() else { return };
         match ui.get_big_picture_game_panel() {
             PANEL_CONFLICT => self.big_picture_back_from_game(),
-            PANEL_VERSIONS | PANEL_FILES | PANEL_STATUS => self.close_big_picture_game_list(),
+            panel if panel >= PANEL_VERSIONS => self.close_big_picture_game_list(),
             _ => ui.set_big_picture_game_panel(0),
         }
     }
@@ -1368,6 +1385,10 @@ impl Controller {
         let Some(ui) = self.ui() else { return };
         let item = match ui.get_big_picture_game_panel() {
             PANEL_VERSIONS => MoreItem::Version,
+            PANEL_PATCHES => MoreItem::Patches,
+            PANEL_PLAYTHROUGH => MoreItem::Playthrough,
+            PANEL_HISTORY => MoreItem::History,
+            PANEL_STEAM => MoreItem::Steam,
             PANEL_FILES => MoreItem::File,
             _ => MoreItem::Status,
         };
@@ -1437,6 +1458,26 @@ impl Controller {
                             ui.get_game_file_index(),
                         );
                     }
+                    Some(MoreItem::Patches) => {
+                        return self.open_big_picture_game_list(
+                            &ui,
+                            PANEL_PATCHES,
+                            ui.get_game_patch_index(),
+                        )
+                    }
+                    Some(MoreItem::Playthrough) => {
+                        return self.open_big_picture_game_list(
+                            &ui,
+                            PANEL_PLAYTHROUGH,
+                            ui.get_game_playthrough_index(),
+                        )
+                    }
+                    Some(MoreItem::History) => {
+                        return self.open_big_picture_game_list(&ui, PANEL_HISTORY, 0)
+                    }
+                    Some(MoreItem::Steam) => {
+                        return self.open_big_picture_game_list(&ui, PANEL_STEAM, 0)
+                    }
                     Some(MoreItem::Status) => {
                         return self.open_big_picture_game_list(&ui, PANEL_STATUS, 0)
                     }
@@ -1451,6 +1492,7 @@ impl Controller {
                 }
                 self.show_big_picture_game();
             }
+            panel if panel >= PANEL_PATCHES => self.big_picture_feature_clicked(&ui, index),
             PANEL_VERSIONS | PANEL_FILES => {
                 let versions = ui.get_big_picture_game_panel() == PANEL_VERSIONS;
                 ui.set_big_picture_game_panel(0);

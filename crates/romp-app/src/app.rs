@@ -1,6 +1,7 @@
 mod achievements;
 mod activity;
 mod big_picture;
+mod big_picture_features;
 mod big_picture_settings;
 mod collections;
 mod find;

@@ -243,6 +243,7 @@ impl Controller {
             ui.set_game_history_note(note.clone().into());
         }
         *self.history.borrow_mut() = Some((id, rows, note));
+        self.show_big_picture_game();
     }
 
     /// Asks first, as going back replaces the save files here.

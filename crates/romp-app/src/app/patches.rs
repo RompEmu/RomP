@@ -204,6 +204,8 @@ impl Controller {
         }
         ui.set_game_patches(ModelRc::new(VecModel::from(labels)));
         ui.set_game_patch_index(index);
+        drop(store);
+        self.show_big_picture_game();
     }
 
     pub(super) fn choose_patch(&self, index: i32) {

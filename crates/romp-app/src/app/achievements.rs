@@ -364,6 +364,7 @@ async fn show_steam(
             .collect();
         if let Some(ui) = c.ui() {
             ui.set_game_steam_achievements(ModelRc::new(VecModel::from(rows)));
+            c.show_big_picture_game();
         }
     });
     stream::iter(icons)
