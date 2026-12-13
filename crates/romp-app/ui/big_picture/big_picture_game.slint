@@ -251,7 +251,7 @@ export component BigPictureGame inherits Rectangle {
                             TouchArea { clicked => { root.panel-clicked(i); } }
                         }
                         Text { text: slot.label; font-weight: 600; color: i == root.panel-focus ? Theme.text-strong : Theme.text; horizontal-alignment: Locale.start; }
-                        Text { text: slot.detail; color: Theme.text-muted; font-size: Theme.font-small; horizontal-alignment: Locale.start; }
+                        Text { text: slot.offer ? @tr("Use this save") + " · " + slot.detail : slot.detail; wrap: word-wrap; color: Theme.text-muted; font-size: Theme.font-small; horizontal-alignment: Locale.start; }
                     }
                 }
                 if root.panel == 2: Text { text: root.achievements-summary; color: Theme.text-secondary; horizontal-alignment: Locale.start; }
