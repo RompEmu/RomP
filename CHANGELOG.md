@@ -4,8 +4,11 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-13
+
 ### Added
 
+- Remap controls on a picture of the controller for each supported system. Choose a button on the picture, then press the key or gamepad button to bind to it. Extra controls appear beside the picture, and the list view is still available.
 - On RomM 5.5, browse server save history on a fresh install and choose or create a named playthrough with its own saves.
 - Play a library translation patch or hack on a supported cartridge game through RomM 5.5. The original game and its saves stay available.
 - Filter the library for games listed for two or more players, or four or more.
@@ -430,7 +433,8 @@ First release, for macOS and Linux.
 - Two windows for Nintendo DS screens, and rotated screens for vertical arcade games.
 - Interface sizes of 1x, 1.5x and 2x, and the window, last view and scroll position remembered between runs.
 
-[Unreleased]: https://github.com/RompEmu/RomP/compare/v0.23.1...HEAD
+[Unreleased]: https://github.com/RompEmu/RomP/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/RompEmu/RomP/compare/v0.23.1...v0.24.0
 [0.23.1]: https://github.com/RompEmu/RomP/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/RompEmu/RomP/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/RompEmu/RomP/compare/v0.21.0...v0.22.0
