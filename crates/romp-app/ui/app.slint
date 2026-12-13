@@ -27,6 +27,7 @@ export struct ConsoleGroup { name: string, options: [ConsoleOption] }
 export struct LookSetting { label: string, choices: [string], current: int }
 export struct LookConsole { slug: string, name: string, settings: [LookSetting] }
 export struct KeyHint { keys: string, action: string }
+export struct SteamRow { title: string, description: string, rarity: string, hidden: bool, icon: image }
 export struct RemapRow { name: string, binding: string, waiting: bool, photo-x: int, photo-y: int, hit-size: int, shoulder: bool }
 
 /// A controller button in a hint: its printed label, or a PlayStation symbol.
@@ -2643,6 +2644,9 @@ component SettingsPage inherits FocusScope {
                                 label: @tr("Keep unpacked discs");
                                 detail: @tr("Disc games kept in a zip or .7z start faster after the first time. An unpacked disc takes as much room as the disc itself.");
                                 Switch { checked <=> root.keep-unpacked-discs; toggled => { root.prefs-changed(); } }
+                            }
+                            SettingRow {
+                                divider: true;
                                 label: @tr("Use two displays for Nintendo DS games in full screen");
                                 detail: @tr("Each screen fills a display. When off, and always in TV mode, both screens share one.");
                                 Switch { checked <=> root.split-fullscreen; toggled => { root.prefs-changed(); } }
@@ -3284,7 +3288,100 @@ component RemapDialog inherits Rectangle {
                             }
                         }
                     }
-                    ScrollView {
+                    if root.showing-photo: VerticalLayout {
+                        spacing: 8px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            stage := Rectangle {
+                                vertical-stretch: 1;
+                                min-height: 100px;
+                                preferred-height: root.photo-console == "nes" ? 244px : 302px;
+                                background: white;
+                                border-radius: Theme.radius-large;
+                                clip: true;
+                                photo := Image {
+                                    width: min(parent.width - 16px, (parent.height - 8px) * self.source.width / self.source.height);
+                                    height: self.width * self.source.height / self.source.width;
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    source: root.photo-image;
+                                    for row[i] in root.rows: Rectangle {
+                                        visible: row.photo-x >= 0;
+                                        width: row.shoulder ? photo.width * 0.075 : self.height;
+                                        height: photo.width * row.hit-size / 960;
+                                        x: photo.width * row.photo-x / 960 - self.width / 2;
+                                        y: photo.width * row.photo-y / 960 - self.height / 2;
+                                        border-radius: self.height / 2;
+                                        property <bool> highlighted: row.waiting || touch.has-hover || keys.has-focus;
+                                        border-width: self.highlighted ? 2px : 0px;
+                                        border-color: Theme.accent;
+                                        background: row.waiting ? Theme.accent-soft-strong
+                                            : self.highlighted ? Theme.accent-soft : transparent;
+                                        accessible-role: button;
+                                        accessible-label: @tr("{} bound to {}", row.name, row.binding);
+                                        accessible-action-default => { root.pick-photo(i); }
+                                        if row.shoulder: Rectangle {
+                                            width: 22px;
+                                            height: 15px;
+                                            x: (parent.width - self.width) / 2;
+                                            y: 0px;
+                                            border-radius: 4px;
+                                            border-width: 1px;
+                                            border-color: #b6bcc6;
+                                            background: #f7f8fa;
+                                            Text {
+                                                text: row.name;
+                                                color: #38404c;
+                                                font-size: Theme.font-caption;
+                                                font-weight: 600;
+                                                horizontal-alignment: center;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                        touch := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { root.pick-photo(i); }
+                                        }
+                                        keys := KeyActivator { activate => { root.pick-photo(i); } }
+                                        Tooltip { text: @markdown("\{row.name} · \{row.binding}"); }
+                                    }
+                                }
+                                Rectangle {
+                                    border-radius: stage.border-radius;
+                                    border-width: 1px;
+                                    border-color: Theme.border-subtle;
+                                    background: @linear-gradient(150deg, #64799a06, #64799a14);
+                                }
+                            }
+                            if root.extra-controls: ScrollView {
+                                width: min(158px, root.width * 0.26);
+                                min-height: 0px;
+                                content-width: self.visible-width;
+                                content-height: extra-buttons.preferred-height;
+                                extra-buttons := VerticalLayout {
+                                    width: parent.width;
+                                    for row[i] in root.rows: Rectangle {
+                                        height: row.photo-x < 0 ? 40px : 0px;
+                                        if row.photo-x < 0: Button {
+                                            height: 36px;
+                                            width: parent.width;
+                                            text: row.waiting ? @tr("Press…") : row.name;
+                                            clicked => { root.pick-photo(i); }
+                                            Tooltip { text: @markdown("\{row.name} · \{row.binding}"); }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Text {
+                            horizontal-alignment: center;
+                            color: Theme.text-secondary;
+                            text: root.last-picked >= 0 && root.last-picked < root.rows.length
+                                ? root.rows[root.last-picked].name + "  ·  " + (root.rows[root.last-picked].waiting ? @tr("Press…") : root.rows[root.last-picked].binding)
+                                : @tr("Choose a button on the controller");
+                        }
+                    }
+                    if !root.showing-photo: ScrollView {
                         vertical-stretch: 1;
                         min-height: 200px;
                         preferred-height: remap-list.preferred-height;
@@ -3309,6 +3406,11 @@ component RemapDialog inherits Rectangle {
                     }
                     Row {
                         spacing: 10px;
+                        if root.photo-console != "": Button {
+                            text: root.showing-photo ? @tr("Show list") : @tr("Show controller");
+                            enabled: !root.waiting;
+                            clicked => { root.prefer-list = !root.prefer-list; }
+                        }
                         Button { text: @tr("Reset to default"); clicked => { root.reset(); } }
                         Rectangle { horizontal-stretch: 1; }
                         Button { text: @tr("Done"); primary: true; clicked => { root.close(); } }
@@ -4603,6 +4705,7 @@ export component AppWindow inherits Window {
     if root.quit-waiting: SyncingDialog {
         games: root.quit-waiting-games;
         quit-now => { root.quit-now(); }
+    }
     if root.osk-open: TvKeyboard {
         y: parent.height - self.height;
         rows: root.osk-rows;

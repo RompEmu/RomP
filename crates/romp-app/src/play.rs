@@ -2224,6 +2224,8 @@ pub fn inset_columns(rgba: &[u8], width: u32, height: u32, inset: f32) -> (Vec<u
         out.extend_from_slice(&row[side * 4..(side + kept) * 4]);
     }
     (out, kept as u32)
+}
+
 struct FrameShape {
     width: u32,
     height: u32,
