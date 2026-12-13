@@ -570,10 +570,7 @@ impl Controller {
             Id::PauseUnfocused => ui.set_pref_pause_unfocused(!ui.get_pref_pause_unfocused()),
             Id::Resume => ui.set_pref_resume(!ui.get_pref_resume()),
             Id::Fullscreen => ui.set_pref_fullscreen(!ui.get_pref_fullscreen()),
-            Id::Downloaded => {
-                ui.invoke_downloaded_only_toggled(!ui.get_downloaded_only());
-                return self.refresh_big_picture();
-            }
+            Id::Downloaded => return ui.invoke_downloaded_only_toggled(!ui.get_downloaded_only()),
             Id::KeepUnpacked => ui.set_pref_keep_unpacked_discs(!ui.get_pref_keep_unpacked_discs()),
             Id::SplitFullscreen => ui.set_pref_split_fullscreen(!ui.get_pref_split_fullscreen()),
             Id::BigPictureMode => ui.set_pref_big_picture_mode(!ui.get_pref_big_picture_mode()),
@@ -599,11 +596,7 @@ impl Controller {
     fn big_picture_settings_choose(&self, ui: &crate::AppWindow, id: &Id, choice: usize) {
         let choice = choice as i32;
         match id {
-            Id::ConsoleOrder => {
-                ui.set_pref_console_order(choice);
-                ui.invoke_prefs_changed();
-                return self.refresh_big_picture();
-            }
+            Id::ConsoleOrder => ui.set_pref_console_order(choice),
             Id::GameSort => {
                 ui.set_sort_index(choice);
                 ui.invoke_sort_changed(choice);
