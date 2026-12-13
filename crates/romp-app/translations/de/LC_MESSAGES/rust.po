@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
 "Report-Msgid-Bugs-To: \n"
-"PO-Revision-Date: 2026-12-12 09:56\n"
+"PO-Revision-Date: 2026-12-12 19:50\n"
 "Last-Translator: \n"
 "Language-Team: German\n"
 "Language: de_DE\n"
@@ -1130,6 +1130,562 @@ msgstr "Linker Stick"
 msgid "Right stick"
 msgstr "Rechter Stick"
 
+#: crates/romp-app/src/controllers.rs crates/romp-app/src/pad_labels.rs
+msgid "Home"
+msgstr "Home"
+
+#: crates/romp-app/src/controllers.rs
+msgid "Mode switch"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs crates/romp-app/src/mapping.rs
+msgid "Pause"
+msgstr "Pause"
+
+#: crates/romp-app/src/controllers.rs
+msgid "A / C down"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "B / C left"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "C right"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "C up"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Hold for C buttons"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Microphone"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Next screen layout"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Close lid"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Touch screen"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Home / swap screens"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "L soft press"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "R soft press"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Left pad up"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Left pad down"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Left pad left"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Left pad right"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Right pad up"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Right pad down"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Right pad left"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Right pad right"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Shake"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Power"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Rotate screen and controls"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Option"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Run"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Mode 1"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Mode 2"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "X (Stop)"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "P (Play / Pause)"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Option 1"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Option 2"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Fire"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Trigger"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Booster"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Reset"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Left difficulty A"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Left difficulty B"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Right difficulty A"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Right difficulty B"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Color"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Black and white"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Left difficulty"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Right difficulty"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Fire 1"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Fire 2"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Keypad #"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Keypad *"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Keypad 0"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Keypad 1"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Keypad 3"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Keypad 5"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Keypad 7"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Keypad 9 / on-screen keypad"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "X (Pro) / keypad 0"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Y (Pro) / keypad 3"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Z (Pro) / keypad 4"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "L (Pro) / keypad 1"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "R (Pro) / keypad 2"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Keypad 6"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Start / show game controls"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Forward"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Push"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Pull"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Rotate left"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Rotate right"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Swap controllers"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Switch console / controller"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Yellow (left)"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Red (right)"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Keypad 2"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Keypad 4"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Keypad 8"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Right action"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Left action"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Top action"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Last keypad key"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Open keypad (left)"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Open keypad (right)"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Keypad clear"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Keypad enter"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Action"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Show keyboard"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Move keyboard"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Space"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Run / Stop"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Return"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Virtual keyboard"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Red / fire"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Blue / second fire"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Green"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Yellow"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Rewind"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Fast forward"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Play / Pause"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Left mouse button"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Right mouse button"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Space / fire 3"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Escape"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Help"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Fire (X)"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Fire (Y)"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Jump (up)"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Control"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Enter"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Shortcut modifier"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Fire 2 / jump"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Fire 3"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Button 1"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Button 2"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Button 3"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Button 4"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Button 5"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Button 6"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Coin"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Light punch"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Medium punch"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Heavy punch"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Light kick"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Medium kick"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Heavy kick"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Button 7"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Button 8"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Button 9"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Button 10"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Test"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Service"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Shows the six-button Mega Drive pad."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Shows the Saturn 3D Control Pad."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "C, D and Z are on the extended Dreamcast pad."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Use the right stick for C, or hold the C-buttons modifier and press a face button."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "These bindings apply to FAKE-08. Standalone PICO-8 uses its own controls."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Shows the Wii Classic Controller Pro."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Use the mode switch for six-button games."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Each handheld has its own controls. Press Start in the game to see its layout."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Shows the four-button Gravis GamePad. DOSBox can also choose a mapping for the game."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "The cabinet buttons used depend on the game."
+msgstr ""
+
 #: crates/romp-app/src/cores.rs
 msgid "Could not reach the download server"
 msgstr "Konnte den Download-Server nicht erreichen"
@@ -1483,10 +2039,6 @@ msgid "Dithering"
 msgstr "Dithering"
 
 #: crates/romp-app/src/mapping.rs
-msgid "Pause"
-msgstr "Pause"
-
-#: crates/romp-app/src/mapping.rs
 msgid "Save state"
 msgstr "Zustand speichern"
 
@@ -1581,10 +2133,6 @@ msgstr "Teilen"
 #: crates/romp-app/src/pad_labels.rs
 msgid "PS button"
 msgstr "PS-Taste"
-
-#: crates/romp-app/src/pad_labels.rs
-msgid "Home"
-msgstr "Home"
 
 #: crates/romp-app/src/pad_labels.rs
 msgid "Left stick press"
