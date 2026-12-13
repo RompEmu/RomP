@@ -74,7 +74,7 @@ pub(super) struct TvState {
     pub guide_held: bool,
     pub pointer_hidden: bool,
     pub feature_actions: Vec<super::tv_features::Action>,
-    pub revealed: std::collections::HashSet<String>,
+    pub revealed: std::collections::HashSet<(usize, String)>,
     pub more: Vec<tv::MoreItem>,
     pub pointer: crate::pointer::StickPointer,
     pub pointer_at: Option<std::time::Instant>,
@@ -1112,7 +1112,7 @@ impl Controller {
                     .map(|o| row(o.label, o.checked, String::new()))
                     .collect(),
             ),
-            panel if panel >= PANEL_PATCHES => self.tv_feature_rows(ui, panel),
+            panel if panel >= PANEL_PATCHES => self.tv_state.borrow_mut().feature_rows(ui, panel),
             _ => return,
         };
         if rows.is_empty() {
