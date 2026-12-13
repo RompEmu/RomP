@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
-"PO-Revision-Date: 2026-12-12 09:56\n"
+"PO-Revision-Date: 2026-12-13 09:00\n"
 "Last-Translator: \n"
 "Language-Team: Portuguese, Brazilian\n"
 "Language: pt_BR\n"
@@ -240,43 +240,43 @@ msgstr "Limpar busca"
 
 #: crates/romp-app/ui/app.slint
 msgid "Show games for any number of players"
-msgstr ""
+msgstr "Mostrar jogos para qualquer número de jogadores"
 
 #: crates/romp-app/ui/app.slint
 msgid "Show games for at least 2 players"
-msgstr ""
+msgstr "Mostrar jogos para pelo menos 2 jogadores"
 
 #: crates/romp-app/ui/app.slint
 msgid "Show games for at least 4 players"
-msgstr ""
+msgstr "Mostrar jogos para pelo menos 4 jogadores"
 
 #: crates/romp-app/ui/app.slint
 msgid "Sort by name (A–Z)"
-msgstr ""
+msgstr "Ordenar por nome (A–Z)"
 
 #: crates/romp-app/ui/app.slint
 msgid "Sort by date added (newest first)"
-msgstr ""
+msgstr "Ordenar por data de adição (mais recentes primeiro)"
 
 #: crates/romp-app/ui/app.slint
 msgid "Sort by last played (most recent first)"
-msgstr ""
+msgstr "Ordenar por último jogado (mais recentes primeiro)"
 
 #: crates/romp-app/ui/app.slint
 msgid "Recently played games are always sorted by last played"
-msgstr ""
+msgstr "Os jogos jogados recentemente são sempre ordenados pelo último jogado"
 
 #: crates/romp-app/ui/app.slint
 msgid "Only downloaded games are available offline"
-msgstr ""
+msgstr "Apenas jogos baixados estão disponíveis offline"
 
 #: crates/romp-app/ui/app.slint
 msgid "Show all games"
-msgstr ""
+msgstr "Mostrar todos os jogos"
 
 #: crates/romp-app/ui/app.slint
 msgid "Show only downloaded games"
-msgstr ""
+msgstr "Mostrar apenas jogos baixados"
 
 #: crates/romp-app/ui/app.slint
 msgid "Surprise me: open a random game from this list"
@@ -426,19 +426,19 @@ msgstr "Excluir"
 
 #: crates/romp-app/ui/app.slint
 msgid "Translation patches and hacks"
-msgstr ""
+msgstr "Patches de tradução e hacks"
 
 #: crates/romp-app/ui/app.slint
 msgid "Playthrough"
-msgstr ""
+msgstr "Partida"
 
 #: crates/romp-app/ui/app.slint
 msgid "New playthrough name"
-msgstr ""
+msgstr "Nome da nova partida"
 
 #: crates/romp-app/ui/app.slint
 msgid "Create"
-msgstr ""
+msgstr "Criar"
 
 #: crates/romp-app/ui/app.slint
 msgid "History"
@@ -446,11 +446,11 @@ msgstr "Histórico"
 
 #: crates/romp-app/ui/app.slint
 msgid "Steam achievements"
-msgstr ""
+msgstr "Conquistas da Steam"
 
 #: crates/romp-app/ui/app.slint
 msgid "Reveal hidden achievement"
-msgstr ""
+msgstr "Revelar conquista oculta"
 
 #: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
 msgid "Achievements"
@@ -842,8 +842,25 @@ msgid "For controllers that say they're another kind."
 msgstr "Para controles que dizem ser de outro tipo."
 
 #: crates/romp-app/ui/app.slint
+msgid "{} bound to {}"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Press…"
 msgstr "Pressione…"
+
+#: crates/romp-app/ui/app.slint
+msgid "Choose a button on the controller"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Show list"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Show controller"
+msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "Reset to default"

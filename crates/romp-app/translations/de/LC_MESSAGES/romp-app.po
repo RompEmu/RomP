@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
-"PO-Revision-Date: 2026-12-12 09:56\n"
+"PO-Revision-Date: 2026-12-13 09:00\n"
 "Last-Translator: \n"
 "Language-Team: German\n"
 "Language: de_DE\n"
@@ -842,8 +842,25 @@ msgid "For controllers that say they're another kind."
 msgstr "Für Controller, die sich als eine andere Art ausgeben."
 
 #: crates/romp-app/ui/app.slint
+msgid "{} bound to {}"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Press…"
 msgstr "Drücke…"
+
+#: crates/romp-app/ui/app.slint
+msgid "Choose a button on the controller"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Show list"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Show controller"
+msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "Reset to default"
