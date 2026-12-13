@@ -239,6 +239,7 @@ impl Controller {
                     scope,
                     search: String::new(),
                     downloaded_only,
+                    min_players: self.library.borrow().filter.min_players,
                     sort,
                 })
             };
@@ -247,14 +248,16 @@ impl Controller {
                 now_playing: list(Scope::NowPlaying, SortOrder::LastPlayed),
                 backlog: list(Scope::Backlog, SortOrder::Added),
                 added: list(Scope::All, SortOrder::Added),
-                consoles: store
-                    .platforms(downloaded_only)
-                    .into_iter()
-                    .map(|p| {
-                        let games = list(Scope::Platform(p.id), SortOrder::Name);
-                        (p, games)
-                    })
-                    .collect(),
+                consoles: super::collections::order_platforms(
+                    store.platforms(downloaded_only),
+                    self.prefs.get().console_order,
+                )
+                .into_iter()
+                .map(|p| {
+                    let games = list(Scope::Platform(p.id), SortOrder::Name);
+                    (p, games)
+                })
+                .collect(),
                 collections: if show_collections {
                     store
                         .collections(downloaded_only)
@@ -519,19 +522,21 @@ impl Controller {
         let entries: Vec<(String, String, String, Option<Image>)> = {
             let store = self.shared.store.lock().unwrap();
             if tab == 1 {
-                store
-                    .platforms(downloaded_only)
-                    .into_iter()
-                    .map(|p| {
-                        let icon = self
-                            .shared
-                            .covers
-                            .cached_icon(&p.slug)
-                            .and_then(|path| Image::load_from_path(&path).ok());
-                        let count = tr!("{n} game" | "{n} games" % p.count);
-                        (format!("p:{}", p.id), p.name, count, icon)
-                    })
-                    .collect()
+                super::collections::order_platforms(
+                    store.platforms(downloaded_only),
+                    self.prefs.get().console_order,
+                )
+                .into_iter()
+                .map(|p| {
+                    let icon = self
+                        .shared
+                        .covers
+                        .cached_icon(&p.slug)
+                        .and_then(|path| Image::load_from_path(&path).ok());
+                    let count = tr!("{n} game" | "{n} games" % p.count);
+                    (format!("p:{}", p.id), p.name, count, icon)
+                })
+                .collect()
             } else if show_collections {
                 store
                     .collections(downloaded_only)

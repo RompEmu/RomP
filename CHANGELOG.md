@@ -6,6 +6,11 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- Big Picture mode, for a computer under the TV: the library goes full screen with shelves you move through with a controller (Continue playing, Now playing, your backlog, Recently added, each console and your collections), a page for each game with Resume, Start over, save states, achievements and its versions, files and status, and a power menu to sleep, restart or shut down the computer. Turn on Settings › General › Open in Big Picture mode, use the Big Picture button in the sidebar, or start RomP with `--big-picture`. F11 or Esc leaves it.
+- In Big Picture mode, Settings, dialogs and signing in work with a controller too, with an on-screen keyboard for typing. Settings has a screen of its own there, with large rows, its sections in a column and one page per console or controller. Its About section has the version, what's new in it, a newer version when there is one, and the licenses. A game sent from RomM shows first in Notifications, where you can open it, play it once it's ready, or cancel it, and a notification can be dismissed there. A Search tab finds games, and signing in looks for your RomM server on the network, so there's no address to type. From a game's page you can choose its version or file, set its status, delete a save state and start a DOS game as a run that installs a system. Surprise me opens a random game from the shelf or list you're on. Each collection shows a square of its games' covers. The right stick moves a pointer for anything the D-pad doesn't reach: the right trigger or a press on the stick clicks, and the left trigger right-clicks. Held against the top or bottom edge of the screen, it moves on through the list.
+- Nintendo DS games in full screen show both screens in one window, one above the other, over a soft picture of the game's art. With two displays, **Use two displays for Nintendo DS games in full screen** in Settings gives each screen a display of its own instead. Big Picture mode always shows both in one.
+- Games keep the screen from dimming or locking on Windows and Linux too, not just on macOS.
+
 - Play Wii U games with Cemu, switch between the TV and GamePad, remap the GamePad and sync in-game saves with RomM. RomP can fetch your disc keys from RomM's Wii U firmware folder or alongside a game. If a key is missing, you can retry after RomP checks for updates or you add the key locally.
 - Choose **Show details** in the game window to see the emulator's error and recent log messages when a game fails to load or stops unexpectedly.
 - Game logs now flag individual slow frames and show time spent in the emulator, waiting for the previous image and preparing the frame for display.
@@ -15,6 +20,8 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 - Vulkan games use asynchronous frame readback so the emulator can keep running while RomP prepares the previous frame for display.
 
 ### Fixed
+
+- The shoulder buttons reach every Settings tab, not just the first four.
 
 - RomP adjusts frame pacing when a libretro core changes its frame rate during play.
 - Pausing a game no longer skews the frame rate in the log.
@@ -55,10 +62,6 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 - Save states use the same names as RomM's own clients, so states made in RomP, Argosy and RomM's web player follow you between them. A state from a different version of the same core now loads.
 - A disc game kept in a zip or .7z says "Unpacking the disc…" and how far along it is while it starts, in place of a bare "Starting…". A large disc can take a minute or more to unpack.
-- Big Picture mode, for a computer under the TV: the library goes full screen with shelves you move through with a controller (Continue playing, Now playing, your backlog, Recently added, each console and your collections), a page for each game with Resume, Start over, save states, achievements and its versions, files and status, and a power menu to sleep, restart or shut down the computer. Turn on Settings › General › Open in Big Picture mode, use the Big Picture button in the sidebar, or start RomP with `--big-picture`. F11 or Esc leaves it.
-- In Big Picture mode, Settings, dialogs and signing in work with a controller too, with an on-screen keyboard for typing. Settings has a screen of its own there, with large rows, its sections in a column and one page per console or controller. Its About section has the version, what's new in it, a newer version when there is one, and the licenses. A game sent from RomM shows first in Notifications, where you can open it, play it once it's ready, or cancel it, and a notification can be dismissed there. A Search tab finds games, and signing in looks for your RomM server on the network, so there's no address to type. From a game's page you can choose its version or file, set its status, delete a save state and start a DOS game as a run that installs a system. Surprise me opens a random game from the shelf or list you're on. Each collection shows a square of its games' covers. The right stick moves a pointer for anything the D-pad doesn't reach: the right trigger or a press on the stick clicks, and the left trigger right-clicks. Held against the top or bottom edge of the screen, it moves on through the list.
-- Nintendo DS games in full screen show both screens in one window, one above the other, over a soft picture of the game's art. With two displays, **Use two displays for Nintendo DS games in full screen** in Settings gives each screen a display of its own instead. Big Picture mode always shows both in one.
-- Games keep the screen from dimming or locking on Windows and Linux too, not just on macOS.
 
 ### Fixed
 
@@ -72,7 +75,6 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 - PS2 games on a Mac that start where you left off are given a few seconds to start first, without picture or sound, before RomP puts them back there. ARMSX2 took the saved state while the PS2 was still starting, which left some games, such as Jak and Daxter, on a black screen until they were reset. ([#73](https://github.com/RompEmu/RomP/issues/73))
 - Arcade games in folders named `fbneo`, `fba` or `mame`, and Super Game Boy games in `sgb`, play again on RomM 5.5, which files them as platforms of their own.
 - Save states sync beside RomM 5.5's web player: saving over or deleting a state the web player made no longer stops the sync, and its states are ordered by when they were made whatever the server's time zone. A state the web player made that RomM won't delete stays deleted on this computer.
-- The shoulder buttons reach every Settings tab, not just the first four.
 
 ## [0.23.1] - 2026-12-01
 
