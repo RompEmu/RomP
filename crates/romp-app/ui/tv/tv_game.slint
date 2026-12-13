@@ -1,5 +1,5 @@
 import { Locale, Theme } from "../theme.slint";
-import { Fact, Shot, TvListRow } from "../shared.slint";
+import { Fact, Shot, SteamRow, TvListRow } from "../shared.slint";
 import { TvList } from "tv_list.slint";
 import { SlotCard, SlotPicture } from "../slots.slint";
 import { AchievementItem, AchievementRow } from "../achievements.slint";
@@ -67,6 +67,7 @@ export component TvGame inherits Rectangle {
     in property <string> subtitle;
     in property <string> stats;
     in property <string> summary;
+    in property <[SteamRow]> steam;
     in property <[Fact]> facts;
     in property <image> cover;
     in property <bool> has-cover;
@@ -206,7 +207,7 @@ export component TvGame inherits Rectangle {
         background: Theme.scrim;
         TouchArea { clicked => { root.panel-closed(); } }
         Rectangle {
-            width: min(parent.width - 96px, root.panel == 1 ? max(520px, root.slots.length * 216px + 24px) : root.panel == 2 ? 640px : 520px);
+            width: min(parent.width - 96px, root.panel == 1 ? max(520px, root.slots.length * 216px + 24px) : root.panel == 2 || root.panel >= 8 ? 680px : 520px);
             height: menu.preferred-height;
             border-radius: Theme.radius-large;
             background: Theme.surface-raised;
@@ -272,6 +273,12 @@ export component TvGame inherits Rectangle {
                     items: root.more-items;
                     focus-index: root.panel-focus;
                     clicked(i) => { root.panel-clicked(i); }
+                }
+                if root.panel == 11 && root.panel-focus < root.steam.length
+                    && (!root.steam[root.panel-focus].hidden || root.list[root.panel-focus].checked): HorizontalLayout {
+                    spacing: 12px;
+                    Image { width: 52px; height: 52px; image-fit: contain; source: root.steam[root.panel-focus].icon; }
+                    Text { text: root.steam[root.panel-focus].description; wrap: word-wrap; color: Theme.text-secondary; horizontal-alignment: Locale.start; }
                 }
                 if root.panel >= 5: TvList {
                     rows: root.list;

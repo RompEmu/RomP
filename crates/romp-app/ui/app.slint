@@ -1,5 +1,5 @@
 import { Locale, Row, Theme } from "theme.slint";
-import { Fact, GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey, Shot, FoundServer, TvKey, TvKeyRow, TvListRow, TvPowerItem, TvSettingRow, TvShelf, TvTile } from "shared.slint";
+import { Fact, GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey, Shot, SteamRow, FoundServer, TvKey, TvKeyRow, TvListRow, TvPowerItem, TvSettingRow, TvShelf, TvTile } from "shared.slint";
 import { FocusRing, FocusTrap, KeyActivator } from "focus.slint";
 import { Pad } from "pad.slint";
 import { TextField } from "text_field.slint";
@@ -27,7 +27,6 @@ export struct ConsoleGroup { name: string, options: [ConsoleOption] }
 export struct LookSetting { label: string, choices: [string], current: int }
 export struct LookConsole { slug: string, name: string, settings: [LookSetting] }
 export struct KeyHint { keys: string, action: string }
-export struct SteamRow { title: string, description: string, rarity: string, hidden: bool, icon: image }
 export struct RemapRow { name: string, binding: string, waiting: bool, photo-x: int, photo-y: int, hit-size: int, shoulder: bool }
 
 /// A controller button in a hint: its printed label, or a PlayStation symbol.
@@ -4617,6 +4616,7 @@ export component AppWindow inherits Window {
             achievements-summary: root.game-achievements-summary;
             more-items: root.tv-game-more;
             list: root.tv-game-list;
+            steam: root.game-steam-achievements;
             list-title: root.tv-game-list-title;
             conflict-text: root.conflict-text;
             button-clicked(id) => { root.tv-game-button(id); }

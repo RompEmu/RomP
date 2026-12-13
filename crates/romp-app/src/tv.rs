@@ -148,6 +148,10 @@ pub fn monitor_to_use(saved: Option<&str>, names: &[String]) -> Option<usize> {
 /// An entry of the TV game page's "more" list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MoreItem {
+    Steam,
+    History,
+    Playthrough,
+    Patches,
     Version,
     File,
     Status,
@@ -158,6 +162,10 @@ pub enum MoreItem {
 
 #[derive(Debug, Clone, Copy)]
 pub struct MoreState {
+    pub steam: bool,
+    pub history: bool,
+    pub playthrough: bool,
+    pub patches: bool,
     pub versions: usize,
     pub files: usize,
     pub can_edit_status: bool,
@@ -172,6 +180,10 @@ pub fn more_items(s: MoreState) -> Vec<MoreItem> {
     [
         (s.versions > 1, MoreItem::Version),
         (s.files > 1, MoreItem::File),
+        (s.patches, MoreItem::Patches),
+        (s.playthrough, MoreItem::Playthrough),
+        (s.history, MoreItem::History),
+        (s.steam, MoreItem::Steam),
         (s.can_edit_status, MoreItem::Status),
         (
             s.installs_systems && s.downloaded && !s.busy,
@@ -402,6 +414,10 @@ mod tests {
             cover: None,
             downloaded: false,
             favorite: false,
+            patches: false,
+            playthrough: false,
+            history: false,
+            steam: false,
             versions: 1,
             local_path: None,
         }
@@ -465,6 +481,10 @@ mod tests {
     #[test]
     fn the_more_list_follows_what_the_game_has() {
         let all = MoreState {
+            patches: true,
+            playthrough: true,
+            history: true,
+            steam: true,
             versions: 3,
             files: 2,
             can_edit_status: true,
@@ -477,6 +497,10 @@ mod tests {
             [
                 MoreItem::Version,
                 MoreItem::File,
+                MoreItem::Patches,
+                MoreItem::Playthrough,
+                MoreItem::History,
+                MoreItem::Steam,
                 MoreItem::Status,
                 MoreItem::InstallSystem,
                 MoreItem::Favorite,

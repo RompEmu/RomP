@@ -1,7 +1,6 @@
 use super::tv::{BAR_ITEMS, TAB_SEARCH, TV_TABS};
 use super::tv::{
-    PANEL_ACHIEVEMENTS, PANEL_CONFLICT, PANEL_FILES, PANEL_MORE, PANEL_SLOTS, PANEL_STATUS,
-    PANEL_VERSIONS,
+    PANEL_ACHIEVEMENTS, PANEL_CONFLICT, PANEL_MORE, PANEL_SLOTS, PANEL_STATUS, PANEL_VERSIONS,
 };
 use super::{with_controller, Controller, SCREEN_GAME, SCREEN_LIBRARY, SCREEN_SETTINGS};
 use crate::gamepads::Button;
@@ -468,7 +467,7 @@ impl Controller {
         let panel = ui.get_tv_game_panel();
         if panel != 0 {
             let focus = ui.get_tv_game_panel_focus();
-            let list = matches!(panel, PANEL_VERSIONS | PANEL_FILES | PANEL_STATUS);
+            let list = panel >= PANEL_VERSIONS;
             let count = match panel {
                 PANEL_SLOTS => ui.get_game_save_slots().row_count(),
                 PANEL_ACHIEVEMENTS => ui.get_game_achievements().row_count(),
@@ -809,7 +808,7 @@ fn tv_game_hints(panel: i32, family: Family, slot_deletable: bool, hardcore: boo
         PANEL_ACHIEVEMENTS => vec![back],
         PANEL_CONFLICT => vec![confirm(gettext_noop!("Choose"))],
         PANEL_STATUS => vec![confirm(gettext_noop!("Change")), back],
-        PANEL_MORE | PANEL_VERSIONS | PANEL_FILES => vec![confirm(gettext_noop!("Choose")), back],
+        PANEL_MORE | PANEL_VERSIONS.. => vec![confirm(gettext_noop!("Choose")), back],
         _ => vec![
             confirm(gettext_noop!("Choose")),
             back,

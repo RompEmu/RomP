@@ -18,6 +18,7 @@ mod settings;
 mod slots;
 mod surprise;
 mod tv;
+mod tv_features;
 mod tv_settings;
 mod updates;
 mod whats_new;

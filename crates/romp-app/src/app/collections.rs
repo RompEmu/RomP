@@ -33,6 +33,7 @@ pub(super) const NOW_PLAYING_KEY: &str = "now-playing";
 pub(super) const BACKLOG_KEY: &str = "backlog";
 
 pub(super) enum DialogAction {
+    CreatePlaythrough(i64),
     Create {
         add_game: Option<i64>,
     },
@@ -672,6 +673,7 @@ impl Controller {
                 tr!("Play"),
                 false,
             ),
+            DialogAction::CreatePlaythrough(_) => (tr!("New playthrough name"), String::new(), true, String::new(), tr!("Create"), false),
             DialogAction::Create { .. } => (
                 tr!("New collection"),
                 String::new(),
@@ -758,6 +760,11 @@ impl Controller {
         match action {
             DialogAction::Create { add_game } if !name.is_empty() => {
                 self.create_collection(name, false, add_game);
+            }
+            DialogAction::CreatePlaythrough(id)
+                if self.current_game_id() == Some(id) && !name.is_empty() =>
+            {
+                self.create_playthrough(&name)
             }
             DialogAction::Rename(key) if !name.is_empty() => self.rename(key, name),
             DialogAction::Delete(key) => self.delete(key),
