@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
 "Report-Msgid-Bugs-To: \n"
-"PO-Revision-Date: 2026-12-13 09:00\n"
+"PO-Revision-Date: 2026-12-16 00:21\n"
 "Last-Translator: \n"
 "Language-Team: Portuguese, Brazilian\n"
 "Language: pt_BR\n"
@@ -1296,11 +1296,11 @@ msgstr "Dificuldade direita A"
 
 #: crates/romp-app/src/controllers.rs
 msgid "Right difficulty B"
-msgstr ""
+msgstr "Dificuldade direita B"
 
 #: crates/romp-app/src/controllers.rs
 msgid "Color"
-msgstr ""
+msgstr "Cor"
 
 #: crates/romp-app/src/controllers.rs
 msgid "Black and white"
@@ -1504,7 +1504,7 @@ msgstr "Verde"
 
 #: crates/romp-app/src/controllers.rs
 msgid "Yellow"
-msgstr ""
+msgstr "Amarelo"
 
 #: crates/romp-app/src/controllers.rs
 msgid "Rewind"
