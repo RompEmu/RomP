@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
-"PO-Revision-Date: 2026-12-13 09:00\n"
+"PO-Revision-Date: 2026-12-16 00:21\n"
 "Last-Translator: \n"
 "Language-Team: Portuguese, Brazilian\n"
 "Language: pt_BR\n"
@@ -843,7 +843,7 @@ msgstr "Para controles que dizem ser de outro tipo."
 
 #: crates/romp-app/ui/app.slint
 msgid "{} bound to {}"
-msgstr ""
+msgstr "{} vinculado a {}"
 
 #: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
@@ -852,15 +852,15 @@ msgstr "Pressione…"
 
 #: crates/romp-app/ui/app.slint
 msgid "Choose a button on the controller"
-msgstr ""
+msgstr "Escolha um botão no controle"
 
 #: crates/romp-app/ui/app.slint
 msgid "Show list"
-msgstr ""
+msgstr "Mostrar lista"
 
 #: crates/romp-app/ui/app.slint
 msgid "Show controller"
-msgstr ""
+msgstr "Mostrar controle"
 
 #: crates/romp-app/ui/app.slint
 msgid "Reset to default"
