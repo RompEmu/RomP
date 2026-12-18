@@ -1467,6 +1467,68 @@ mod tests {
     }
 
     #[test]
+    fn async_frames_publish_in_order_and_drain_on_stop() {
+        use romp_proto::frame::{FrameReader, FrameWriter};
+        let Some((_guard, ctx)) = prepared() else {
+            eprintln!("no Vulkan device, skipping");
+            return;
+        };
+        let name = format!("/romp-vk-{}", std::process::id());
+        let reader = FrameReader::create(&name).unwrap();
+        let writer = Arc::new(Mutex::new(FrameWriter::open(&name).unwrap()));
+        let red = cleared_image(&ctx, [1.0, 0.0, 0.0, 1.0]);
+        let blue = cleared_image(&ctx, [0.0, 0.0, 1.0, 1.0]);
+        let present = |image, width| {
+            ctx.pending.lock().image = Some(Image {
+                image,
+                format: vk::Format::R8G8B8A8_UNORM,
+                layout: vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
+            });
+            assert!(ctx.present(width, 2, width as f32 / 2.0));
+            ctx.wait_for_image();
+            assert_eq!(ctx.failure(), None);
+        };
+        // The core can start its next run even while the writer is occupied.
+        let hold = writer.lock();
+        ctx.start_presenter(writer.clone());
+        present(red, 1);
+        let mut pixels = Vec::new();
+        assert!(reader.read_into(0, &mut pixels).is_none());
+        drop(hold);
+
+        // A paused core never submits a second frame to trigger publication.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let first = loop {
+            if let Some(frame) = reader.read_into(0, &mut pixels) {
+                break frame;
+            }
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(1));
+        };
+        assert_eq!((first.seq, first.width, first.aspect), (1, 1, 0.5));
+        assert_eq!(pixels, [255, 0, 0, 255].repeat(2));
+
+        // Grow both slots, then reuse one with a smaller extent.
+        present(blue, 4);
+        ctx.flush_presenter();
+        let second = reader.read_into(first.seq, &mut pixels).unwrap();
+        assert_eq!((second.seq, second.width), (2, 4));
+        assert_eq!(pixels, [0, 0, 255, 255].repeat(8));
+        present(red, 4);
+        present(blue, 2);
+        assert!(ctx.take_readback_timing().is_some());
+        ctx.stop_presenter();
+        let last = reader.read_into(first.seq, &mut pixels).unwrap();
+        assert_eq!(
+            (last.seq, last.width, last.height, last.aspect),
+            (4, 2, 2, 1.0)
+        );
+        assert_eq!(pixels, [0, 0, 255, 255].repeat(4));
+        assert!(!ctx.present(2, 2, 1.0));
+        assert_eq!(ctx.readback_bgra(2, 2), [255, 0, 0, 255].repeat(4));
+    }
+
+    #[test]
     fn a_frame_that_cannot_be_copied_out_is_a_failure() {
         let Some((_guard, ctx)) = prepared() else {
             return;
