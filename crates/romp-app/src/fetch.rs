@@ -88,6 +88,14 @@ pub async fn download_files(
     if let Some(found) = files.iter().find_map(|f| foreign_format(&f.file.file_name)) {
         return Err(DownloadError::Foreign(found));
     }
+    // Resolve companions after both the local choice and RomM's device
+    // selection, so neither can drop a key or fetch one for another disc.
+    let (keys, files): (Vec<_>, Vec<_>) = files.into_iter().partition(|f| {
+        rom.platform_slug == "wiiu"
+            && f.rel_path
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("key"))
+    });
     let choices = file_choices(&rom, &files);
     // A file the player chose to start with is all that's needed of the game, and before they
     // choose, the one RomP starts by itself: a folder can hold dozens of hacks or disc sets.
@@ -135,7 +143,7 @@ pub async fn download_files(
         None => files,
     };
     // RomM's "Install on device" names the files to send: the game, its updates and DLC.
-    let files: Vec<_> = match only {
+    let mut files: Vec<_> = match only {
         Some(ids) => files
             .into_iter()
             .filter(|f| ids.contains(&f.file.id))
@@ -144,6 +152,19 @@ pub async fn download_files(
     };
     if files.is_empty() {
         return Err(DownloadError::Io("nothing to download".into()));
+    }
+    if !keys.is_empty() {
+        let mut companions = Vec::new();
+        for disc in &files {
+            if let Some(key) = crate::layout::disc_key(&disc.rel_path, &keys) {
+                // Older Cemu builds only look for <disc>.key, even for
+                // dumps that RomM stores with a generic game.key.
+                let mut companion = key.clone();
+                companion.rel_path = disc.rel_path.with_extension("key");
+                companions.push(companion);
+            }
+        }
+        files.extend(companions);
     }
     // A whole copy of RomP's own is kept and played: only what's missing is looked for in RomM's.
     let own_copy = files.iter().all(|f| {
@@ -359,6 +380,49 @@ mod tests {
         .unwrap();
         assert!(!again.fetched);
         assert_eq!(again.launch, first.launch);
+    }
+
+    #[tokio::test]
+    async fn wii_u_keys_follow_the_selected_disc_without_becoming_games() {
+        let server = romm_listing(
+            "wiiu",
+            "Racer",
+            &[
+                ("EU", "Racer.wux", 4),
+                ("EU", "game.key", 4),
+                ("EU", "Racer.key", 4),
+                ("US", "Racer.WUD", 4),
+                ("US", "game.key", 4),
+                ("US", "other.key", 4),
+            ],
+        )
+        .await;
+        downloads(&server, 4).await;
+        let client = Client::new(base_of(&server, "/"));
+        for (ids, pick, expected) in [
+            (None, Some(Path::new("EU/Racer.wux")), "EU/Racer.key"),
+            (Some(&[4_i64][..]), None, "US/Racer.key"),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let game = download_files(
+                &client,
+                7,
+                Folders {
+                    roms: dir.path(),
+                    library: None,
+                },
+                ids,
+                pick,
+                &|_, _| {},
+                &AtomicBool::new(false),
+            )
+            .await
+            .unwrap();
+            assert!(game.launch.is_file());
+            assert!(dir.path().join("wiiu/7").join(expected).is_file());
+            assert_eq!(game.choices.len(), 2);
+            assert!(game.choices.iter().all(|p| p.extension().unwrap() != "key"));
+        }
     }
 
     #[tokio::test]

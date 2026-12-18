@@ -165,6 +165,7 @@ pub fn launch_target(rom: &RomDetail, files: &[(PathBuf, u64)]) -> Option<Launch
     let pick = |extras: bool| {
         files
             .iter()
+            .filter(|(p, _)| rom.platform_slug != "wiiu" || ext(p) != "key")
             .filter(|(p, _)| extras || !is_extra(p, &rom.platform_slug))
             .min_by(|(a, sa), (b, sb)| depth(a).cmp(&depth(b)).then(sb.cmp(sa)).then(a.cmp(b)))
             .map(|(p, _)| Launch::File(p.clone()))
@@ -182,6 +183,32 @@ const NOT_PLAYABLE: [&str; 6] = [
     "patch",
     "cheat",
 ];
+
+/// Prefer a disc's own key to the dumper's generic game.key. A different
+/// folder may contain another region or revision of the same game.
+pub fn disc_key<'a>(disc: &Path, keys: &'a [PlannedFile]) -> Option<&'a PlannedFile> {
+    if !matches!(ext(disc).as_str(), "wud" | "wux") {
+        return None;
+    }
+    let named = disc.with_extension("key");
+    keys.iter()
+        .filter(|key| !key.file.missing_from_fs && folder(&key.rel_path) == folder(disc))
+        .filter_map(|key| {
+            let name = key.rel_path.file_name()?;
+            let rank = if key.rel_path == named {
+                0
+            } else if name.eq_ignore_ascii_case(named.file_name()?) {
+                1
+            } else if name.eq_ignore_ascii_case("game.key") {
+                2
+            } else {
+                return None;
+            };
+            Some((rank, key))
+        })
+        .min_by_key(|(rank, _)| *rank)
+        .map(|(_, key)| key)
+}
 
 /// Disc sheets, which start a disc made of the track files beside them.
 const SHEETS: [&str; 4] = ["cue", "gdi", "ccd", "mds"];
@@ -249,7 +276,8 @@ pub fn file_choices(rom: &RomDetail, files: &[PlannedFile]) -> Vec<PathBuf> {
         })
         .map(|f| f.rel_path.clone())
         .filter(|p| {
-            !is_extra(p, &rom.platform_slug)
+            !(rom.platform_slug == "wiiu" && ext(p) == "key")
+                && !is_extra(p, &rom.platform_slug)
                 && !is_hidden(p)
                 && !is_track(p, files)
                 && !in_playlist_folder(p, files)
