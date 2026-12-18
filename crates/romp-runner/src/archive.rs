@@ -490,6 +490,30 @@ fn extract_disc_image_archive(
             let refs = parse_gdi_referenced_files(&gdi_bytes);
             rename_data_files_to_index_refs(&base, &extracted, &refs, &primary_entry_name)?
         }
+        DiscImageKind::Image(_)
+            if primary.extension().is_some_and(|ext| {
+                ext.eq_ignore_ascii_case("wud") || ext.eq_ignore_ascii_case("wux")
+            }) =>
+        {
+            let expected = primary_out_path.with_extension("key");
+            if !expected.exists() {
+                let key = extracted
+                    .iter()
+                    .map(|(_, path)| path)
+                    .filter(|path| {
+                        path.extension()
+                            .is_some_and(|e| e.eq_ignore_ascii_case("key"))
+                    })
+                    .min_by_key(|path| {
+                        path.file_name()
+                            .is_some_and(|name| name.eq_ignore_ascii_case("game.key"))
+                    });
+                if let Some(key) = key {
+                    std::fs::rename(key, expected)?;
+                }
+            }
+            0
+        }
         DiscImageKind::Chd(_) | DiscImageKind::Image(_) => 0,
     };
 
@@ -728,7 +752,15 @@ fn is_disc_relevant_entry(entry_name: &str, primary_entry: &str) -> bool {
             .iter()
             .any(|e| ext.eq_ignore_ascii_case(e))
     }) {
-        return primary.with_extension("key") == Path::new(entry_name);
+        let entry = Path::new(entry_name);
+        return entry.parent() == primary.parent()
+            && entry.file_name().is_some_and(|file| {
+                file.eq_ignore_ascii_case("game.key")
+                    || primary
+                        .with_extension("key")
+                        .file_name()
+                        .is_some_and(|name| file.eq_ignore_ascii_case(name))
+            });
     }
     let ext = Path::new(entry_name)
         .extension()
@@ -1006,6 +1038,44 @@ mod tests {
             std::io::Write::write_all(&mut zip, data).unwrap();
         }
         zip.finish().unwrap();
+    }
+
+    #[test]
+    fn a_generic_key_is_named_after_the_extracted_disc() {
+        let tmp = tempfile::tempdir().unwrap();
+        let zip = tmp.path().join("game.zip");
+        let cache = tmp.path().join("cache");
+        zip_of(
+            &zip,
+            &[
+                ("folder/Test.wux", b"disc"),
+                ("folder/game.key", b"key"),
+                ("other/Test.key", b"wrong"),
+            ],
+        );
+        let game = open_rom(
+            &zip,
+            "test",
+            Some(&cache),
+            true,
+            "wua|wux|wud",
+            false,
+            &mut |_| {},
+        )
+        .unwrap();
+        assert_eq!(
+            std::fs::read(game.effective_path.with_extension("key")).unwrap(),
+            b"key"
+        );
+    }
+
+    #[test]
+    fn wii_u_disc_keys_stay_in_their_own_folder() {
+        let disc = "Europe/Racer.wux";
+        assert!(is_disc_relevant_entry("Europe/game.key", disc));
+        assert!(is_disc_relevant_entry("Europe/Racer.KEY", disc));
+        assert!(!is_disc_relevant_entry("USA/game.key", disc));
+        assert!(!is_disc_relevant_entry("Europe/other.key", disc));
     }
 
     #[test]
