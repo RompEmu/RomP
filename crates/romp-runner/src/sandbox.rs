@@ -214,11 +214,31 @@ fn kept_disc_rule(p: &SandboxParams<'_>) -> String {
 #[cfg(target_os = "macos")]
 fn tightened_file_read(p: &SandboxParams<'_>) -> String {
     let parent = |path: &Path| sbpl_string(path.parent().unwrap_or(path));
+    // A loose Wii U executable lives in code/ beside content/ and meta/.
+    let rom_dir = p.rom_path.parent().unwrap_or(p.rom_path);
+    let siblings = if p.core_path.file_stem() == Some("cemu_libretro".as_ref())
+        && p.rom_path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("rpx"))
+        && rom_dir
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case("code"))
+    {
+        let root = rom_dir.parent().unwrap_or(rom_dir);
+        format!(
+            "(subpath {}) (subpath {})",
+            sbpl_string(&root.join("content")),
+            sbpl_string(&root.join("meta"))
+        )
+    } else {
+        String::new()
+    };
     let home = p.home_dir;
     format!(
         r#"(allow file-read*
   (literal {rom})
   (subpath {rom_dir})
+  {siblings}
   (literal {core})
   (subpath {core_dir})
   (subpath {system})
@@ -248,7 +268,7 @@ fn tightened_file_read(p: &SandboxParams<'_>) -> String {
   (literal "/dev/autofs_nowait"))
 (allow file-read-metadata)"#,
         rom = sbpl_string(p.rom_path),
-        rom_dir = parent(p.rom_path),
+        rom_dir = sbpl_string(rom_dir),
         core = sbpl_string(p.core_path),
         core_dir = parent(p.core_path),
         system = sbpl_string(p.system_dir),
