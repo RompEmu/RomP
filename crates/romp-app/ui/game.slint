@@ -538,6 +538,9 @@ export component GameWindow inherits Window {
     in property <string> status;
     in property <string> failure;
     in property <string> diagnostics;
+    in property <string> key-status;
+    in property <bool> can-retry;
+    callback retry-game();
     in property <string> resume-advice;
     private property <bool> details-open;
     in property <string> look-label;
@@ -933,6 +936,13 @@ export component GameWindow inherits Window {
                             wrap: word-wrap;
                         }
                     }
+                    if root.key-status != "": Text {
+                        horizontal-alignment: Locale.start;
+                        text: root.key-status;
+                        color: Theme.text-secondary;
+                        font-size: Theme.font-body;
+                        wrap: word-wrap;
+                    }
                     if root.details-open: TextEdit {
                         preferred-height: 260px;
                         min-height: 48px;
@@ -949,6 +959,10 @@ export component GameWindow inherits Window {
                         }
                         Rectangle { horizontal-stretch: 1; }
                         Button { text: @tr("Close"); clicked => { root.quit(); } }
+                        if root.can-retry: Button {
+                            text: @tr("Retry");
+                            clicked => { root.retry-game(); root.quit(); }
+                        }
                     }
                 }
             }

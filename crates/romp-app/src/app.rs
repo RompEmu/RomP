@@ -132,9 +132,9 @@ struct Controller {
     /// Quit was asked for while saves were syncing: RomP quits once they're done.
     quitting: Cell<bool>,
     save_retry: Timer,
-    /// The game to play again without Vulkan once it has closed, and the emulator when OpenGL
+    /// The game to play again once it has closed, and the emulator when OpenGL
     /// is only being tried.
-    graphics_retry: Cell<Option<(i64, Option<&'static str>)>>,
+    game_retry: Cell<Option<(i64, Option<&'static str>)>>,
     /// The save slot the running game was started from, for starting it the same way again.
     played_slot: Cell<Option<u8>>,
     /// The emulator whose next launch tries OpenGL without the choice being saved.
@@ -286,7 +286,7 @@ pub fn run() -> anyhow::Result<Option<std::path::PathBuf>> {
         syncs: RefCell::default(),
         quitting: Cell::new(false),
         save_retry: Timer::default(),
-        graphics_retry: Cell::new(None),
+        game_retry: Cell::new(None),
         played_slot: Cell::new(None),
         opengl_trial: Cell::new(None),
         opengl_trying: Cell::new(None),

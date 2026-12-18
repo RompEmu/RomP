@@ -245,6 +245,26 @@ msgid "Could not start the game: {e}"
 msgstr ""
 
 #: crates/romp-app/src/app/game.rs
+msgid "Offline. Add the key locally or reconnect to RomM."
+msgstr ""
+
+#: crates/romp-app/src/app/game.rs
+msgid "Checking RomM for updated Wii U keys…"
+msgstr ""
+
+#: crates/romp-app/src/app/game.rs
+msgid "New Wii U keys downloaded. Retry to check this disc."
+msgstr ""
+
+#: crates/romp-app/src/app/game.rs
+msgid "No new keys found. Add the disc key to keys.txt in RomM’s Wii U firmware or locally."
+msgstr ""
+
+#: crates/romp-app/src/app/game.rs
+msgid "Could not check Wii U keys on RomM. Check your connection or add the key locally."
+msgstr ""
+
+#: crates/romp-app/src/app/game.rs
 msgid "{name}'s Vulkan graphics stopped working, so it now uses OpenGL. You can change it back under Graphics in the Consoles part of Settings."
 msgstr ""
 

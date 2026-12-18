@@ -1143,6 +1143,10 @@ msgstr ""
 msgid "Show details"
 msgstr ""
 
+#: crates/romp-app/ui/game.slint
+msgid "Retry"
+msgstr ""
+
 #: crates/romp-app/ui/slots.slint
 msgid "Empty"
 msgstr ""

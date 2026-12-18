@@ -20,6 +20,7 @@ use std::rc::{Rc, Weak};
 use std::time::Duration;
 use tr::tr;
 
+pub type MissingKey = Box<dyn FnOnce(&GameWindow)>;
 pub type SavePorts = Box<dyn Fn(Vec<(u8, u32)>)>;
 pub type VolumeChanged = Box<dyn Fn(u8)>;
 pub type PopupsChanged = Box<dyn Fn(u8, u8)>;
@@ -61,6 +62,7 @@ pub struct GameOptions {
     /// Told when Vulkan fails, for a game that can be played again without it; the game then
     /// closes by itself.
     pub graphics_failed: Option<GraphicsFailed>,
+    pub missing_key: Option<MissingKey>,
     pub first_frame: Box<dyn Fn()>,
     pub options: Vec<(String, String)>,
     pub split_screens: bool,
@@ -186,6 +188,7 @@ pub fn run(
             install_system: false,
             disc_cache: None,
             graphics_failed: None,
+            missing_key: None,
             first_frame: Box::new(|| {}),
             options: as_romp.map_or_else(Vec::new, |id| crate::cores::default_options(id, vulkan)),
             split_screens: as_romp.is_some_and(crate::cores::splits_screens),
@@ -1554,6 +1557,7 @@ pub fn launch(
         let states_dir = opts.states_dir.clone();
         let vulkan = opts.vulkan;
         let graphics_failed = opts.graphics_failed;
+        let mut missing_key = opts.missing_key;
         let first_frame = opts.first_frame;
         let mut frame_shown = false;
         let mut said_why = false;
@@ -1793,6 +1797,11 @@ pub fn launch(
                     game.capture_mouse(false);
                 }
                 handle_event(ui, event, &game.finish, &started);
+                if ended && !closing.get() && crate::cemu::missing_key(&ui.get_failure()) {
+                    if let Some(check) = missing_key.take() {
+                        check(ui);
+                    }
+                }
                 if let (true, Some(failed)) = (died_early, &graphics_failed) {
                     failed(GraphicsFailure::Unconfirmed);
                     (game.finish)();
