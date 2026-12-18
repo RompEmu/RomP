@@ -3,3 +3,5 @@
 /signing/
 /docs/internal/
 crates/romp-app/translations/xx/
+
+.DS_Store
