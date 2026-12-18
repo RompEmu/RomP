@@ -406,6 +406,12 @@ async fn place(
             return Err(DownloadError::UnsafePath);
         }
         let dest = system_dir.join(rel);
+        if platform_slug == "wiiu" && fw.file_name.eq_ignore_ascii_case("keys.txt") {
+            if !dest.exists() && crate::cemu::fetch_keys(client, &fw, &dest, cancel).await? {
+                fetched += 1;
+            }
+            continue;
+        }
         if uses_dosbox(platform_slug) {
             move_to_dosbox(system_dir, &fw.file_name);
             // A file already here is never replaced: games keep their changes as differences

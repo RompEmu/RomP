@@ -136,8 +136,12 @@ impl Session {
             }
         };
         let tail = Arc::new(Mutex::new(VecDeque::new()));
-        let log_thread =
-            spawn_log_reader(child.stderr.take().expect("stderr is piped"), tail.clone());
+        let cemu = core == "cemu_libretro";
+        let log_thread = spawn_log_reader(
+            child.stderr.take().expect("stderr is piped"),
+            tail.clone(),
+            cemu,
+        );
         let accepted = accept(&listener, &mut child);
         let _ = std::fs::remove_file(&socket);
         let stream = match accepted {
@@ -164,7 +168,12 @@ impl Session {
         let wait_child = child.clone();
         let title = cfg.title.clone();
         std::thread::spawn(move || {
-            while let Ok(msg) = wire::read_msg::<_, RunnerMsg>(&mut reader) {
+            while let Ok(mut msg) = wire::read_msg::<_, RunnerMsg>(&mut reader) {
+                if cemu {
+                    if let RunnerMsg::Exited { error: Some(error) } = &mut msg {
+                        crate::cemu::redact(error);
+                    }
+                }
                 if tx.send(SessionEvent::Runner(msg)).is_err() {
                     break;
                 }
@@ -246,13 +255,20 @@ fn is_shader_chatter(line: &str) -> bool {
             || line.ends_with("to match FragDataBinding request."))
 }
 
-fn spawn_log_reader(stderr: ChildStderr, tail: Arc<Mutex<VecDeque<String>>>) -> JoinHandle<()> {
+fn spawn_log_reader(
+    stderr: ChildStderr,
+    tail: Arc<Mutex<VecDeque<String>>>,
+    cemu: bool,
+) -> JoinHandle<()> {
     std::thread::spawn(move || {
         let mut reader = BufReader::new(stderr);
         let mut raw = Vec::new();
         let mut chatter: u32 = 0;
         while matches!(reader.read_until(b'\n', &mut raw), Ok(n) if n > 0) {
-            let line = String::from_utf8_lossy(&raw).trim_end().to_string();
+            let mut line = String::from_utf8_lossy(&raw).trim_end().to_string();
+            if cemu {
+                crate::cemu::redact(&mut line);
+            }
             raw.clear();
             if is_shader_chatter(&line) {
                 chatter += 1;
