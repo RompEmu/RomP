@@ -92,6 +92,8 @@ pub enum Error {
     ApiVersion { expected: u32, got: u32 },
     #[error("core failed to load game")]
     GameLoad,
+    #[error("{0}")]
+    CoreMessage(String),
     #[error("invalid path: {0}")]
     InvalidPath(String),
 }
@@ -322,20 +324,17 @@ impl Core {
             size: info.data.map(<[u8]>::len).unwrap_or(0),
             meta: ptr::null(),
         };
-        let ok = unsafe { (self.syms.load_game)(&g) };
-        if !ok {
-            return Err(Error::GameLoad);
-        }
-        self.game_loaded = true;
-        Ok(())
+        self.load_content(Some(&g))
     }
 
     pub fn load_no_game<F: Frontend>(&mut self, frontend: &mut F) -> Result<(), Error> {
         let _g = FrontendGuard::install(frontend);
-        let ok = unsafe { (self.syms.load_game)(ptr::null()) };
-        if !ok {
-            return Err(Error::GameLoad);
-        }
+        self.load_content(None)
+    }
+
+    fn load_content(&mut self, info: Option<&sys::retro_game_info>) -> Result<(), Error> {
+        let info = info.map_or(ptr::null(), ptr::from_ref);
+        check_load(|| unsafe { (self.syms.load_game)(info) })?;
         self.game_loaded = true;
         Ok(())
     }
@@ -999,6 +998,9 @@ unsafe extern "C" fn env_trampoline(cmd: c_uint, data: *mut c_void) -> bool {
                     let text = unsafe { CStr::from_ptr(msg.msg) }
                         .to_string_lossy()
                         .into_owned();
+                    if let Some(messages) = LOAD_MESSAGES.lock().unwrap().as_mut() {
+                        messages.osd = Some(text.clone());
+                    }
                     log!("[core OSD] {text} (frames={})", msg.frames);
                 }
             }
@@ -1319,6 +1321,41 @@ unsafe extern "C" fn env_trampoline(cmd: c_uint, data: *mut c_void) -> bool {
     }
 }
 
+// A runner hosts one core. Its worker threads can log while retro_load_game runs.
+// Keep diagnostics only for that call, even if shutdown later floods stderr.
+#[derive(Default)]
+struct LoadMessages {
+    error: Option<String>,
+    osd: Option<String>,
+}
+
+static LOAD_MESSAGES: std::sync::Mutex<Option<LoadMessages>> = std::sync::Mutex::new(None);
+
+#[no_mangle]
+unsafe extern "C" fn romp_core_error(message: *const c_char) {
+    // SAFETY: c_log.c passes its NUL-terminated formatting buffer for this call.
+    let text = unsafe { CStr::from_ptr(message) }.to_string_lossy();
+    if let Some(messages) = LOAD_MESSAGES.lock().unwrap().as_mut() {
+        if !text.trim().is_empty() {
+            messages.error = Some(text.trim().to_owned());
+        }
+    }
+}
+
+fn check_load(load: impl FnOnce() -> bool) -> Result<(), Error> {
+    *LOAD_MESSAGES.lock().unwrap() = Some(LoadMessages::default());
+    let ok = load();
+    let messages = LOAD_MESSAGES.lock().unwrap().take().unwrap();
+    if ok {
+        return Ok(());
+    }
+    Err(messages
+        .error
+        .or(messages.osd)
+        .filter(|s| !s.trim().is_empty())
+        .map_or(Error::GameLoad, Error::CoreMessage))
+}
+
 extern "C" {
     fn romp_core_log(level: c_uint, fmt: *const c_char, ...);
     static mut romp_core_log_min: u32;
@@ -1415,6 +1452,33 @@ unsafe extern "C" fn input_state_trampoline(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn failed_load_reports_the_core_error_only_for_that_attempt() {
+        let osd = || {
+            let mut msg = sys::retro_message {
+                msg: c"Missing BIOS".as_ptr(),
+                frames: 120,
+            };
+            unsafe { env_trampoline(sys::RETRO_ENVIRONMENT_SET_MESSAGE, (&raw mut msg).cast()) };
+            false
+        };
+        assert_eq!(check_load(osd).unwrap_err().to_string(), "Missing BIOS");
+        let failure = check_load(|| {
+            std::thread::spawn(|| unsafe {
+                romp_core_log(3, c"No disc key for %s".as_ptr(), c"Mario Kart".as_ptr());
+            })
+            .join()
+            .unwrap();
+            osd()
+        });
+        assert_eq!(
+            failure.unwrap_err().to_string(),
+            "No disc key for Mario Kart"
+        );
+        assert!(check_load(|| true).is_ok());
+        assert!(matches!(check_load(|| false), Err(Error::GameLoad)));
+    }
 
     #[test]
     fn a_core_gets_its_folders_from_whichever_thread_asks() {

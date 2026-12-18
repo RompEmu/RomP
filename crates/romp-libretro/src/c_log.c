@@ -3,6 +3,8 @@
 #include <stdint.h>
 #include <string.h>
 
+extern void romp_core_error(const char *message);
+
 uint32_t romp_core_log_min = 1;
 
 void romp_core_log(uint32_t level, const char *fmt, ...) {
@@ -16,5 +18,6 @@ void romp_core_log(uint32_t level, const char *fmt, ...) {
     while (len > 0 && (buf[len - 1] == '\n' || buf[len - 1] == '\r')) {
         buf[--len] = '\0';
     }
+    if (level == 3) romp_core_error(buf); // RETRO_LOG_ERROR
     fprintf(stderr, "[core L%u] %s\n", level, buf);
 }
