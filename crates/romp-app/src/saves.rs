@@ -233,6 +233,7 @@ const ARMSX2_CARD: &str = "pcsx2/memcards/Mcd001.ps2";
 const DOS_SAVE: &str = ".pure.zip";
 const AZAHAR_SAVE: &str = "azahar-saves.zip";
 const VITA_SAVE: &str = "vita3k-saves.zip";
+const CEMU_SAVE: &str = "cemu-saves.zip";
 // Both PS2 emulators write the same memory card format, so a card follows the game between them.
 const PS2_CARD_EMULATOR: &str = "pcsx2";
 
@@ -329,13 +330,14 @@ pub fn in_game_save(core_id: &str, dir: &Path, rom: Option<&Path>) -> (String, S
         }
         // Azahar keeps each game's saves as folders; RomP syncs them as one zip it packs.
         "azahar" => (AZAHAR_SAVE.into(), core_id.into()),
+        "cemu" => (CEMU_SAVE.into(), core_id.into()),
         // Vita3K too, under ux0/user/00/savedata.
         "vita3k" => (VITA_SAVE.into(), core_id.into()),
         _ => (SRAM_FILE.into(), core_id.into()),
     }
 }
 
-/// The in-game save as it is now. Azahar's and Vita3K's are packed from their folders
+/// The in-game save as it is now. Folder saves are packed from their folders
 /// first, so a game played since the last sync is seen.
 pub(crate) fn read_save(game: &GameSaves) -> io::Result<Vec<u8>> {
     if game.save_emulator == "azahar" {
@@ -344,8 +346,8 @@ pub(crate) fn read_save(game: &GameSaves) -> io::Result<Vec<u8>> {
             &game.sram_path(),
         )?;
     }
-    if game.save_emulator == "vita3k" {
-        crate::vita_saves::pack_into(&game.dir.join(crate::vita_saves::FOLDER), &game.sram_path())?;
+    if let Some(layout) = crate::title_saves::layout(&game.save_emulator) {
+        layout.pack_into(&game.dir.join(layout.folder), &game.sram_path())?;
     }
     std::fs::read(game.sram_path())
 }
@@ -892,10 +894,14 @@ pub fn install_download(game: &GameSaves, bytes: &[u8]) -> Result<SramOutcome, E
             .map_err(|e| Error::Decode(format!("the 3DS save from RomM can't be used: {e}")))?;
         let _ = read_save(game);
     }
-    let vita = (game.save_emulator == "vita3k").then(|| game.dir.join(crate::vita_saves::FOLDER));
-    if vita.is_some() {
-        crate::vita_saves::read_zip(bytes)
-            .map_err(|e| Error::Decode(format!("the PS Vita save from RomM can't be used: {e}")))?;
+    let titles = crate::title_saves::layout(&game.save_emulator);
+    if let Some(layout) = titles {
+        layout.read_zip(bytes).map_err(|e| {
+            Error::Decode(format!(
+                "the {} save from RomM can't be used: {e}",
+                game.save_emulator
+            ))
+        })?;
         let _ = read_save(game);
     }
     let backup = backup(&game.dir, &game.save_file).map_err(io_err)?;
@@ -903,8 +909,10 @@ pub fn install_download(game: &GameSaves, bytes: &[u8]) -> Result<SramOutcome, E
     if let Some(azahar) = azahar {
         crate::azahar_saves::unpack(&azahar, bytes).map_err(io_err)?;
     }
-    if let Some(vita) = vita {
-        crate::vita_saves::unpack(&vita, bytes).map_err(io_err)?;
+    if let Some(layout) = titles {
+        layout
+            .unpack(&game.dir.join(layout.folder), bytes)
+            .map_err(io_err)?;
     }
     Ok(SramOutcome::Downloaded { backup })
 }
@@ -1030,8 +1038,14 @@ pub fn games_with_saves(server_saves: &Path) -> Vec<i64> {
             || crate::azahar_saves::pack(&dir.join(crate::azahar_saves::FOLDER))
                 .is_ok_and(|zip| zip.is_some())
             || dir.join(VITA_SAVE).exists()
-            || crate::vita_saves::pack(&dir.join(crate::vita_saves::FOLDER))
-                .is_ok_and(|zip| zip.is_some())
+            || dir.join(CEMU_SAVE).exists()
+            || [crate::title_saves::VITA, crate::title_saves::CEMU]
+                .into_iter()
+                .any(|layout| {
+                    layout
+                        .pack(&dir.join(layout.folder))
+                        .is_ok_and(|zip| zip.is_some())
+                })
             || has_states(dir)
             || crate::cores::all_cores().any(|core| has_states(&dir.join(core.id)))
     };
@@ -2243,9 +2257,33 @@ mod tests {
     fn vita_zip(body: &[u8]) -> Vec<u8> {
         let from = tempfile::tempdir().unwrap();
         put(from.path(), VITA_SAVE, body);
-        crate::vita_saves::pack(&from.path().join("vita3k"))
+        crate::title_saves::VITA
+            .pack(&from.path().join("vita3k"))
             .unwrap()
             .unwrap()
+    }
+
+    #[test]
+    fn cemu_saves_sync_as_one_zip() {
+        let dir = tempfile::tempdir().unwrap();
+        let (save_file, save_emulator) = in_game_save("cemu", dir.path(), None);
+        let game = GameSaves {
+            save_file,
+            save_emulator,
+            emulator: "cemu".into(),
+            title: "Mario Kart 8".into(),
+            platform_slug: "wiiu".into(),
+            ..vita_game(dir.path())
+        };
+        let path = "Cemu/mlc01/usr/save/00050000/1010ed00/user/80000001/userdata.dat";
+        assert_eq!(game.remote_sram_name(), "Mario Kart 8.zip");
+        assert!(local_md5(&game).is_none());
+        put(dir.path(), path, b"saved");
+        let archive = read_save(&game).unwrap();
+        put(dir.path(), path, b"changed");
+        install_download(&game, &archive).unwrap();
+        assert_eq!(std::fs::read(dir.path().join(path)).unwrap(), b"saved");
+        assert_eq!(local_md5(&game), Some(content_hash(&archive)));
     }
 
     #[test]
