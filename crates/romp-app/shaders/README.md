@@ -13,4 +13,9 @@ Themaister's NTSC shader, the vector glow trails and image adjustment by hunterk
 gristleVHS by torridgristle and the sunset gaussian blur it uses state no license of
 their own and are distributed here as part of that collection.
 
-Only the files the presets Romp offers need are copied here, unchanged.
+Only the files used by RomP's presets are copied here. In fsr-pass1.slang,
+RomP computes the full-precision sharpening constant directly so the shader
+compiles on macOS OpenGL without packHalf2x16.
+
+On a Mac with hardware acceleration, check all bundled presets with
+`cargo test --locked -p romp-app --test macos_shaders -- --ignored`.

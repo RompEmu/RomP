@@ -48,7 +48,6 @@ layout(set = 0, binding = 2) uniform sampler2D Source;
 #include "ffx_a.h"
 
 #define FSR_RCAS_F 1
-AU4 con0;
 
 AF4 FsrRcasLoadF(ASU2 p) { return AF4(texelFetch(Source, p, 0)); }
 void FsrRcasInputF(inout AF1 r, inout AF1 g, inout AF1 b) {}
@@ -76,7 +75,9 @@ float pdf(float noise, float shape) {
 }
 
 void main() {
-    FsrRcasCon(con0, params.FSR_SHARPENING);
+    // FsrRcasF only reads con.x. FsrRcasCon also packs a half-precision
+    // pair for FsrRcasH, which needs packHalf2x16 unavailable on macOS GL.
+    AU4 con0 = AU4(floatBitsToUint(exp2(-params.FSR_SHARPENING)), 0u, 0u, 0u);
 
     AU2 gxy = AU2(vTexCoord.xy * params.OutputSize.xy); // Integer pixel position in output.
     AF3 Gamma2Color = AF3(0, 0, 0);
