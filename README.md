@@ -162,6 +162,7 @@ RomP downloads the emulator for each system the first time you play one of its g
 | Nintendo DS | melonDS DS |
 | Nintendo 3DS | Azahar |
 | Nintendo GameCube and Wii | Dolphin |
+| Nintendo Wii U | [Cemu](https://docs.libretro.com/library/cemu/) |
 | Nintendo Virtual Boy | Beetle VB |
 | Nintendo Game & Watch | Game & Watch |
 | Nintendo Pokémon Mini | PokeMini |
@@ -188,6 +189,16 @@ RomP downloads the emulator for each system the first time you play one of its g
 </details>
 
 All emulators except xemu and RPCS3 are [libretro](https://www.libretro.com) cores. If you own PICO-8, you can set **Emulator** to PICO-8 under **PICO-8** in the Consoles part of Settings, and PICO-8 games start in it as its own program. ARMSX2 and FAKE-08 aren't built by libretro, so RomP downloads them from RompEmu's own forks, which build them for each platform. Dolphin, PPSSPP, Flycast, Beetle PSX HW, SwanStation, Mupen64Plus-Next and the PS2 emulators draw through Vulkan when the computer has a working Vulkan driver, and through OpenGL otherwise. Each of them except ARMSX2 can be set to OpenGL instead under **Graphics** in the Consoles part of Settings, and RomP makes that switch itself, and starts the game again, when an emulator's Vulkan graphics stop working. On macOS, Vulkan comes from the bundled [MoltenVK](https://github.com/KhronosGroup/MoltenVK). Some systems need BIOS files, which RomP takes from your RomM server's firmware. PS3 games need the PS3 system software (`PS3UPDAT.PUP`) in RomM's PS3 firmware, and play from a game folder or an ISO, or a zip or 7z of one.
+
+### Wii U
+
+Use the `wiiu` platform in RomM. A single `.wua` is the simplest format. Cemu also accepts `.wud`, `.wux`, `.iso`, `.rpx`, `.elf` and `title.tmd`. For a folder game, keep the whole title together in a ZIP or 7z archive so the executable can find its content.
+
+Encrypted discs need your own disc keys. Put `keys.txt` in the Wii U firmware on RomM before downloading the game, or in `system/Cemu/` under RomP's data folder. A matching `.key` beside a `.wux` or `.wud` inside the archive also works. Games that need shared fonts look in `system/Cemu/resources/sharedFonts/`.
+
+Press **− and the right stick** together to cycle through TV, GamePad, side by side, stacked and picture in picture. Click or drag on the GamePad screen to touch it. Choose extra controllers for ports 2–4 in the game menu. Settings → Consoles → Wii U controls the GamePad position and resolution. macOS uses Vulkan through MoltenVK. Linux and Windows can also use OpenGL.
+
+Save inside the game. RomP syncs the game's user and shared saves as one ZIP, leaving system files, updates and DLC on this computer. Cemu doesn't support save states or automatic resume.
 
 ## Controls
 

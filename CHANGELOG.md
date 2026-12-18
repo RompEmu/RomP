@@ -4,6 +4,10 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- Play Wii U games with Cemu, switch between the TV and GamePad, remap the GamePad and sync in-game saves with RomM.
+
 ## [0.24.0] - 2026-12-13
 
 ### Added
