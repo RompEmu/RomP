@@ -216,7 +216,8 @@ fn tightened_file_read(p: &SandboxParams<'_>) -> String {
     let parent = |path: &Path| sbpl_string(path.parent().unwrap_or(path));
     // A loose Wii U executable lives in code/ beside content/ and meta/.
     let rom_dir = p.rom_path.parent().unwrap_or(p.rom_path);
-    let siblings = if p.core_path.file_stem() == Some("cemu_libretro".as_ref())
+    let cemu = p.core_path.file_stem() == Some("cemu_libretro".as_ref());
+    let siblings = if cemu
         && p.rom_path
             .extension()
             .is_some_and(|ext| ext.eq_ignore_ascii_case("rpx"))
@@ -243,6 +244,7 @@ fn tightened_file_read(p: &SandboxParams<'_>) -> String {
   (subpath {core_dir})
   (subpath {system})
   {vulkan}
+  {usb}
   (subpath {save})
 {disc_cache}  (subpath "/System")
   (subpath "/usr/lib")
@@ -272,6 +274,14 @@ fn tightened_file_read(p: &SandboxParams<'_>) -> String {
         core = sbpl_string(p.core_path),
         core_dir = parent(p.core_path),
         system = sbpl_string(p.system_dir),
+        usb = p
+            .vulkan_library
+            .filter(|_| cemu)
+            .map(|lib| format!(
+                "(literal {})",
+                sbpl_string(&lib.with_file_name("libusb-1.0.0.dylib"))
+            ))
+            .unwrap_or_default(),
         vulkan = p
             .vulkan_library
             .map(|l| format!("(literal {})", sbpl_string(l)))
@@ -656,6 +666,20 @@ mod folder_tests {
             permissive_mach: false,
             permissive_read: false,
         }
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn cemu_can_load_the_bundled_usb_library_outside_applications() {
+        let mut run = run_of("/c/cemu_libretro.dylib");
+        run.vulkan_library = Some(Path::new("/bundle/Frameworks/libMoltenVK.dylib"));
+        run.rom_path = Path::new("/r/game/code/game.rpx");
+        let profile = tightened_file_read(&run);
+        assert!(profile.contains("(literal \"/bundle/Frameworks/libusb-1.0.0.dylib\")"));
+        assert!(!profile.contains("(subpath \"/bundle/Frameworks\")"));
+        assert!(profile.contains("(subpath \"/r/game/content\")"));
+        run.core_path = Path::new("/c/snes9x_libretro.dylib");
+        assert!(!tightened_file_read(&run).contains("libusb"));
     }
 
     #[test]
