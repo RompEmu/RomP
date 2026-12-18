@@ -45,6 +45,10 @@ Text the app shows goes through the translation templates. When you add or chang
 
 Vulkan games use asynchronous readback by default. To compare the same scene with synchronous readback, launch RomP with `ROMP_SYNC_READBACK=1 ./target/release/romp`. Keep the resolution and shader cache the same. In the runner log, `frame copy` measures time the emulation thread spends on readback, including any wait before the core can reuse its image. GPU wait and CPU conversion can overlap other work, so their times can exceed that figure.
 
+For stutters, look for `late runner frame` in the game log. RomP samples intervals longer than 1.5 times the core's frame period and reports the count and longest gap every ten seconds. These timings cover the runner's work through frame submission. They exclude pauses and do not measure display latency.
+
+For Cemu, compare the timestamps with `system/Cemu/log.txt` before starting another game. Check `Async compile`, `Shader cache` and `Failed to create graphics pipeline`. A failed pipeline can appear twice when Cemu tries it at cache load and again during play. Match the shader hashes and color formats before counting distinct failures. Keep logs local until you have removed private paths and game data.
+
 `make update-rcheevos` replaces the bundled [rcheevos](https://github.com/RetroAchievements/rcheevos) with its latest release, or a given one with `RCHEEVOS=v12.5.0`.
 
 ## Sending a change
