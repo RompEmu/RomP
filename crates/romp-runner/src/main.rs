@@ -168,7 +168,29 @@ fn main() -> anyhow::Result<()> {
         tracing::error!("{e}");
     }
     link.send(&RunnerMsg::Exited { error });
+    if skip_exit_handlers(&args.core) {
+        exit_runner(i32::from(result.is_err()), true);
+    }
     result
+}
+
+// On macOS Cemu's CafeStaticVarBase destructor locks a destroyed mutex during
+// __cxa_finalize, even after retro_unload_game and retro_deinit have succeeded.
+// Only bypass process exit handlers in this single-game child, after reporting
+// the result, or when the existing unload watchdog has to end the process.
+fn skip_exit_handlers(core: &std::path::Path) -> bool {
+    cfg!(target_os = "macos") && core.file_stem() == Some("cemu_libretro".as_ref())
+}
+
+fn exit_runner(code: i32, skip_handlers: bool) -> ! {
+    #[cfg(unix)]
+    if skip_handlers {
+        // SAFETY: _exit takes just an exit status and runs no further callbacks.
+        unsafe { libc::_exit(code) }
+    }
+    #[cfg(not(unix))]
+    let _ = skip_handlers;
+    std::process::exit(code)
 }
 
 fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> {
@@ -598,10 +620,11 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
         // A core may never finish unloading, least of all one whose graphics device is gone.
         let scratch = archive::scratch_dir(&session_tag);
         let code = i32::from(vulkan_failure.is_some());
+        let skip_handlers = skip_exit_handlers(&args.core);
         std::thread::spawn(move || {
             std::thread::sleep(UNLOAD_GRACE);
             let _ = std::fs::remove_dir_all(scratch);
-            std::process::exit(code);
+            exit_runner(code, skip_handlers);
         });
     }
     if stop_requested {
