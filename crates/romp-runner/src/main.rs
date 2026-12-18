@@ -1,6 +1,7 @@
 use anyhow::Context;
 use clap::Parser;
-use romp_libretro as lr;
+use parking_lot::Mutex;
+use romp_libretro::{self as lr, HwContextProvider};
 use romp_proto::frame::{self, FrameWriter, SrcFormat};
 use romp_proto::msg::{AppMsg, RunnerMsg};
 use romp_runner::achievements::Achievements;
@@ -9,6 +10,8 @@ use romp_runner::ipc::Link;
 use romp_runner::state::{self, StateManager};
 use romp_runner::{archive, audio, hw_gl, hw_vulkan, perf, sandbox};
 use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
@@ -169,7 +172,9 @@ fn main() -> anyhow::Result<()> {
 }
 
 fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> {
-    let mut frames = FrameWriter::open(&args.frames).context("open frame buffer")?;
+    let frames = Arc::new(Mutex::new(
+        FrameWriter::open(&args.frames).context("open frame buffer")?,
+    ));
     let _ = frame::unlink(&args.frames);
     std::fs::create_dir_all(&args.save_dir)?;
     std::fs::create_dir_all(&args.states_dir)?;
@@ -183,22 +188,25 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
     lr::set_core_dirs(Some(&system_dir), Some(&args.save_dir));
 
     let vulkan_library = args.vulkan.then(hw_vulkan::library_path);
-    let hw_ctx: Option<Box<dyn lr::HwContextProvider>> = match &vulkan_library {
+    let mut vulkan = None;
+    let hw_ctx: Option<Rc<dyn lr::HwContextProvider>> = match &vulkan_library {
         Some(library) => {
             // Cores that load Vulkan themselves find the same library through this.
             std::env::set_var("LIBVULKAN_PATH", library);
             let ctx = hw_vulkan::HwVulkanContext::create(library)
                 .with_context(|| format!("Vulkan is unavailable ({})", library.display()))
                 .inspect_err(|e| report_vulkan_failure(link, format!("{e:#}")))?;
-            Some(Box::new(ctx))
+            let ctx = Rc::new(ctx);
+            vulkan = Some(ctx.clone());
+            Some(ctx)
         }
         None => hw_gl::HwGlContext::create(hw_gl::FBO_WIDTH, hw_gl::FBO_HEIGHT)
-            .map(|ctx| Box::new(ctx) as Box<dyn lr::HwContextProvider>)
+            .map(|ctx| Rc::new(ctx) as Rc<dyn lr::HwContextProvider>)
             .map_err(|e| warn!("HW GL context unavailable: {e}"))
             .ok(),
     };
     if let Some(ctx) = &hw_ctx {
-        // SAFETY: the boxed context outlives the core and is uninstalled before it drops.
+        // SAFETY: the shared context outlives the core and is uninstalled before it drops.
         unsafe {
             lr::install_hw_provider(ctx.as_ref() as *const dyn lr::HwContextProvider as *mut _);
         };
@@ -347,12 +355,27 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
     let mut vulkan_failure = None;
     let mut frames_shown: u64 = 0;
     let started = Instant::now();
+    if let Some(ctx) = &vulkan {
+        if std::env::var_os("ROMP_SYNC_READBACK").is_none() {
+            ctx.start_presenter(frames.clone());
+        }
+    }
     let mut stats = perf::FrameStats::new(Duration::from_secs(10), Instant::now());
     loop {
         let now = Instant::now();
         if now < next_frame_at {
             std::thread::sleep(next_frame_at - now);
         }
+        let wait_started = Instant::now();
+        if let Some(ctx) = &vulkan {
+            ctx.wait_for_image();
+            if let Some(reason) = ctx.failure() {
+                report_vulkan_failure(link, reason.clone());
+                vulkan_failure = Some(reason);
+                break;
+            }
+        }
+        let image_wait = wait_started.elapsed();
         for msg in link.drain() {
             match msg {
                 AppMsg::Pause(p) => {
@@ -488,7 +511,10 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
                     } else {
                         hw_gl::hw_frame_size(frontend.hw_frame_width, frontend.hw_frame_height)
                     };
-                    let pixels = ctx.readback_bgra(w, h);
+                    let queued = vulkan
+                        .as_ref()
+                        .is_some_and(|vk| vk.present(w, h, frontend.aspect));
+                    let pixels = (!queued).then(|| ctx.readback_bgra(w, h));
                     if let Some(reason) = ctx.failure() {
                         error!(
                             frames = frames_shown,
@@ -500,20 +526,25 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
                         break;
                     }
                     frames_shown += 1;
-                    frames.write(
-                        &pixels,
-                        w,
-                        h,
-                        w as usize * 4,
-                        SrcFormat::Xrgb8888,
-                        frontend.aspect,
-                    );
+                    if let Some(pixels) = pixels {
+                        frames.lock().write(
+                            &pixels,
+                            w,
+                            h,
+                            w as usize * 4,
+                            SrcFormat::Xrgb8888,
+                            frontend.aspect,
+                        );
+                    }
                 }
             }
             if frontend.video_dirty {
                 frontend.video_dirty = false;
                 if let Some(v) = &frontend.video {
-                    frames.write(
+                    if let Some(ctx) = &vulkan {
+                        ctx.flush_presenter();
+                    }
+                    frames.lock().write(
                         &v.data,
                         v.width,
                         v.height,
@@ -526,7 +557,7 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
             let (audio_frames, audio_fill) = frontend.audio.lock().take_stats();
             stats.record(
                 run_time,
-                readback_started.elapsed(),
+                image_wait + readback_started.elapsed(),
                 hw_ctx.as_ref().and_then(|ctx| ctx.take_readback_timing()),
                 audio_frames,
                 audio_fill,
@@ -559,6 +590,9 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
         if next_frame_at + frame_duration * 4 < now {
             next_frame_at = now;
         }
+    }
+    if let Some(ctx) = &vulkan {
+        ctx.stop_presenter();
     }
     if stop_requested || vulkan_failure.is_some() {
         // A core may never finish unloading, least of all one whose graphics device is gone.

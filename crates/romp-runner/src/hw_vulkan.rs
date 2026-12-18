@@ -1,3 +1,5 @@
+mod presenter;
+
 use anyhow::Context as _;
 use ash::vk;
 use parking_lot::lock_api::RawMutex as _;
@@ -209,6 +211,7 @@ struct DeviceState {
 }
 
 pub struct HwVulkanContext {
+    presenter: RefCell<Option<presenter::Presenter>>,
     _entry: ash::Entry,
     instance: ash::Instance,
     surface: vk::SurfaceKHR,
@@ -288,6 +291,20 @@ pub fn probe() -> Probe {
 }
 
 impl HwVulkanContext {
+    fn copy_failed(&self, e: anyhow::Error) {
+        let failed = self.failed_copies.get() + 1;
+        self.failed_copies.set(failed);
+        if failed == 1 {
+            tracing::warn!("Vulkan readback: {e:#}");
+        }
+        if is_device_lost(&e) {
+            self.log_fault();
+        }
+        if failed >= FAILED_COPIES || is_device_lost(&e) {
+            self.fail(format!("copying the frame out: {e:#}"));
+        }
+    }
+
     pub fn create(library: &Path) -> anyhow::Result<Self> {
         // SAFETY: loading the Vulkan library runs its initializers, as any Vulkan frontend does.
         let entry = unsafe { ash::Entry::load_from(library) }
@@ -360,6 +377,7 @@ impl HwVulkanContext {
             );
         }
         Ok(Self {
+            presenter: RefCell::new(None),
             _entry: entry,
             instance,
             surface,
@@ -997,6 +1015,7 @@ impl HwContextProvider for HwVulkanContext {
     fn make_current(&self) {}
 
     fn readback_bgra(&self, width: u32, height: u32) -> Vec<u8> {
+        self.flush_presenter();
         if let Some(state) = self.state.borrow_mut().as_mut() {
             state.readback_timing = None;
         }
@@ -1010,17 +1029,7 @@ impl HwContextProvider for HwVulkanContext {
                 pixels
             }
             Err(e) => {
-                let failed = self.failed_copies.get() + 1;
-                self.failed_copies.set(failed);
-                if failed == 1 {
-                    tracing::warn!("Vulkan readback: {e:#}");
-                }
-                if is_device_lost(&e) {
-                    self.log_fault();
-                }
-                if failed >= FAILED_COPIES || is_device_lost(&e) {
-                    self.fail(format!("copying the frame out: {e:#}"));
-                }
+                self.copy_failed(e);
                 vec![0; width as usize * height as usize * 4]
             }
         }
