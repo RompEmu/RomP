@@ -194,7 +194,14 @@ All emulators except xemu and RPCS3 are [libretro](https://www.libretro.com) cor
 
 Use the `wiiu` platform in RomM. A single `.wua` is the simplest format. Cemu also accepts `.wud`, `.wux`, `.iso`, `.rpx`, `.elf` and `title.tmd`. For a folder game, keep the whole title together in a ZIP or 7z archive so the executable can find its content.
 
-Encrypted discs need your own disc keys. Put `keys.txt` in the Wii U firmware on RomM before downloading the game, or in `system/Cemu/` under RomP's data folder. A matching `.key` beside a `.wux` or `.wud` inside the archive also works. Games that need shared fonts look in `system/Cemu/resources/sharedFonts/`.
+Encrypted discs need your own disc keys. You can use either of these layouts in RomM, then rescan the library.
+
+- **Platform keys** go in `bios/wiiu/keys.txt`, one 32-digit hexadecimal key per line. You can also keep this file in `system/Cemu/` under RomP's data folder.
+- **Per-game keys** go beside the image in the same game folder or archive. For `Racer.wux` or `Racer.wud`, RomP prefers `Racer.key` and also accepts `game.key`. A key can contain 16 binary bytes or 32 hexadecimal digits.
+
+When Cemu reports a missing disc key, RomP checks RomM for a matching key and updated firmware while online. It adds new keys to the local list and keeps your existing entries. Choose **Retry** to start the game again. If you added a key inside an archive, download the updated archive first.
+
+Games that need shared fonts look in `system/Cemu/resources/sharedFonts/`.
 
 Press **− and the right stick** together to cycle through TV, GamePad, side by side, stacked and picture in picture. Click or drag on the GamePad screen to touch it. Choose extra controllers for ports 2–4 in the game menu. Settings → Consoles → Wii U controls the GamePad position and resolution. macOS uses Vulkan through MoltenVK. Linux and Windows can also use OpenGL.
 
