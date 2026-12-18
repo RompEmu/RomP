@@ -330,19 +330,15 @@ fn detect_disc_image_kind(
     ext: &str,
     valid: &str,
 ) -> Result<Option<DiscImageKind>> {
-    let kind = match ext {
-        "zip" => detect_disc_image_in_zip(archive_path),
-        "7z" => detect_disc_image_in_7z(archive_path),
+    let wii_u = core_accepts_extension(valid, "wua") || core_accepts_extension(valid, "rpx");
+    match ext {
+        "zip" => detect_disc_image_in_zip(archive_path, wii_u),
+        "7z" => detect_disc_image_in_7z(archive_path, wii_u),
         _ => Ok(None),
-    }?;
-    // A title.tmd inside another console's game isn't a Wii U entry point.
-    Ok(kind.filter(|entry| match entry {
-        DiscImageKind::Image(name) => plays(valid, Path::new(name)),
-        _ => true,
-    }))
+    }
 }
 
-fn detect_disc_image_in_zip(archive_path: &Path) -> Result<Option<DiscImageKind>> {
+fn detect_disc_image_in_zip(archive_path: &Path, wii_u: bool) -> Result<Option<DiscImageKind>> {
     let f = std::fs::File::open(archive_path)
         .with_context(|| format!("open archive {}", archive_path.display()))?;
     let mut archive =
@@ -356,7 +352,7 @@ fn detect_disc_image_in_zip(archive_path: &Path) -> Result<Option<DiscImageKind>
         if entry.is_dir() {
             continue;
         }
-        record_disc_entry(&entry.name()?, &mut index_kind, &mut data_kind);
+        record_disc_entry(&entry.name()?, wii_u, &mut index_kind, &mut data_kind);
     }
     Ok(index_kind.or(data_kind))
 }
@@ -387,10 +383,10 @@ fn disc_only_zip(archive_path: &Path) -> Result<Option<DiscImageKind>> {
             return Ok(None);
         }
     }
-    detect_disc_image_in_zip(archive_path)
+    detect_disc_image_in_zip(archive_path, false)
 }
 
-fn detect_disc_image_in_7z(archive_path: &Path) -> Result<Option<DiscImageKind>> {
+fn detect_disc_image_in_7z(archive_path: &Path, wii_u: bool) -> Result<Option<DiscImageKind>> {
     let reader = sevenz_rust2::ArchiveReader::open(archive_path, sevenz_rust2::Password::empty())
         .with_context(|| format!("read 7z {}", archive_path.display()))?;
     let mut index_kind: Option<DiscImageKind> = None;
@@ -399,13 +395,14 @@ fn detect_disc_image_in_7z(archive_path: &Path) -> Result<Option<DiscImageKind>>
         if entry.is_directory() {
             continue;
         }
-        record_disc_entry(entry.name(), &mut index_kind, &mut data_kind);
+        record_disc_entry(entry.name(), wii_u, &mut index_kind, &mut data_kind);
     }
     Ok(index_kind.or(data_kind))
 }
 
 fn record_disc_entry(
     name: &str,
+    wii_u: bool,
     index_kind: &mut Option<DiscImageKind>,
     data_kind: &mut Option<DiscImageKind>,
 ) {
@@ -416,13 +413,21 @@ fn record_disc_entry(
     else {
         return;
     };
+    // Only Cemu treats a title.tmd or code/*.rpx as the game. A folder
+    // game can itself contain files with disc extensions.
+    if wii_u {
+        if data_kind.is_none()
+            && matches!(ext.as_str(), "iso" | "wua" | "wux" | "wud" | "rpx" | "tmd")
+        {
+            *data_kind = Some(DiscImageKind::Image(name.to_string()));
+        }
+        return;
+    }
     match ext.as_str() {
         "cue" if index_kind.is_none() => *index_kind = Some(DiscImageKind::Cue(name.to_string())),
         "gdi" if index_kind.is_none() => *index_kind = Some(DiscImageKind::Gdi(name.to_string())),
         "chd" if data_kind.is_none() => *data_kind = Some(DiscImageKind::Chd(name.to_string())),
-        "iso" | "wua" | "wux" | "wud" | "rpx" | "tmd" if data_kind.is_none() => {
-            *data_kind = Some(DiscImageKind::Image(name.to_string()))
-        }
+        "iso" if data_kind.is_none() => *data_kind = Some(DiscImageKind::Image(name.to_string())),
         _ => {}
     }
 }
