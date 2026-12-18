@@ -352,6 +352,7 @@ msgstr ""
 #: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
+#: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
 msgid "Close"
 msgstr ""
 
@@ -1128,6 +1129,18 @@ msgstr ""
 
 #: crates/romp-app/ui/game.slint
 msgid "Corner"
+msgstr ""
+
+#: crates/romp-app/ui/game.slint
+msgid "Emulator error"
+msgstr ""
+
+#: crates/romp-app/ui/game.slint
+msgid "Hide details"
+msgstr ""
+
+#: crates/romp-app/ui/game.slint
+msgid "Show details"
 msgstr ""
 
 #: crates/romp-app/ui/slots.slint

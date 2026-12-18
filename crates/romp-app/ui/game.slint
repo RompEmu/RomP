@@ -1,7 +1,7 @@
 import { Locale, Row, Theme } from "theme.slint";
 import { AchievementItem, AchievementRow } from "achievements.slint";
 import { SlotCard, SlotPicture } from "slots.slint";
-import { Button, ScrollView } from "std-widgets.slint";
+import { Button, ScrollView, TextEdit } from "std-widgets.slint";
 export struct PortRow { label: string, device: string }
 export struct LookRow { label: string, value: string }
 
@@ -536,6 +536,10 @@ export component GameWindow inherits Window {
     in property <image> frame;
     in property <float> aspect: 4 / 3;
     in property <string> status;
+    in property <string> failure;
+    in property <string> diagnostics;
+    in property <string> resume-advice;
+    private property <bool> details-open;
     in property <string> look-label;
     in property <bool> look-open;
     in property <[LookRow]> look-rows;
@@ -590,6 +594,14 @@ export component GameWindow inherits Window {
 
     keys := FocusScope {
         key-pressed(event) => {
+            if root.failure != "" && event.text == Key.Escape {
+                root.quit();
+                return accept;
+            }
+            if root.failure != "" && root.diagnostics != "" && event.text == Key.Return {
+                root.details-open = !root.details-open;
+                return accept;
+            }
             return root.key-event(event.text, true, event.repeat, event.modifiers) ? EventResult.accept : EventResult.reject;
         }
         focus-lost(reason) => {
@@ -870,7 +882,7 @@ export component GameWindow inherits Window {
             if !achievement-column.top && root.toast-title != "": AchievementToast { title: root.toast-title; detail: root.toast-detail; badge: root.toast-badge; has-badge: root.toast-has-badge; }
         }
 
-        if root.status != "": Rectangle {
+        if root.status != "" && root.failure == "": Rectangle {
             x: 16px;
             y: parent.height - self.height - 16px;
             width: parent.width - 32px;
@@ -884,6 +896,60 @@ export component GameWindow inherits Window {
                 color: Theme.text-strong;
                 font-size: Theme.font-body-large;
                 wrap: word-wrap;
+            }
+        }
+
+        if root.failure != "": Rectangle {
+            background: Theme.scrim;
+            TouchArea {}
+            Rectangle {
+                width: min(parent.width - 32px, 640px);
+                height: min(parent.height - 32px, panel.preferred-height);
+                background: Theme.surface-raised;
+                border-radius: 12px;
+                border-width: 1px;
+                border-color: Theme.border-subtle;
+                clip: true;
+                panel := VerticalLayout {
+                    padding: 18px;
+                    spacing: 12px;
+                    Text {
+                        horizontal-alignment: Locale.start;
+                        text: @tr("Emulator error");
+                        font-size: Theme.font-subtitle;
+                        font-weight: 700;
+                        color: Theme.text-strong;
+                    }
+                    ScrollView {
+                        preferred-height: min(summary.preferred-height, 160px);
+                        min-height: 36px;
+                        summary := Text {
+                            width: parent.visible-width;
+                            horizontal-alignment: Locale.start;
+                            text: root.failure + (root.resume-advice == "" ? "" : "\n\n" + root.resume-advice);
+                            color: Theme.text-strong;
+                            font-size: Theme.font-body-large;
+                            wrap: word-wrap;
+                        }
+                    }
+                    if root.details-open: TextEdit {
+                        preferred-height: 260px;
+                        min-height: 48px;
+                        read-only: true;
+                        wrap: word-wrap;
+                        font-size: Theme.font-small;
+                        text: root.diagnostics;
+                    }
+                    Row {
+                        spacing: 8px;
+                        if root.diagnostics != "": Button {
+                            text: root.details-open ? @tr("Hide details") : @tr("Show details");
+                            clicked => { root.details-open = !root.details-open; }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        Button { text: @tr("Close"); clicked => { root.quit(); } }
+                    }
+                }
             }
         }
     }

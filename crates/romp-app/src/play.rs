@@ -1302,6 +1302,9 @@ impl Game {
             }
             return true;
         }
+        if !self.primary().get_failure().is_empty() {
+            return false;
+        }
         if self.computer {
             let menu_key = text.chars().eq([char::from(slint::platform::Key::F12)]);
             if menu_key {
@@ -1555,9 +1558,13 @@ pub fn launch(
         let mut frame_shown = false;
         let mut said_why = false;
         let mut vulkan_reported = false;
+        let mut ended = false;
         move || {
             let Some(game) = weak.upgrade() else { return };
             let ui = game.primary();
+            if ended && game.smoke.is_none() {
+                return;
+            }
             let (inputs, states): (Vec<_>, Vec<_>) = {
                 let mut pads = gamepads.borrow_mut();
                 pads.poll();
@@ -1781,6 +1788,10 @@ pub fn launch(
                 let died_early = !closing.get()
                     && matches!(&event, SessionEvent::Ended { code, .. }
                         if died_early_on_vulkan(vulkan, said_why, frame_shown, *code, failed_resume));
+                if matches!(event, SessionEvent::Ended { .. }) {
+                    ended = true;
+                    game.capture_mouse(false);
+                }
                 handle_event(ui, event, &game.finish, &started);
                 if let (true, Some(failed)) = (died_early, &graphics_failed) {
                     failed(GraphicsFailure::Unconfirmed);
@@ -1790,7 +1801,7 @@ pub fn launch(
                     if let Err(e) = crate::saves::set_aside_auto_state(&states_dir) {
                         tracing::warn!("setting aside the automatic save: {e}");
                     }
-                    ui.set_status(
+                    ui.set_resume_advice(
                         tr!("The game couldn't continue from where you left off, so that automatic save was set aside. Start the game again to play from the beginning or from a save slot.").into(),
                     );
                 }
@@ -2131,22 +2142,19 @@ fn handle_event(
             ui.set_status(unpacking_text(percent).into());
         }
         SessionEvent::Runner(RunnerMsg::Exited { error: Some(error) }) => {
-            ui.set_status(error.into());
+            ui.set_failure(error.into());
         }
         SessionEvent::Runner(_) => {}
-        SessionEvent::Ended { code: Some(0), .. } => finish(),
+        SessionEvent::Ended { code: Some(0), .. } if ui.get_failure().is_empty() => finish(),
         SessionEvent::Ended { code, log_tail } => {
             let code = code.map_or(tr!("a signal"), |c| tr!("code {}", c));
-            let log = log_tail
-                .iter()
-                .rev()
-                .take(8)
-                .rev()
-                .cloned()
-                .collect::<Vec<_>>()
-                .join("\n");
             let stopped = tr!("The emulator stopped ({code}).", code);
-            ui.set_status(format!("{stopped}\n{log}").into());
+            if ui.get_failure().is_empty() {
+                ui.set_failure(stopped.clone().into());
+                ui.set_diagnostics(log_tail.join("\n").into());
+            } else {
+                ui.set_diagnostics(format!("{stopped}\n\n{}", log_tail.join("\n")).into());
+            }
         }
     }
 }
@@ -2189,6 +2197,47 @@ pub fn split_frame(rgba: &[u8], width: u32, height: u32) -> Option<(&[u8], &[u8]
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn shutdown_keeps_the_load_error_and_the_entire_log_tail() {
+        struct Display;
+        impl slint::platform::Platform for Display {
+            fn create_window_adapter(
+                &self,
+            ) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
+                Ok(
+                    slint::platform::software_renderer::MinimalSoftwareWindow::new(
+                        Default::default(),
+                    ),
+                )
+            }
+        }
+        slint::platform::set_platform(Box::new(Display)).unwrap();
+        let ui = GameWindow::new().unwrap();
+        let started = RefCell::new(None);
+        let finish: Rc<dyn Fn()> = Rc::new(|| panic!("dismissed the error"));
+        handle_event(
+            &ui,
+            SessionEvent::Runner(RunnerMsg::Exited {
+                error: Some("Missing disc key".into()),
+            }),
+            &finish,
+            &started,
+        );
+        let log_tail: Vec<_> = (0..40).map(|i| format!("line {i}")).collect();
+        let log = log_tail.join("\n");
+        handle_event(
+            &ui,
+            SessionEvent::Ended {
+                code: None,
+                log_tail,
+            },
+            &finish,
+            &started,
+        );
+        assert_eq!(ui.get_failure(), "Missing disc key");
+        assert!(ui.get_diagnostics().ends_with(&log));
+    }
+
     #[test]
     fn only_a_silent_death_before_the_first_frame_on_vulkan_blames_the_graphics() {
         use super::died_early_on_vulkan as died;
