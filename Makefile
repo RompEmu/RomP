@@ -7,6 +7,10 @@ DIST := dist
 BIN := target/release
 BUNDLE_ID := io.github.rompemu.romp
 ICON := crates/romp-app/assets/icon-macos.png
+LIBUSB := 1.0.30
+LIBUSB_SHA256 := fea36f34f9156400209595e300840767ab1a385ede1dc7ee893015aea9c6dbaf
+LIBUSB_SRC := target/libusb-$(LIBUSB)
+LIBUSB_DYLIB := $(LIBUSB_SRC)/libusb/.libs/libusb-1.0.0.dylib
 MOLTENVK := 1.4.1
 MOLTENVK_SHA256 := 5ea0c259df7ded9a275444820f09cced54d6e5a7c7a31d262de62a5cdb7e15cf
 MOLTENVK_TAR := target/MoltenVK-$(MOLTENVK)-macos.tar
@@ -98,12 +102,29 @@ $(NFPM):
 	chmod +x $@.tmp
 	mv $@.tmp $@
 
-app: build $(MOLTENVK_TAR)
+$(LIBUSB_SRC).tar.bz2:
+	mkdir -p target
+	curl -fsSL -o $@.tmp https://github.com/libusb/libusb/releases/download/v$(LIBUSB)/libusb-$(LIBUSB).tar.bz2
+	echo "$(LIBUSB_SHA256)  $@.tmp" | shasum -a 256 -c -
+	mv $@.tmp $@
+
+$(LIBUSB_DYLIB): $(LIBUSB_SRC).tar.bz2
+	tar -xjf $< -C target
+	cd $(LIBUSB_SRC) && lt_cv_sys_max_cmd_len=131072 ./configure --disable-static
+	$(MAKE) -C $(LIBUSB_SRC)/libusb
+
+# The signed app signs every nested library with the same Developer ID.
+USB_SIGN = codesign --force --sign -
+signed-app: USB_SIGN = $(CODESIGN)
+app: build $(MOLTENVK_TAR) $(LIBUSB_DYLIB)
 	rm -rf $(APP) $(ICONSET)
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Frameworks $(APP)/Contents/Resources $(ICONSET)
 	cp $(BIN)/romp $(BIN)/romp-runner $(APP)/Contents/MacOS/
 	tar -xOf $(MOLTENVK_TAR) MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib > $(APP)/Contents/Frameworks/libMoltenVK.dylib
 	lipo -thin arm64 -output $(APP)/Contents/Frameworks/libMoltenVK.dylib $(APP)/Contents/Frameworks/libMoltenVK.dylib
+	cp $(LIBUSB_DYLIB) $(APP)/Contents/Frameworks/
+	cp $(LIBUSB_SRC)/COPYING $(APP)/Contents/Resources/libusb-LICENSE
+	cp $(LIBUSB_SRC).tar.bz2 $(APP)/Contents/Resources/
 	cp LICENSE $(APP)/Contents/Resources/
 	cp -R crates/romp-app/shaders $(APP)/Contents/Resources/
 	tar -xOf $(MOLTENVK_TAR) MoltenVK/LICENSE > $(APP)/Contents/Resources/MoltenVK-LICENSE
@@ -115,6 +136,7 @@ app: build $(MOLTENVK_TAR)
 	done
 	iconutil --convert icns --output $(APP)/Contents/Resources/RomP.icns $(ICONSET)
 	rm -rf $(ICONSET)
+	$(USB_SIGN) $(APP)/Contents/Frameworks/libusb-1.0.0.dylib
 	codesign --force --sign - $(APP)/Contents/Frameworks/libMoltenVK.dylib
 	codesign --force --sign - $(APP)/Contents/MacOS/romp-runner
 	codesign --force --sign - $(APP)

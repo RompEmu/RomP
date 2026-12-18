@@ -361,6 +361,11 @@ pub fn notices() -> Vec<Notice> {
     }
     if cfg!(target_os = "macos") {
         notices.push(MOLTENVK);
+        notices.push(notice(
+            "libusb",
+            "LGPL-2.1 or later",
+            "https://github.com/libusb/libusb/blob/master/COPYING",
+        ));
     }
     notices.push(PLEX_ARABIC);
     notices.push(INTER);
