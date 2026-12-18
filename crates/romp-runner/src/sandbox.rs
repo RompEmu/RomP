@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 /// emulators' folder also holds the BIOS from RomM, so only the cache inside it is opened, and
 /// Mupen64Plus-Next writes its game settings to its folder at every start, and Vita3K its
 /// installed system software, shader cache and settings.
-const SYSTEM_CACHE_DIRS: [(&str, &str); 5] = [
+const SYSTEM_CACHE_DIRS: [(&str, &str); 6] = [
+    ("cemu", "Cemu"),
     ("vita3k", "vita3k"),
     ("swanstation", "swanstation"),
     ("armsx2", "pcsx2/cache"),
@@ -646,15 +647,16 @@ mod folder_tests {
             "Mupen64plus",
             "dosbox_pure",
             "vita3k",
+            "Cemu",
         ] {
             assert!(closed.contains(&Path::new("/s").join(folder)), "{folder}");
         }
-        assert_eq!(closed.len(), 5);
+        assert_eq!(closed.len(), 6);
 
         let ps2 = closed_system_dirs(&run_of("/c/armsx2/armsx2_libretro.dylib"));
         assert!(!ps2.contains(&Path::new("/s").join("pcsx2/cache")));
         assert!(ps2.contains(&Path::new("/s").join("Mupen64plus")));
-        assert_eq!(ps2.len(), 4);
+        assert_eq!(ps2.len(), 5);
     }
 
     #[test]

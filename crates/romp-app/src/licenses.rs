@@ -313,6 +313,11 @@ static CORE_LICENSES: &[(&str, &str, &str)] = &[
         "https://github.com/Vita3K/Vita3K/blob/master/COPYING.txt",
     ),
     (
+        "cemu",
+        "MPL-2.0",
+        "https://github.com/WizzardSK/cemu-libretro/blob/HEAD/LICENSE.txt",
+    ),
+    (
         "dolphin",
         "GPL-2.0 or later",
         "https://github.com/libretro/dolphin/blob/master/COPYING",

@@ -115,6 +115,14 @@ pub fn placement(platform_slug: &str, file_name: &str) -> PathBuf {
         Path::new(XEMU_DIR).join(file_name)
     } else if platform_slug == crate::rpcs3::PLATFORM {
         Path::new(RPCS3_DIR).join(file_name)
+    } else if platform_slug == "wiiu" {
+        if file_name.eq_ignore_ascii_case("keys.txt") {
+            PathBuf::from("Cemu/keys.txt")
+        } else if file_name.to_ascii_lowercase().ends_with(".ttf") {
+            Path::new("Cemu/resources/sharedFonts").join(file_name)
+        } else {
+            Path::new("Cemu").join(file_name)
+        }
     } else if platform_slug == VITA {
         Path::new(VITA_DIR).join(file_name)
     } else if uses_pcsx2(platform_slug) {
@@ -448,6 +456,19 @@ mod tests {
         assert_eq!(missing("xbox", dir.path()).len(), 1);
         std::fs::write(dir.path().join("xemu/bios.bin"), vec![0u8; 262_144]).unwrap();
         assert!(missing("xbox", dir.path()).is_empty());
+    }
+
+    #[test]
+    fn wii_u_keys_and_fonts_are_optional() {
+        assert_eq!(
+            placement("wiiu", "Keys.txt"),
+            PathBuf::from("Cemu/keys.txt")
+        );
+        assert_eq!(
+            placement("wiiu", "CafeStd.ttf"),
+            PathBuf::from("Cemu/resources/sharedFonts/CafeStd.ttf")
+        );
+        assert!(missing("wiiu", tempfile::tempdir().unwrap().path()).is_empty());
     }
 
     #[test]
