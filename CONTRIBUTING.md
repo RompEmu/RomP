@@ -17,6 +17,8 @@ cargo build --release
 ./target/release/romp
 ```
 
+On Apple silicon, use `make build` for a release build with MoltenVK and libusb. If you build with Cargo directly, run `make macos-frameworks` once after a clean checkout or `cargo clean`. Both debug and release runners load these libraries from `target/Frameworks` for Wii U games.
+
 `make dist` packages the app into `dist/`: `RomP.app` and a zip on macOS, a zip on Windows, an AppImage, a .deb, an .rpm and a tarball on Linux (Make downloads a pinned [appimagetool](https://github.com/AppImage/appimagetool) and [nfpm](https://nfpm.goreleaser.com) and checks them). On Windows, run it from Git Bash with Make and 7-Zip installed.
 
 ## How the code is laid out
