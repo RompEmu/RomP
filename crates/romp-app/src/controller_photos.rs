@@ -2,7 +2,7 @@
 use crate::input::*;
 
 enum Source {
-    Jpeg(&'static [u8]),
+    Photo(&'static [u8]),
     Svg(&'static [u8]),
 }
 
@@ -14,20 +14,20 @@ pub struct Artwork {
 impl Artwork {
     pub fn image(&self) -> slint::Image {
         let bytes = match self.source {
-            Source::Jpeg(bytes) => bytes,
+            Source::Photo(bytes) => bytes,
             Source::Svg(bytes) => {
                 return slint::Image::load_from_svg_data(bytes).expect("valid controller diagram")
             }
         };
-        let pixels = image::load_from_memory_with_format(bytes, image::ImageFormat::Jpeg)
+        let pixels = image::load_from_memory(bytes)
             .expect("valid bundled controller photograph")
-            .to_rgb8();
-        let buffer = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::clone_from_slice(
+            .to_rgba8();
+        let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
             pixels.as_raw(),
             pixels.width(),
             pixels.height(),
         );
-        slint::Image::from_rgb8(buffer)
+        slint::Image::from_rgba8(buffer)
     }
 
     pub fn point(&self, button: u32) -> Option<(i32, i32)> {
@@ -54,7 +54,7 @@ impl Artwork {
 macro_rules! photo {
     ($file:literal, $( $button:ident: ($x:literal, $y:literal) ),+ $(,)?) => {
         &Artwork {
-            source: Source::Jpeg(include_bytes!(concat!("../ui/controllers/", $file, ".jpg"))),
+            source: Source::Photo(include_bytes!(concat!("../ui/controllers/", $file, ".jpg"))),
             points: &[$(($button, $x, $y)),+],
         }
     };
@@ -65,7 +65,7 @@ pub fn shoulder_callout(console: &str, button: u32) -> bool {
     match console {
         "snes" | "sfam" | "gba" | "nds" | "virtualboy" => matches!(button, L | R),
         "ngc" | "saturn" => matches!(button, L2 | R2),
-        "3ds" | "new-nintendo-3ds" | "psx" | "ps2" | "ps3" | "wii" => {
+        "3ds" | "new-nintendo-3ds" | "psx" | "ps2" | "ps3" | "wii" | "wiiu" => {
             matches!(button, L | R | L2 | R2)
         }
         _ => false,
@@ -249,6 +249,27 @@ pub fn for_console(console: &str) -> Option<&'static Artwork> {
             B: (512, 528),
             SELECT: (440, 480),
         ),
+        "wiiu" => &Artwork {
+            source: Source::Photo(include_bytes!("../ui/controllers/wiiu.png")),
+            points: &[
+                (L, 146, 30),
+                (L2, 218, 26),
+                (R, 814, 30),
+                (R2, 742, 26),
+                (L3, 92, 103),
+                (R3, 865, 103),
+                (UP, 135, 192),
+                (DOWN, 135, 250),
+                (LEFT, 106, 221),
+                (RIGHT, 164, 221),
+                (X, 829, 183),
+                (Y, 789, 220),
+                (A, 870, 220),
+                (B, 830, 257),
+                (START, 792, 318),
+                (SELECT, 792, 365),
+            ],
+        },
         "wii" => photo!("wii",
             UP: (224, 160),
             DOWN: (224, 224),

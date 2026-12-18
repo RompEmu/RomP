@@ -1054,6 +1054,26 @@ msgstr ""
 msgid "On"
 msgstr ""
 
+#: crates/romp-app/src/console_settings.rs
+msgid "Scales games without a resolution pack. Use Native if a game draws incorrectly."
+msgstr ""
+
+#: crates/romp-app/src/console_settings.rs
+msgid "GamePad position"
+msgstr ""
+
+#: crates/romp-app/src/console_settings.rs
+msgid "Press − and the right stick together to cycle through TV, GamePad, side by side, stacked and picture in picture. Click the GamePad screen to touch it."
+msgstr ""
+
+#: crates/romp-app/src/console_settings.rs
+msgid "Normal"
+msgstr ""
+
+#: crates/romp-app/src/console_settings.rs
+msgid "Swapped"
+msgstr ""
+
 #: crates/romp-app/src/controllers.rs crates/romp-app/src/mapping.rs
 msgid "Up"
 msgstr ""
@@ -1664,6 +1684,10 @@ msgstr ""
 
 #: crates/romp-app/src/controllers.rs
 msgid "These bindings apply to FAKE-08. Standalone PICO-8 uses its own controls."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Shows the Wii U GamePad. Press − and the right stick together to switch screens."
 msgstr ""
 
 #: crates/romp-app/src/controllers.rs

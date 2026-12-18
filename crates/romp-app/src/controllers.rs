@@ -105,6 +105,20 @@ pub fn buttons(console: &str) -> Vec<(u32, &'static str)> {
                 (START, gettext_noop!("Start")),
             ]);
         }
+        "wiiu" => list.extend([
+            (A, "A"),
+            (B, "B"),
+            (X, "X"),
+            (Y, "Y"),
+            (L, "L"),
+            (R, "R"),
+            (L2, "ZL"),
+            (R2, "ZR"),
+            (L3, gettext_noop!("Left stick")),
+            (R3, gettext_noop!("Right stick")),
+            (START, "+"),
+            (SELECT, "−"),
+        ]),
         // Dolphin's Classic Controller Pro has both pairs of shoulder buttons and Home.
         "wii" => list.extend([
             (A, "A"),
@@ -560,6 +574,9 @@ pub fn layout_note(console: &str) -> Option<&'static str> {
         ),
         "pico" => gettext_noop!(
             "These bindings apply to FAKE-08. Standalone PICO-8 uses its own controls."
+        ),
+        "wiiu" => gettext_noop!(
+            "Shows the Wii U GamePad. Press − and the right stick together to switch screens."
         ),
         "wii" => gettext_noop!("Shows the Wii Classic Controller Pro."),
         "tg16" | "turbografx-cd" | "supergrafx" => {

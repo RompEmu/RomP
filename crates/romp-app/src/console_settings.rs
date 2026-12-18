@@ -159,6 +159,28 @@ static CONSOLES: &[Console] = &[
         }],
     },
     Console {
+        name: "Wii U",
+        platform: "wiiu",
+        core: "cemu",
+        vulkan: false,
+        settings: &[
+            Setting {
+                key: "cemu_internal_resolution",
+                label: gettext_noop!("Resolution"),
+                detail: gettext_noop!("Scales games without a resolution pack. Use Native if a game draws incorrectly."),
+                choices: &[choice(gettext_noop!("Native"), "native"), choice("1.5×","1.5x"), choice("2×","2x")],
+                default: 0,
+            },
+            Setting {
+                key: "cemu_drc_position",
+                label: gettext_noop!("GamePad position"),
+                detail: gettext_noop!("Press − and the right stick together to cycle through TV, GamePad, side by side, stacked and picture in picture. Click the GamePad screen to touch it."),
+                choices: &[choice(gettext_noop!("Normal"), "normal"),choice(gettext_noop!("Swapped"),"swapped")],
+                default: 0,
+            },
+        ],
+    },
+    Console {
         name: "GameCube and Wii",
         platform: "ngc",
         core: "dolphin",
@@ -388,6 +410,10 @@ mod tests {
     }
 
     fn output_size(console: &Console, value: &str) -> (u32, u32) {
+        // Cemu scales internal targets, leaving the TV output at 720p.
+        if console.core == "cemu" {
+            return (1280, 720);
+        }
         if let Some((w, h)) = value
             .split_once('x')
             .and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?)))
