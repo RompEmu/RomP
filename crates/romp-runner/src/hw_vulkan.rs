@@ -6,6 +6,7 @@ use romp_libretro::{HwContextProvider, RETRO_HW_CONTEXT_VULKAN};
 use std::cell::{Cell, OnceCell, RefCell};
 use std::ffi::{c_char, c_uint, c_void, CStr};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const RETRO_HW_RENDER_INTERFACE_VULKAN: c_uint = 0;
@@ -99,6 +100,44 @@ struct Readback {
     coherent: bool,
 }
 
+/// Owns the staging allocation until the fence signals and the CPU finishes reading.
+struct SubmittedFrame {
+    device: Arc<ash::Device>,
+    fence: vk::Fence,
+    readback: Readback,
+    format: vk::Format,
+    size: u64,
+    gpu_started: Instant,
+}
+
+impl SubmittedFrame {
+    fn wait(&self) -> anyhow::Result<Duration> {
+        unsafe {
+            self.device
+                .wait_for_fences(&[self.fence], true, u64::MAX)
+                .context("vkWaitForFences")?;
+            self.device
+                .reset_fences(&[self.fence])
+                .context("vkResetFences")?;
+            if !self.readback.coherent {
+                let range = vk::MappedMemoryRange::default()
+                    .memory(self.readback.memory)
+                    .size(vk::WHOLE_SIZE);
+                self.device
+                    .invalidate_mapped_memory_ranges(&[range])
+                    .context("vkInvalidateMappedMemoryRanges")?;
+            }
+        }
+        Ok(self.gpu_started.elapsed())
+    }
+
+    fn pixels(&self) -> Vec<u8> {
+        // SAFETY: wait completed and the owned mapping holds at least size bytes.
+        let raw = unsafe { std::slice::from_raw_parts(self.readback.mapped, self.size as usize) };
+        to_bgra(self.format, raw).expect("format checked before submission")
+    }
+}
+
 /// Cached memory makes CPU reads fast, including DEVICE_LOCAL memory on integrated GPUs.
 fn readback_memory(types: &[vk::MemoryPropertyFlags], allowed: u32) -> Option<(u32, bool)> {
     use vk::MemoryPropertyFlags as F;
@@ -158,7 +197,7 @@ fn preferred_gpu(devices: &[(vk::PhysicalDeviceType, bool)]) -> Option<usize> {
 }
 
 struct DeviceState {
-    device: ash::Device,
+    device: Arc<ash::Device>,
     gpu: vk::PhysicalDevice,
     queue: vk::Queue,
     queue_family: u32,
@@ -471,7 +510,7 @@ impl HwVulkanContext {
         }?[0];
         let fence = unsafe { device.create_fence(&vk::FenceCreateInfo::default(), None) }?;
         Ok(DeviceState {
-            device,
+            device: Arc::new(device),
             gpu: context.gpu,
             queue: context.queue,
             queue_family: context.queue_family_index,
@@ -506,10 +545,10 @@ impl HwVulkanContext {
         }
     }
 
-    fn readback_buffer(&self, state: &mut DeviceState, size: u64) -> anyhow::Result<*const u8> {
+    fn readback_buffer(&self, state: &mut DeviceState, size: u64) -> anyhow::Result<()> {
         if let Some(readback) = &state.readback {
             if readback.size >= size {
-                return Ok(readback.mapped);
+                return Ok(());
             }
         }
         if let Some(old) = state.readback.take() {
@@ -565,10 +604,10 @@ impl HwVulkanContext {
             mapped,
             coherent,
         });
-        Ok(mapped)
+        Ok(())
     }
 
-    fn copy_out(&self, image: Image, width: u32, height: u32) -> anyhow::Result<Vec<u8>> {
+    fn submit(&self, image: Image, width: u32, height: u32) -> anyhow::Result<SubmittedFrame> {
         let mut pending = self.pending.lock();
         let mut guard = self.state.borrow_mut();
         let state = guard
@@ -582,8 +621,7 @@ impl HwVulkanContext {
         let bpp = bytes_per_pixel(image.format)
             .ok_or_else(|| anyhow::anyhow!("unsupported scanout format {:?}", image.format))?;
         let size = u64::from(width) * u64::from(height) * bpp;
-        let mapped = self
-            .readback_buffer(state, size)
+        self.readback_buffer(state, size)
             .context("allocating the frame readback buffer")?;
         let buffer = state.readback.as_ref().expect("readback buffer").buffer;
         let device = &state.device;
@@ -683,28 +721,24 @@ impl HwVulkanContext {
         // SAFETY: locked just above on this thread.
         unsafe { self.queue_lock.unlock(guard) };
         submitted.context("vkQueueSubmit")?;
-        unsafe {
-            device
-                .wait_for_fences(&[state.fence], true, u64::MAX)
-                .context("vkWaitForFences")?;
-            device
-                .reset_fences(&[state.fence])
-                .context("vkResetFences")?;
-        }
-        let readback = state.readback.as_ref().expect("readback buffer");
-        if !readback.coherent {
-            let range = vk::MappedMemoryRange::default()
-                .memory(readback.memory)
-                .size(vk::WHOLE_SIZE);
-            unsafe { device.invalidate_mapped_memory_ranges(&[range]) }
-                .context("vkInvalidateMappedMemoryRanges")?;
-        }
-        let gpu_time = gpu_started.elapsed();
+        Ok(SubmittedFrame {
+            device: state.device.clone(),
+            fence: state.fence,
+            readback: state.readback.take().expect("submitted buffer"),
+            format: image.format,
+            size,
+            gpu_started,
+        })
+    }
+
+    fn copy_out(&self, image: Image, width: u32, height: u32) -> anyhow::Result<Vec<u8>> {
+        let frame = self.submit(image, width, height)?;
+        let gpu_time = frame.wait()?;
         let cpu_started = Instant::now();
-        // SAFETY: the mapping holds at least `size` bytes and the fence says the copy finished.
-        let raw = unsafe { std::slice::from_raw_parts(mapped, size as usize) };
-        let pixels = to_bgra(image.format, raw)
-            .ok_or_else(|| anyhow::anyhow!("unsupported scanout format"))?;
+        let pixels = frame.pixels();
+        let mut guard = self.state.borrow_mut();
+        let state = guard.as_mut().expect("submitted device");
+        state.readback = Some(frame.readback);
         state.readback_timing = Some((gpu_time, cpu_started.elapsed()));
         Ok(pixels)
     }
