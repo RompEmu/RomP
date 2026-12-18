@@ -43,6 +43,8 @@ Text the app shows goes through the translation templates. When you add or chang
 
 `romp --core <core library> --rom <file>` plays a file without a RomM server, which helps when testing. `ROMP_PLATFORM=snes` (or any RomM platform name) gives it that console's look. With `--smoke <folder>` it plays briefly as a check, saving a frame there, and exits with an error if the game doesn't play; the Smoke test workflow runs this on each packaged build before a release.
 
+Vulkan games use asynchronous readback by default. To compare the same scene with synchronous readback, launch RomP with `ROMP_SYNC_READBACK=1 ./target/release/romp`. Keep the resolution and shader cache the same. In the runner log, `frame copy` measures time the emulation thread spends on readback, including any wait before the core can reuse its image. GPU wait and CPU conversion can overlap other work, so their times can exceed that figure.
+
 `make update-rcheevos` replaces the bundled [rcheevos](https://github.com/RetroAchievements/rcheevos) with its latest release, or a given one with `RCHEEVOS=v12.5.0`.
 
 ## Sending a change
