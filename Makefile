@@ -113,16 +113,36 @@ $(LIBUSB_DYLIB): $(LIBUSB_SRC).tar.bz2
 	cd $(LIBUSB_SRC) && lt_cv_sys_max_cmd_len=131072 ./configure --disable-static
 	$(MAKE) -C $(LIBUSB_SRC)/libusb
 
+# Cargo runners and the app both look for dylibs in @executable_path/../Frameworks.
+ifeq ($(PLATFORM)-$(ARCH),macos-arm64)
+build: macos-frameworks
+endif
+
+MACOS_FRAMEWORKS := target/Frameworks/libMoltenVK.dylib target/Frameworks/libusb-1.0.0.dylib
+.PHONY: macos-frameworks
+macos-frameworks: $(MACOS_FRAMEWORKS)
+
+target/Frameworks/libMoltenVK.dylib: $(MOLTENVK_TAR)
+	mkdir -p $(@D)
+	tar -xOf $< MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib > $@.tmp
+	lipo -thin arm64 -output $@.tmp $@.tmp
+	codesign --force --sign - $@.tmp
+	mv $@.tmp $@
+
+target/Frameworks/libusb-1.0.0.dylib: $(LIBUSB_DYLIB)
+	mkdir -p $(@D)
+	cp $< $@.tmp
+	codesign --force --sign - $@.tmp
+	mv $@.tmp $@
+
 # The signed app signs every nested library with the same Developer ID.
 USB_SIGN = codesign --force --sign -
 signed-app: USB_SIGN = $(CODESIGN)
-app: build $(MOLTENVK_TAR) $(LIBUSB_DYLIB)
+app: build macos-frameworks
 	rm -rf $(APP) $(ICONSET)
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Frameworks $(APP)/Contents/Resources $(ICONSET)
 	cp $(BIN)/romp $(BIN)/romp-runner $(APP)/Contents/MacOS/
-	tar -xOf $(MOLTENVK_TAR) MoltenVK/MoltenVK/dynamic/dylib/macOS/libMoltenVK.dylib > $(APP)/Contents/Frameworks/libMoltenVK.dylib
-	lipo -thin arm64 -output $(APP)/Contents/Frameworks/libMoltenVK.dylib $(APP)/Contents/Frameworks/libMoltenVK.dylib
-	cp $(LIBUSB_DYLIB) $(APP)/Contents/Frameworks/
+	cp $(MACOS_FRAMEWORKS) $(APP)/Contents/Frameworks/
 	cp $(LIBUSB_SRC)/COPYING $(APP)/Contents/Resources/libusb-LICENSE
 	cp $(LIBUSB_SRC).tar.bz2 $(APP)/Contents/Resources/
 	cp LICENSE $(APP)/Contents/Resources/
