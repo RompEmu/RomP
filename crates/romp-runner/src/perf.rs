@@ -3,6 +3,9 @@ use std::time::{Duration, Instant};
 pub struct FrameStats {
     window: Duration,
     started: Instant,
+    last_frame: Option<Instant>,
+    late_frames: u32,
+    longest_gap: Duration,
     frames: u32,
     run: Duration,
     run_max: Duration,
@@ -22,6 +25,9 @@ impl FrameStats {
         Self {
             window,
             started: now,
+            last_frame: None,
+            late_frames: 0,
+            longest_gap: Duration::ZERO,
             frames: 0,
             run: Duration::ZERO,
             run_max: Duration::ZERO,
@@ -35,6 +41,24 @@ impl FrameStats {
             fill: 0.0,
             fill_min: 1.0,
         }
+    }
+
+    /// Measure runner cadence, including pacing and waits between core calls.
+    /// Keep the previous tick across reports but never count time spent paused.
+    pub fn frame_gap(&mut self, now: Instant, target: Duration) -> Option<Duration> {
+        let gap = now.duration_since(self.last_frame.replace(now)?);
+        if gap <= target + target / 2 {
+            return None;
+        }
+        self.late_frames += 1;
+        let new_worst = gap > self.longest_gap;
+        self.longest_gap = self.longest_gap.max(gap);
+        // Keep individual examples without flooding the log on slow machines.
+        (self.late_frames <= 3 || new_worst && self.late_frames <= 10).then_some(gap)
+    }
+
+    pub fn resume(&mut self, now: Instant) {
+        *self = Self::new(self.window, now);
     }
 
     pub fn record(
@@ -70,7 +94,7 @@ impl FrameStats {
         let ms = |d: Duration| d.as_secs_f64() * 1000.0 / f64::from(frames.max(1));
         let readback_detail = if self.readback_frames > 0 {
             let ms = |d: Duration| d.as_secs_f64() * 1000.0;
-            let frames = f64::from(frames);
+            let frames = f64::from(self.readback_frames);
             format!(
                 " (GPU wait {:.1}/{:.1}, CPU convert {:.1}/{:.1} ms avg/max)",
                 ms(self.gpu_wait) / frames,
@@ -81,7 +105,7 @@ impl FrameStats {
         } else {
             String::new()
         };
-        let line = format!(
+        let mut line = format!(
             "{:.1} fps; core {:.1} ms avg, {:.1} ms max; frame copy {:.1} ms avg{readback_detail}; audio {:.0} Hz, buffer {:.0}% avg, {:.0}% min",
             f64::from(frames) / elapsed.as_secs_f64(),
             ms(self.run),
@@ -91,7 +115,18 @@ impl FrameStats {
             self.fill * 100.0 / f64::from(frames.max(1)),
             self.fill_min * 100.0
         );
+        if self.late_frames > 0 {
+            use std::fmt::Write as _;
+            let _ = write!(
+                line,
+                "; {} late intervals, longest {:.1} ms",
+                self.late_frames,
+                self.longest_gap.as_secs_f64() * 1000.0
+            );
+        }
+        let last = self.last_frame;
         *self = Self::new(self.window, now);
+        self.last_frame = last;
         (frames > 0).then_some(line)
     }
 }
@@ -99,6 +134,29 @@ impl FrameStats {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn late_intervals_span_reports_but_exclude_pauses() {
+        let start = Instant::now();
+        let ms = Duration::from_millis;
+        let mut stats = FrameStats::new(ms(100), start);
+        assert_eq!(stats.frame_gap(start + ms(80), ms(20)), None);
+        assert_eq!(stats.frame_gap(start + ms(110), ms(20)), None);
+        stats.report(start + ms(110));
+        assert_eq!(stats.frame_gap(start + ms(145), ms(20)), Some(ms(35)));
+        stats.resume(start + ms(1000));
+        assert_eq!(stats.frame_gap(start + ms(1010), ms(20)), None);
+        assert_eq!(stats.late_frames, 0);
+        let mut logged = 0;
+        for i in 1..=20 {
+            stats.record(ms(10), ms(1), None, 0, 0.5);
+            logged += u32::from(stats.frame_gap(start + ms(1010 + i * 40), ms(20)).is_some());
+        }
+        assert_eq!(logged, 3);
+        let line = stats.report(start + ms(1810)).unwrap();
+        assert!(line.contains("20 late intervals, longest 40.0 ms"));
+        assert_eq!(stats.late_frames, 0);
+    }
 
     #[test]
     fn reports_once_per_window_and_resets() {
@@ -144,7 +202,7 @@ mod tests {
         let line = stats.report(start + Duration::from_secs(1)).unwrap();
         assert!(
             line.contains(
-                "frame copy 6.7 ms avg (GPU wait 2.7/5.0, CPU convert 2.0/4.0 ms avg/max)"
+                "frame copy 6.7 ms avg (GPU wait 4.0/5.0, CPU convert 3.0/4.0 ms avg/max)"
             ),
             "{line}"
         );

@@ -402,6 +402,7 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
             match msg {
                 AppMsg::Pause(p) => {
                     if paused && !p {
+                        stats.resume(Instant::now());
                         frontend.audio.lock().refill();
                     }
                     paused = p;
@@ -577,14 +578,23 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
                 }
             }
             let (audio_frames, audio_fill) = frontend.audio.lock().take_stats();
+            let copy = readback_started.elapsed();
+            let now = Instant::now();
+            if let Some(gap) = stats.frame_gap(now, frame_duration) {
+                let ms = |d: Duration| d.as_secs_f64() * 1000.0;
+                info!(
+                    "late runner frame {frames_run}: {:.1} ms interval (target {:.1}, core {:.1}, previous image wait {:.1}, frame output {:.1} ms), audio {:.0}%",
+                    ms(gap), ms(frame_duration), ms(run_time), ms(image_wait), ms(copy), audio_fill * 100.0
+                );
+            }
             stats.record(
                 run_time,
-                image_wait + readback_started.elapsed(),
+                image_wait + copy,
                 hw_ctx.as_ref().and_then(|ctx| ctx.take_readback_timing()),
                 audio_frames,
                 audio_fill,
             );
-            if let Some(line) = stats.report(Instant::now()) {
+            if let Some(line) = stats.report(now) {
                 info!("{line}");
             }
             if lr::rotation() != rotation {
