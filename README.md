@@ -194,6 +194,8 @@ All emulators except xemu and RPCS3 are [libretro](https://www.libretro.com) cor
 
 Use the `wiiu` platform in RomM. A single `.wua` is the simplest format. Cemu also accepts `.wud`, `.wux`, `.iso`, `.rpx`, `.elf` and `title.tmd`. For a folder game, keep the whole title together in a ZIP or 7z archive so the executable can find its content.
 
+For discs in ZIP or 7z archives, turn on **Keep unpacked discs** in Settings to skip extraction on later launches. The unpacked copy takes up extra space alongside the archive.
+
 Encrypted discs need your own disc keys. You can use either of these layouts in RomM, then rescan the library.
 
 - **Platform keys** go in `bios/wiiu/keys.txt`, one 32-digit hexadecimal key per line. You can also keep this file in `system/Cemu/` under RomP's data folder.
@@ -238,7 +240,11 @@ Your games, saves and library cache are stored in `~/Library/Application Support
 
 The `logs` folder there holds a log of each of the last five launches. Show log in About RomP opens it, and Copy the last game's log puts the most recent game's part on the clipboard.
 
-If something goes wrong, [open an issue](https://github.com/RompEmu/RomP/issues/new/choose) and paste that log.
+If a game fails to start or the emulator stops unexpectedly, choose **Show details** in the game window to see the emulator's error and recent log messages.
+
+If a game stutters, look for `late runner frame` in the log. These entries show how long the emulator took, how long RomP waited for the previous image and how much audio was buffered. RomP uses asynchronous readback for Vulkan games so it can process the next frame while the previous one is being prepared for display.
+
+When you [open an issue](https://github.com/RompEmu/RomP/issues/new/choose), include the game log and mention when the problem occurred. Check the log for private information before sharing it.
 
 Your RomM and RetroAchievements sign-ins are kept in the system's keychain. On a computer with none, such as a Steam Deck in game mode, RomP keeps them in a file in its data folder that only your user account can read.
 
