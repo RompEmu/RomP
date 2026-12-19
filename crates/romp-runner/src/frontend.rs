@@ -14,6 +14,7 @@ pub struct Frontend {
     pub video_dirty: bool,
     pub video_format: lr::PixelFormat,
     pub aspect: f32,
+    pub pending_fps: Option<f64>,
     pub audio: SharedAudio,
     pub input: InputState,
     pub cdi_controller: bool,
@@ -33,6 +34,7 @@ impl Frontend {
             video_dirty: false,
             video_format: lr::PixelFormat::Xrgb8888,
             aspect: 0.0,
+            pending_fps: None,
             audio: SharedAudio::default(),
             input: InputState::default(),
             cdi_controller: false,
@@ -115,6 +117,10 @@ impl lr::Frontend for Frontend {
 
     fn shutdown(&mut self) {
         self.shutdown = true;
+    }
+
+    fn set_frame_rate(&mut self, fps: f64) {
+        self.pending_fps = Some(fps);
     }
 
     fn set_geometry(&mut self, geometry: lr::Geometry) {

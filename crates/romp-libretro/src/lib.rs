@@ -180,6 +180,7 @@ pub trait Frontend {
     fn input_state(&mut self, port: u32, device: u32, index: u32, id: u32) -> i16;
     fn set_pixel_format(&mut self, fmt: PixelFormat) -> bool;
     fn set_geometry(&mut self, _geometry: Geometry) {}
+    fn set_frame_rate(&mut self, _fps: f64) {}
     /// Sets one of a port's two rumble motors, 0 to stop it. Returns whether it can rumble.
     fn set_rumble(&mut self, _port: u32, _motor: Motor, _strength: u16) -> bool {
         false
@@ -1092,7 +1093,12 @@ unsafe extern "C" fn env_trampoline(cmd: c_uint, data: *mut c_void) -> bool {
                 return false;
             }
             let info = unsafe { &*(data as *const sys::retro_system_av_info) };
-            with_frontend(|f| f.set_geometry(Geometry::from(&info.geometry)));
+            with_frontend(|f| {
+                f.set_geometry(Geometry::from(&info.geometry));
+                if info.timing.fps.is_finite() && info.timing.fps > 0.0 {
+                    f.set_frame_rate(info.timing.fps);
+                }
+            });
             true
         }
         sys::RETRO_ENVIRONMENT_SET_PIXEL_FORMAT => {
@@ -1557,6 +1563,7 @@ mod tests {
     #[derive(Default)]
     struct Recorder {
         geometry: Option<Geometry>,
+        fps: Option<f64>,
         hw_frame: Option<(u32, u32)>,
         rumble: Vec<(u32, Motor, u16)>,
     }
@@ -1577,6 +1584,9 @@ mod tests {
             true
         }
         fn shutdown(&mut self) {}
+        fn set_frame_rate(&mut self, fps: f64) {
+            self.fps = Some(fps);
+        }
         fn set_geometry(&mut self, geometry: Geometry) {
             self.geometry = Some(geometry);
         }
@@ -1785,22 +1795,26 @@ mod tests {
     }
 
     #[test]
-    fn set_system_av_info_forwards_its_geometry() {
+    fn set_system_av_info_forwards_geometry_and_frame_rate_changes() {
         let mut recorder = Recorder::default();
         let mut raw = sys::retro_system_av_info {
             geometry: raw_geometry(4.0 / 3.0),
             ..Default::default()
         };
-        let handled = {
-            let _g = FrontendGuard::install(&mut recorder);
-            unsafe {
-                env_trampoline(
-                    sys::RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO,
-                    &mut raw as *mut _ as *mut c_void,
-                )
-            }
-        };
-        assert!(handled);
+        for fps in [60.0, 30.0, 0.0, f64::NAN, f64::INFINITY] {
+            raw.timing.fps = fps;
+            let handled = {
+                let _g = FrontendGuard::install(&mut recorder);
+                unsafe {
+                    env_trampoline(
+                        sys::RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO,
+                        &mut raw as *mut _ as *mut c_void,
+                    )
+                }
+            };
+            assert!(handled);
+            assert_eq!(recorder.fps, Some(if fps == 60.0 { 60.0 } else { 30.0 }));
+        }
         assert_eq!(recorder.geometry.unwrap().aspect_ratio, 4.0 / 3.0);
     }
 

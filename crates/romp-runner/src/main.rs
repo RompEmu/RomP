@@ -370,7 +370,8 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
     send_discs(link, &mut core, frontend);
 
     frontend.aspect = av.geometry.aspect_ratio;
-    let frame_duration = Duration::from_secs_f64(1.0 / av.timing.fps.max(1.0));
+    frontend.pending_fps = None;
+    let mut frame_duration = Duration::from_secs_f64(1.0 / av.timing.fps.max(1.0));
     let mut next_frame_at = Instant::now();
     let mut paused = false;
     let mut stop_requested = false;
@@ -493,6 +494,15 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
             let run_started = Instant::now();
             core.run(frontend);
             let run_time = run_started.elapsed();
+            // Cemu learns a title's rate after boot and can switch between menus and play.
+            if let Some(fps) = frontend.pending_fps.take() {
+                let period = Duration::from_secs_f64(1.0 / fps.max(1.0));
+                if !period.is_zero() && period != frame_duration {
+                    frame_duration = period;
+                    next_frame_at = run_started;
+                    info!(fps, "core changed the frame rate");
+                }
+            }
             for (port, strong, weak) in frontend.take_rumble() {
                 if !rumbled {
                     rumbled = true;
