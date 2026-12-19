@@ -452,6 +452,7 @@ msgid "Screenshot {}"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint
 msgid "Saves"
 msgstr ""
 
@@ -1227,7 +1228,6 @@ msgstr ""
 msgid "Restart"
 msgstr ""
 
-#: crates/romp-app/ui/game.slint
 #: crates/romp-app/ui/game.slint
 #: crates/romp-app/ui/game.slint
 msgid "Save states"

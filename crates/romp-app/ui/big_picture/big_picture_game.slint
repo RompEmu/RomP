@@ -81,6 +81,7 @@ export component BigPictureGame inherits Rectangle {
     in property <int> panel;
     in property <int> panel-focus;
     in property <[SlotCard]> slots;
+    private property <string> saves-label: root.slots.length > 0 && root.slots[0].in-game ? @tr("Saves") : @tr("Save states");
     in property <[AchievementRow]> achievements;
     in property <string> achievements-summary;
     in property <[string]> more-items;
@@ -137,7 +138,7 @@ export component BigPictureGame inherits Rectangle {
                 for id[i] in root.buttons: BigPictureButton {
                     text: id == 0 ? root.main-label
                         : id == 1 ? @tr("Start over")
-                        : id == 2 ? @tr("Save states")
+                        : id == 2 ? root.saves-label
                         : id == 3 ? @tr("Achievements")
                         : "⋯";
                     primary: id == 0;
@@ -218,7 +219,7 @@ export component BigPictureGame inherits Rectangle {
                 padding: 20px;
                 spacing: 12px;
                 Text {
-                    text: root.panel == 1 ? @tr("Save states") : root.panel == 2 ? @tr("Achievements") : root.panel == 3 ? root.title : root.list-title;
+                    text: root.panel == 1 ? root.saves-label : root.panel == 2 ? @tr("Achievements") : root.panel == 3 ? root.title : root.list-title;
                     font-size: Theme.font-title;
                     font-weight: 700;
                     color: Theme.text-strong;
