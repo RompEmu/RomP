@@ -209,6 +209,16 @@ Press **− and the right stick** together to cycle through TV, GamePad, side by
 
 Save inside the game. RomP syncs the game's user and shared saves as one ZIP, leaving system files, updates and DLC on this computer. Cemu doesn't support save states or automatic resume.
 
+## Big Picture mode
+
+Choose the Big Picture button in the sidebar, start RomP with `--big-picture`, or enable **Settings → General → Open in Big Picture mode**. Press F11 in the library to return to the desktop layout.
+
+Use the D-pad to browse shelves and the confirm button to open a game. **Library filters** changes the player count, sort order and download filter. The right stick moves a pointer in the library. Press the stick or the right trigger to click.
+
+Games open full screen. For Wii U, choose **Settings → Consoles → Wii U** to adjust the resolution and GamePad position. The game's **Saves** panel shows its in-game save when available.
+
+If a game fails to start, use left and right to choose an action and confirm to select it. Choose **Show details** and scroll with up and down. Back hides the details or closes the error. For a missing Wii U disc key, choose **Retry** once the key check finishes.
+
 ## Controls
 
 - Gamepads are picked up automatically: the first one joins the keyboard as player 1, and each new one becomes the next player.
