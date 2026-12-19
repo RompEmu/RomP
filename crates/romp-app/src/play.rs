@@ -1266,13 +1266,17 @@ impl Game {
     }
 
     fn pads(&self, inputs: &[crate::gamepads::PadInput]) {
+        let buttons = inputs.iter().fold(0u16, |b, p| b | p.menu.buttons);
+        let pressed = buttons & !self.pad_buttons.replace(buttons);
+        if !self.primary().get_failure().is_empty() {
+            failure_input(self.primary(), pressed);
+            return;
+        }
         let combo = inputs.iter().any(|p| p.opens_menu);
         if combo && !self.menu_combo.get() {
             self.toggle_menu();
         }
         self.menu_combo.set(combo);
-        let buttons = inputs.iter().fold(0u16, |b, p| b | p.menu.buttons);
-        let pressed = buttons & !self.pad_buttons.replace(buttons);
         if self.menu_open.get() {
             for (button, _) in crate::mapping::BUTTONS {
                 if pressed & 1 << button != 0 {
@@ -1602,6 +1606,15 @@ pub fn launch(
             let Some(game) = weak.upgrade() else { return };
             let ui = game.primary();
             if ended && game.smoke.is_none() {
+                // Keep the dialog usable without sending input to the stopped runner.
+                if !ui.get_failure().is_empty() {
+                    let inputs = {
+                        let mut pads = gamepads.borrow_mut();
+                        pads.poll();
+                        pads.states(&mappings.borrow(), nintendo)
+                    };
+                    game.pads(&inputs);
+                }
                 return;
             }
             let (inputs, states): (Vec<_>, Vec<_>) = {
@@ -2162,6 +2175,24 @@ fn unpacking_text(percent: u8) -> String {
     }
 }
 
+fn failure_input(ui: &GameWindow, pressed: u16) {
+    use slint::platform::Key;
+    for (button, key) in [
+        (input::B, Key::Escape),
+        (input::LEFT, Key::LeftArrow),
+        (input::RIGHT, Key::RightArrow),
+        (input::UP, Key::UpArrow),
+        (input::DOWN, Key::DownArrow),
+        (input::A, Key::Return),
+        (input::START, Key::Return),
+    ] {
+        if pressed & (1 << button) != 0 {
+            ui.invoke_failure_key(key.into());
+            break;
+        }
+    }
+}
+
 fn handle_event(
     ui: &GameWindow,
     event: SessionEvent,
@@ -2278,8 +2309,7 @@ pub fn split_frame(rgba: &[u8], width: u32, height: u32) -> Option<(&[u8], &[u8]
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn shutdown_keeps_the_load_error_and_the_entire_log_tail() {
+    fn test_window() -> GameWindow {
         struct Display;
         impl slint::platform::Platform for Display {
             fn create_window_adapter(
@@ -2293,7 +2323,37 @@ mod tests {
             }
         }
         slint::platform::set_platform(Box::new(Display)).unwrap();
-        let ui = GameWindow::new().unwrap();
+        GameWindow::new().unwrap()
+    }
+
+    #[test]
+    fn controller_can_read_a_failure_and_retry_when_the_key_check_finishes() {
+        let ui = test_window();
+        ui.set_failure("Missing disc key".into());
+        ui.set_diagnostics("Runner stopped".into());
+        let actions = Rc::new(RefCell::new(Vec::new()));
+        let log = actions.clone();
+        ui.on_retry_game(move || log.borrow_mut().push("retry"));
+        let log = actions.clone();
+        ui.on_quit(move || log.borrow_mut().push("close"));
+
+        let press = |button: u32| failure_input(&ui, 1 << button);
+        press(input::A);
+        assert!(ui.get_details_open());
+        press(input::B);
+        assert!(!ui.get_details_open());
+        press(input::RIGHT);
+        press(input::RIGHT);
+        assert!(actions.borrow().is_empty());
+        ui.set_can_retry(true);
+        press(input::RIGHT);
+        press(input::START);
+        assert_eq!(*actions.borrow(), ["retry", "close"]);
+    }
+
+    #[test]
+    fn shutdown_keeps_the_load_error_and_the_entire_log_tail() {
+        let ui = test_window();
         let started = RefCell::new(None);
         let finish: Rc<dyn Fn()> = Rc::new(|| panic!("dismissed the error"));
         handle_event(
