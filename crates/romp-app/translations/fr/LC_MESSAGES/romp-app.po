@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
-"PO-Revision-Date: 2026-12-13 09:00\n"
+"PO-Revision-Date: 2026-12-19 19:05\n"
 "Last-Translator: \n"
 "Language-Team: French\n"
 "Language: fr_FR\n"
@@ -348,6 +348,7 @@ msgstr "Tout ignorer"
 
 #: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
+#: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
 #: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
 msgid "Close"
 msgstr "Fermer"
@@ -1085,6 +1086,22 @@ msgstr "Popups"
 #: crates/romp-app/ui/game.slint
 msgid "Corner"
 msgstr "Coin"
+
+#: crates/romp-app/ui/game.slint
+msgid "Emulator error"
+msgstr ""
+
+#: crates/romp-app/ui/game.slint
+msgid "Hide details"
+msgstr ""
+
+#: crates/romp-app/ui/game.slint
+msgid "Show details"
+msgstr ""
+
+#: crates/romp-app/ui/game.slint
+msgid "Retry"
+msgstr ""
 
 #: crates/romp-app/ui/slots.slint
 msgid "Empty"
