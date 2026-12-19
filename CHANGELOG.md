@@ -6,8 +6,7 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ### Added
 
-- Play Wii U games with Cemu, switch between the TV and GamePad, remap the GamePad and sync in-game saves with RomM.
-- RomP can fetch your Wii U disc keys from RomM's firmware folder or alongside a game. If a key is missing, you can retry after RomP checks for updates or you add the key locally.
+- Play Wii U games with Cemu, switch between the TV and GamePad, remap the GamePad and sync in-game saves with RomM. RomP can fetch your disc keys from RomM's Wii U firmware folder or alongside a game. If a key is missing, you can retry after RomP checks for updates or you add the key locally.
 - Choose **Show details** in the game window to see the emulator's error and recent log messages when a game fails to load or stops unexpectedly.
 - Game logs now flag individual slow frames and show time spent in the emulator, waiting for the previous image and preparing the frame for display.
 
@@ -17,9 +16,9 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
-- RomP follows frame rate changes reported by libretro cores, including Wii U games that switch from 60 to 30 FPS after startup. Pausing a game no longer skews the frame rate in the log.
+- RomP adjusts frame pacing when a libretro core changes its frame rate during play.
+- Pausing a game no longer skews the frame rate in the log.
 - The **Sharpened 3D** look (SMAA + FSR) now works on macOS.
-- Quitting a Wii U game on macOS no longer triggers a crash when Cemu exits.
 
 ## [0.24.0] - 2026-12-13
 
