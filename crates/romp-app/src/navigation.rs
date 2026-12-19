@@ -36,6 +36,14 @@ pub struct Repeater {
 }
 
 impl Repeater {
+    /// Treat the first sample after a game as already held. Closing the game
+    /// with the confirm button must not also launch it again from the library.
+    pub fn suspend(&mut self) {
+        self.held = u16::MAX;
+        self.since = None;
+        self.last = None;
+    }
+
     pub fn update(&mut self, buttons: u16, repeatable: u16, now: Instant) -> u16 {
         let pressed = buttons & !self.held;
         self.held = buttons;
@@ -196,6 +204,18 @@ mod tests {
         assert_eq!(move_in_grid(1, 10, 4, Dir::Up), 1);
         assert_eq!(move_in_grid(9, 10, 4, Dir::Right), 9);
         assert_eq!(move_in_grid(0, 0, 4, Dir::Down), 0);
+    }
+
+    #[test]
+    fn closing_a_game_does_not_activate_the_focused_action() {
+        let now = Instant::now();
+        let mut r = Repeater::default();
+        let confirm = 1 << 8;
+        r.suspend();
+        assert_eq!(r.update(confirm, 0, now), 0);
+        assert_eq!(r.update(confirm, 0, now), 0);
+        assert_eq!(r.update(0, 0, now), 0);
+        assert_eq!(r.update(confirm, 0, now), confirm);
     }
 
     #[test]

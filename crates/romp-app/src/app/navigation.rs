@@ -29,7 +29,7 @@ impl Controller {
 
     fn nav_tick(&self) {
         if self.running.borrow().is_some() {
-            self.nav_repeat.borrow_mut().update(0, DPAD, Instant::now());
+            self.nav_repeat.borrow_mut().suspend();
             self.big_picture_pointer_rest();
             return;
         }
