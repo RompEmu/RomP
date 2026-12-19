@@ -1347,11 +1347,12 @@ impl Game {
         if !active {
             self.capture_mouse(false);
         }
+        // Smoke tests must produce frames even when another window has focus.
         if active {
             if self.focus_paused.replace(false) && !self.menu_open.get() {
                 self.set_paused(false);
             }
-        } else if self.pause_unfocused.get() && !self.paused.get() {
+        } else if self.smoke.is_none() && self.pause_unfocused.get() && !self.paused.get() {
             self.focus_paused.set(true);
             self.set_paused(true);
         }
