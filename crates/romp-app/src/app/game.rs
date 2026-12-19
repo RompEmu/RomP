@@ -1987,7 +1987,7 @@ impl Controller {
             .is_none()
             .then(|| self.graphics_notice.take())
             .flatten();
-        let retrying = self.graphics_retry.get().is_some();
+        let retrying = self.game_retry.get().is_some();
         if let Some(ui) = self.ui().filter(|_| self.big_picture.get() && !retrying) {
             ui.set_big_picture_game_focus(0);
             ui.set_big_picture_game_panel(0);
