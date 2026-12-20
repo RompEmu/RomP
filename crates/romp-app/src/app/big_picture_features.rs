@@ -170,19 +170,78 @@ mod tests {
     use slint::platform::software_renderer::MinimalSoftwareWindow;
     use slint::platform::{Platform, WindowAdapter};
     use slint::{ComponentHandle, ModelRc, PlatformError, VecModel};
+    use std::cell::Cell;
     use std::rc::Rc;
+    use std::time::Duration;
 
-    struct TestDisplay(Rc<MinimalSoftwareWindow>);
+    #[derive(Clone)]
+    struct TestDisplay {
+        window: Rc<MinimalSoftwareWindow>,
+        time: Rc<Cell<Duration>>,
+    }
+
+    impl TestDisplay {
+        fn install() -> Self {
+            let display = Self {
+                window: MinimalSoftwareWindow::new(Default::default()),
+                time: Rc::default(),
+            };
+            slint::platform::set_platform(Box::new(display.clone())).unwrap();
+            display
+        }
+    }
+
     impl Platform for TestDisplay {
         fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, PlatformError> {
-            Ok(self.0.clone())
+            Ok(self.window.clone())
+        }
+
+        fn duration_since_start(&self) -> Duration {
+            self.time.get()
         }
     }
 
     #[test]
+    fn big_picture_intro_runs_for_four_seconds_on_each_entry() {
+        let display = TestDisplay::install();
+        let ui = AppWindow::new().unwrap();
+        ui.set_screen(crate::app::SCREEN_LIBRARY);
+        ui.set_big_picture_intro(true);
+        ui.show().unwrap();
+        display.window.set_size(slint::PhysicalSize::new(960, 540));
+        let render = |ms| {
+            display.time.set(Duration::from_millis(ms));
+            slint::platform::update_timers_and_animations();
+            ui.window().request_redraw();
+            let mut pixels = vec![slint::Rgb8Pixel::default(); 960 * 540];
+            assert!(display.window.draw_if_needed(|renderer| {
+                renderer.render(&mut pixels, 960);
+            }));
+            pixels
+        };
+        let black = slint::Rgb8Pixel::default();
+        assert!(render(0).iter().all(|p| *p == black));
+        ui.set_big_picture(true);
+        for start in [0, 9000] {
+            if start != 0 {
+                render(start);
+                ui.set_big_picture_intro(true);
+                assert!(render(start + 1).iter().all(|p| *p == black));
+            }
+            let frame = render(start + 1800);
+            assert_eq!(frame[0], black);
+            assert_ne!(frame[270 * 960 + 480], black);
+            render(start + 3999);
+            assert!(ui.get_big_picture_intro());
+            render(start + 4002);
+            assert!(!ui.get_big_picture_intro());
+        }
+        ui.hide().unwrap();
+    }
+
+    #[test]
     fn fullscreen_game_menus_follow_the_open_games_data_and_permissions() {
-        let display = MinimalSoftwareWindow::new(Default::default());
-        slint::platform::set_platform(Box::new(TestDisplay(display.clone()))).unwrap();
+        let display = TestDisplay::install().window;
         let ui = AppWindow::new().unwrap();
         ui.set_big_picture(true);
         ui.set_screen(crate::app::SCREEN_GAME);
