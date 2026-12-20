@@ -226,6 +226,7 @@ Save inside the game. RomP syncs the game's user and shared saves as one ZIP, le
 - Change players or remap any key or button in the Players part of Settings. Buttons can also be set separately for each console.
 - The Guide button, or Select and Start together, opens the game menu. The Shortcuts part of Settings can change that to two or three buttons held together, such as L3 + R3, which keeps Guide free for Steam.
 - In Amiga, DOS, C64 and ZX Spectrum games the keyboard types into the game and F12 opens the menu. Click in the game to use your mouse; F12 releases it.
+- Adjust **Mouse speed** in **Settings → General** or in the game menu, even in full screen. The setting is shared by all games that capture the mouse. Set it to 100% for the original speed.
 - Accessories such as the SNES Mouse, Super Scope, Zapper or GunCon are chosen per port in the game menu. A light gun aims where you point and fires with the left button; the right button reloads.
 
 Default keyboard layout:
