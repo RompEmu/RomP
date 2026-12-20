@@ -28,6 +28,56 @@ pub fn opens_zips(core: &Path) -> bool {
         .is_some_and(|id| OPENS_ZIPS.contains(&id))
 }
 
+/// ScummVM needs the whole game tree. A hook names the target explicitly;
+/// otherwise the core detects the game from the parent of any data file.
+pub fn open_scummvm(
+    path: &Path,
+    session: &str,
+    unpacking: &mut dyn FnMut(u8),
+) -> Result<LoadedRom> {
+    let ext = path
+        .extension()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_ascii_lowercase();
+    let effective_path = if matches!(ext.as_str(), "zip" | "7z") {
+        let base = scratch_dir(session);
+        std::fs::create_dir(&base)?;
+        let entries = extract_entries_single_pass(path, &ext, &base, None, unpacking)?;
+        let hooks: Vec<_> = entries
+            .iter()
+            .filter(|(_, file)| {
+                file.extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("scummvm"))
+            })
+            .collect();
+        match hooks.as_slice() {
+            [(_, file)] => file.clone(),
+            [] => entries
+                .iter()
+                .filter(|(_, file)| {
+                    !file.extension().is_some_and(|e| {
+                        ["txt", "nfo", "pdf", "md", "jpg", "png", "html"]
+                            .iter()
+                            .any(|x| e.eq_ignore_ascii_case(x))
+                    })
+                })
+                .min_by_key(|(name, _)| (name.matches('/').count(), name))
+                .map(|(_, file)| file.clone())
+                .context("No ScummVM game files found in the archive")?,
+            _ => anyhow::bail!(
+                "Several .scummvm launchers found. Keep one game and its launcher per archive."
+            ),
+        }
+    } else {
+        path.to_owned()
+    };
+    Ok(LoadedRom {
+        effective_path,
+        bytes: None,
+    })
+}
+
 pub fn open_rom(
     rom_path: &Path,
     session_id: &str,
@@ -469,11 +519,11 @@ fn extract_disc_image_archive(
         None => None,
     };
 
-    let extracted = extract_disc_entries_single_pass(
+    let extracted = extract_entries_single_pass(
         archive_path,
         archive_ext,
         &base,
-        &primary_entry_name,
+        Some(&primary_entry_name),
         unpacking,
     )?;
 
@@ -611,13 +661,26 @@ fn empty_dir(dir: &Path) -> Result<()> {
 }
 
 // Solid 7z streams must be decoded in one pass, so every entry is extracted or drained in order.
-fn extract_disc_entries_single_pass(
+fn extract_entries_single_pass(
     archive_path: &Path,
     archive_ext: &str,
     base: &Path,
-    primary_entry: &str,
+    disc: Option<&str>,
     unpacking: &mut dyn FnMut(u8),
 ) -> Result<Vec<(String, PathBuf)>> {
+    let wanted = |name: &str| match disc {
+        Some(primary) => is_disc_relevant_entry(name, primary),
+        None => !name
+            .split('/')
+            .any(|p| p == "__MACOSX" || p.starts_with("._") || p == ".DS_Store"),
+    };
+    let destination = |name: &str| -> std::io::Result<PathBuf> {
+        let relative = match disc {
+            Some(primary) => disc_path(name, primary)?,
+            None => folder_path(name.trim_start_matches("./"))?,
+        };
+        Ok(base.join(relative))
+    };
     let mut extracted: Vec<(String, PathBuf)> = Vec::new();
     let mut done = 0u64;
     unpacking(0);
@@ -632,7 +695,7 @@ fn extract_disc_entries_single_pass(
                 let entry = archive
                     .by_index(i)
                     .with_context(|| format!("read zip entry {i}"))?;
-                if !entry.is_dir() && is_disc_relevant_entry(&entry.name()?, primary_entry) {
+                if !entry.is_dir() && wanted(&entry.name()?) {
                     total += entry.size();
                 }
             }
@@ -644,10 +707,10 @@ fn extract_disc_entries_single_pass(
                     continue;
                 }
                 let name = entry.name()?.to_string();
-                if !is_disc_relevant_entry(&name, primary_entry) {
+                if !wanted(&name) {
                     continue;
                 }
-                let out_path = base.join(disc_path(&name, primary_entry)?);
+                let out_path = destination(&name)?;
                 if let Some(parent) = out_path.parent() {
                     std::fs::create_dir_all(parent)?;
                 }
@@ -666,17 +729,17 @@ fn extract_disc_entries_single_pass(
                 .archive()
                 .files
                 .iter()
-                .filter(|e| !e.is_directory() && is_disc_relevant_entry(e.name(), primary_entry))
+                .filter(|e| !e.is_directory() && wanted(e.name()))
                 .map(sevenz_rust2::ArchiveEntry::size)
                 .sum();
             reader
                 .for_each_entries(|entry, r| {
                     let name = entry.name().to_string();
-                    if entry.is_directory() || !is_disc_relevant_entry(&name, primary_entry) {
+                    if entry.is_directory() || !wanted(&name) {
                         std::io::copy(r, &mut std::io::sink())?;
                         return Ok(true);
                     }
-                    let out_path = base.join(disc_path(&name, primary_entry)?);
+                    let out_path = destination(&name)?;
                     if let Some(parent) = out_path.parent() {
                         std::fs::create_dir_all(parent)?;
                     }
@@ -724,18 +787,24 @@ fn wii_u_folder(primary: &str) -> bool {
         .is_some_and(|ext| ext.eq_ignore_ascii_case("rpx") || ext.eq_ignore_ascii_case("tmd"))
 }
 
-// Cemu needs the original code/content/meta hierarchy and the files beside title.tmd.
 // Reject absolute paths, parent components and Windows drive prefixes on every host.
+fn folder_path(name: &str) -> std::io::Result<&Path> {
+    if name.contains(['\\', ':']) || name.split('/').any(|p| matches!(p, "" | "." | "..")) {
+        return Err(std::io::Error::other(format!(
+            "invalid archive entry: {name}"
+        )));
+    }
+    Ok(Path::new(name))
+}
+
 fn disc_path<'a>(name: &'a str, primary: &str) -> std::io::Result<&'a Path> {
-    let path = Path::new(name);
-    let invalid = || std::io::Error::other(format!("invalid disc entry: {name}"));
     if wii_u_folder(primary) {
-        if name.contains(['\\', ':']) || name.split('/').any(|p| matches!(p, "" | "." | "..")) {
-            return Err(invalid());
-        }
-        Ok(path)
+        folder_path(name)
     } else {
-        Ok(Path::new(path.file_name().ok_or_else(invalid)?))
+        let file = Path::new(name)
+            .file_name()
+            .ok_or_else(|| std::io::Error::other(format!("invalid disc entry: {name}")))?;
+        Ok(Path::new(file))
     }
 }
 
@@ -948,6 +1017,47 @@ fn is_running(pid: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scummvm_keeps_the_game_tree_and_prefers_its_hook() {
+        let dir = tempfile::tempdir().unwrap();
+        let zip = dir.path().join("game.zip");
+        zip_of(
+            &zip,
+            &[
+                ("readme.txt", b"notes"),
+                ("Game/play.scummvm", b"scumm:atlantis"),
+                ("Game/ATLANTIS.000", b"data"),
+                ("Game/audio/speech.sof", b"speech"),
+                ("__MACOSX/._play.scummvm", b"metadata"),
+            ],
+        );
+        let tag = format!("scummvm-zip-{}", std::process::id());
+        let rom = open_scummvm(&zip, &tag, &mut |_| {}).unwrap();
+        assert_eq!(
+            rom.effective_path,
+            scratch_dir(&tag).join("Game/play.scummvm")
+        );
+        assert_eq!(
+            std::fs::read(scratch_dir(&tag).join("Game/audio/speech.sof")).unwrap(),
+            b"speech"
+        );
+        std::fs::remove_dir_all(scratch_dir(&tag)).unwrap();
+    }
+
+    #[test]
+    fn scummvm_can_detect_a_game_in_a_solid_archive_without_a_hook() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = disc_7z(
+            dir.path(),
+            &[("ATLANTIS.000", b"first"), ("ATLANTIS.001", b"second")],
+        );
+        let tag = format!("scummvm-7z-{}", std::process::id());
+        let rom = open_scummvm(&archive, &tag, &mut |_| {}).unwrap();
+        assert_eq!(rom.effective_path.file_name().unwrap(), "ATLANTIS.000");
+        assert!(rom.effective_path.with_extension("001").is_file());
+        std::fs::remove_dir_all(scratch_dir(&tag)).unwrap();
+    }
 
     #[test]
     fn vita3k_opens_its_own_zips() {

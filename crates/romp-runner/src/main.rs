@@ -244,16 +244,22 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
     frontend.cdi_controller = sys.library_name == "SAME_CDI";
     info!(core = %sys.library_name, version = %sys.library_version, "core loaded");
     let session_tag = std::process::id().to_string();
-    let rom = archive::open_rom(
-        &args.rom,
-        &session_tag,
-        args.disc_cache.as_deref(),
-        sys.need_fullpath,
-        &sys.valid_extensions,
-        archive::opens_zips(&args.core),
-        &mut |percent| link.send(&RunnerMsg::Unpacking { percent }),
-    )?;
-    if !archive::plays(&sys.valid_extensions, &rom.effective_path) {
+    let scummvm = sys.library_name == "ScummVM";
+    let mut unpacking = |percent| link.send(&RunnerMsg::Unpacking { percent });
+    let rom = if scummvm {
+        archive::open_scummvm(&args.rom, &session_tag, &mut unpacking)?
+    } else {
+        archive::open_rom(
+            &args.rom,
+            &session_tag,
+            args.disc_cache.as_deref(),
+            sys.need_fullpath,
+            &sys.valid_extensions,
+            archive::opens_zips(&args.core),
+            &mut unpacking,
+        )?
+    };
+    if !scummvm && !archive::plays(&sys.valid_extensions, &rom.effective_path) {
         let ext = rom
             .effective_path
             .extension()
@@ -297,7 +303,7 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
     }
     // ScummVM reads its initial values on load. A spurious update on the first
     // retro_run asks for the screen dimensions before the screen exists.
-    let ports = if sys.library_name == "ScummVM" {
+    let ports = if scummvm {
         lr::take_core_option_update();
         1
     } else {
