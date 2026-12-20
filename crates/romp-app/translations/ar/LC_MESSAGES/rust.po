@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
 "Report-Msgid-Bugs-To: \n"
-"PO-Revision-Date: 2026-12-12 19:50\n"
+"PO-Revision-Date: 2026-12-19 19:05\n"
 "Last-Translator: \n"
 "Language-Team: Arabic\n"
 "Language: ar_SA\n"
@@ -251,6 +251,26 @@ msgstr "تعذر جعل هذه النسخة نسختك الرئيسية: {e}."
 #: crates/romp-app/src/app/game.rs
 msgid "Could not start the game: {e}"
 msgstr "تعذر تشغيل اللعبة: {e}"
+
+#: crates/romp-app/src/app/game.rs
+msgid "Offline. Add the key locally or reconnect to RomM."
+msgstr ""
+
+#: crates/romp-app/src/app/game.rs
+msgid "Checking RomM for updated Wii U keys…"
+msgstr ""
+
+#: crates/romp-app/src/app/game.rs
+msgid "New Wii U keys downloaded. Retry to check this disc."
+msgstr ""
+
+#: crates/romp-app/src/app/game.rs
+msgid "No new keys found. Add the disc key to keys.txt in RomM’s Wii U firmware or locally."
+msgstr ""
+
+#: crates/romp-app/src/app/game.rs
+msgid "Could not check Wii U keys on RomM. Check your connection or add the key locally."
+msgstr ""
 
 #: crates/romp-app/src/app/game.rs
 msgid "{name}'s Vulkan graphics stopped working, so it now uses OpenGL. You can change it back under Graphics in the Consoles part of Settings."
@@ -1082,6 +1102,26 @@ msgstr "شاشة عريضة"
 msgid "On"
 msgstr "تشغيل"
 
+#: crates/romp-app/src/console_settings.rs
+msgid "Scales games without a resolution pack. Use Native if a game draws incorrectly."
+msgstr ""
+
+#: crates/romp-app/src/console_settings.rs
+msgid "GamePad position"
+msgstr ""
+
+#: crates/romp-app/src/console_settings.rs
+msgid "Press − and the right stick together to cycle through TV, GamePad, side by side, stacked and picture in picture. Click the GamePad screen to touch it."
+msgstr ""
+
+#: crates/romp-app/src/console_settings.rs
+msgid "Normal"
+msgstr ""
+
+#: crates/romp-app/src/console_settings.rs
+msgid "Swapped"
+msgstr ""
+
 #: crates/romp-app/src/controllers.rs crates/romp-app/src/mapping.rs
 msgid "Up"
 msgstr "أعلى"
@@ -1692,6 +1732,10 @@ msgstr ""
 
 #: crates/romp-app/src/controllers.rs
 msgid "These bindings apply to FAKE-08. Standalone PICO-8 uses its own controls."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Shows the Wii U GamePad. Press − and the right stick together to switch screens."
 msgstr ""
 
 #: crates/romp-app/src/controllers.rs
