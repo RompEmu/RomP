@@ -83,6 +83,7 @@ pub struct GameOptions {
     pub port_devices: Vec<(u8, u32)>,
     pub save_ports: SavePorts,
     pub volume_changed: VolumeChanged,
+    pub mouse_speed_changed: Box<dyn Fn(u16)>,
     pub popups_changed: PopupsChanged,
     pub placements: Vec<Option<Placement>>,
     pub save_placement: SavePlacement,
@@ -206,6 +207,7 @@ pub fn run(
             port_devices: Vec::new(),
             save_ports: Box::new(|_| {}),
             volume_changed: Box::new(|_| {}),
+            mouse_speed_changed: Box::new(|_| {}),
             popups_changed: Box::new(|_, _| {}),
             placements: Vec::new(),
             save_placement: Box::new(|_, _| {}),
@@ -263,6 +265,7 @@ struct Game {
     menu_combo: Cell<bool>,
     mouse_captured: Cell<bool>,
     mouse_speed: Cell<u16>,
+    mouse_speed_changed: Box<dyn Fn(u16)>,
     mouse_buttons: Cell<u8>,
     always_mouse: bool,
     port_options: RefCell<Vec<ports::Options>>,
@@ -1014,7 +1017,15 @@ impl Game {
 
     fn menu_items(&self) -> i32 {
         let ports = self.pickable_ports().len();
-        MENU_PORTS_START + ports as i32 + i32::from(self.disc_row().is_some()) + 1
+        MENU_PORTS_START
+            + ports as i32
+            + i32::from(self.disc_row().is_some())
+            + i32::from(self.primary().get_mouse_mode())
+            + 1
+    }
+
+    fn is_mouse_speed_row(&self, item: i32) -> bool {
+        self.primary().get_mouse_mode() && item == self.menu_items() - 2
     }
 
     fn disc_row(&self) -> Option<i32> {
@@ -1136,6 +1147,9 @@ impl Game {
         if Some(item) == self.disc_row() {
             return self.step_disc(1);
         }
+        if self.is_mouse_speed_row(item) {
+            return self.step_mouse_speed(1);
+        }
         if item == self.menu_items() - 1 {
             return (self.finish)();
         }
@@ -1157,6 +1171,13 @@ impl Game {
     fn restart(&self) {
         self.send(&AppMsg::Reset);
         self.set_menu(false);
+    }
+
+    fn step_mouse_speed(&self, delta: i32) {
+        let speed = (i32::from(self.mouse_speed.get()) + delta.signum() * 10).clamp(10, 300) as u16;
+        self.mouse_speed.set(speed);
+        self.primary().set_mouse_speed(i32::from(speed));
+        (self.mouse_speed_changed)(speed);
     }
 
     fn step_volume(&self, delta: i32) {
@@ -1228,6 +1249,8 @@ impl Game {
                     self.cycle_port(port, step);
                 } else if Some(focus) == self.disc_row() {
                     self.step_disc(step);
+                } else if self.is_mouse_speed_row(focus) {
+                    self.step_mouse_speed(step);
                 } else if focus == MENU_VOLUME {
                     self.step_volume(step);
                 }
@@ -1368,6 +1391,7 @@ impl Game {
         self.volume.set(prefs.volume);
         for window in &self.windows {
             window.set_volume(i32::from(prefs.volume));
+            window.set_mouse_speed(i32::from(prefs.mouse_speed));
             window
                 .global::<crate::Palette>()
                 .set_color_scheme(prefs.color_scheme());
@@ -1439,6 +1463,7 @@ pub fn launch(
             .global::<crate::Palette>()
             .set_color_scheme(opts.prefs.color_scheme());
         window.set_volume(i32::from(opts.prefs.volume));
+        window.set_mouse_speed(i32::from(opts.prefs.mouse_speed));
     }
 
     let finished = Rc::new(Cell::new(false));
@@ -1497,6 +1522,7 @@ pub fn launch(
             save_ports: opts.save_ports,
             volume: Cell::new(opts.prefs.volume),
             volume_changed: opts.volume_changed,
+            mouse_speed_changed: opts.mouse_speed_changed,
             popups: Cell::new(opts.prefs.achievement_popups),
             corner: Cell::new(opts.prefs.achievement_corner),
             popups_changed: opts.popups_changed,
@@ -2039,6 +2065,10 @@ fn wire(window: &GameWindow, game: &Rc<Game>, bottom_half: bool) {
     window.on_restart({
         let with = with.clone();
         move || with(&|g| g.restart())
+    });
+    window.on_step_mouse_speed({
+        let with = with.clone();
+        move |delta| with(&|g| g.step_mouse_speed(delta))
     });
     window.on_step_volume({
         let with = with.clone();

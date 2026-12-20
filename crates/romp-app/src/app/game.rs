@@ -1674,6 +1674,11 @@ impl Controller {
             mouse: crate::cores::uses_mouse(core.id),
             computer: crate::cores::is_computer(core.id),
             port_devices: self.saved_ports(detail.id),
+            mouse_speed_changed: Box::new(|speed| {
+                let _ = slint::invoke_from_event_loop(move || {
+                    with_controller(|c| c.set_game_mouse_speed(speed));
+                });
+            }),
             volume_changed: Box::new(|volume| {
                 let _ = slint::invoke_from_event_loop(move || {
                     with_controller(|c| c.set_game_volume(volume));

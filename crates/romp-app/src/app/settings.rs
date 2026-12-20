@@ -168,12 +168,7 @@ impl Controller {
         if prefs.ui_scale != before.ui_scale {
             crate::scale::set_factor(prefs.scale_factor());
         }
-        self.prefs.set(prefs);
-        self.shared
-            .store
-            .lock()
-            .unwrap()
-            .set("prefs", &prefs.to_json());
+        self.save_preferences(prefs);
         if let Some(running) = self.running.borrow().as_ref() {
             running.apply_prefs(&prefs);
         }
@@ -212,15 +207,29 @@ impl Controller {
             achievement_corner: corner,
             ..self.prefs.get()
         };
+        self.save_preferences(prefs);
+        if let Some(ui) = self.ui() {
+            ui.set_pref_achievement_popups(i32::from(level));
+            ui.set_pref_achievement_corner(i32::from(corner));
+        }
+    }
+
+    fn save_preferences(&self, prefs: Preferences) {
         self.prefs.set(prefs);
         self.shared
             .store
             .lock()
             .unwrap()
             .set("prefs", &prefs.to_json());
+    }
+
+    pub(super) fn set_game_mouse_speed(&self, mouse_speed: u16) {
+        self.save_preferences(Preferences {
+            mouse_speed,
+            ..self.prefs.get()
+        });
         if let Some(ui) = self.ui() {
-            ui.set_pref_achievement_popups(i32::from(level));
-            ui.set_pref_achievement_corner(i32::from(corner));
+            ui.set_pref_mouse_speed(f32::from(mouse_speed));
         }
     }
 
@@ -229,12 +238,7 @@ impl Controller {
             volume,
             ..self.prefs.get()
         };
-        self.prefs.set(prefs);
-        self.shared
-            .store
-            .lock()
-            .unwrap()
-            .set("prefs", &prefs.to_json());
+        self.save_preferences(prefs);
         if let Some(ui) = self.ui() {
             ui.set_pref_volume(f32::from(volume));
         }

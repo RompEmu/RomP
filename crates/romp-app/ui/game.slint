@@ -213,6 +213,9 @@ component GameMenu inherits Rectangle {
     in property <string> name;
     in property <bool> paused;
     in property <int> volume;
+    in property <bool> mouse-mode;
+    in property <int> mouse-speed;
+    private property <int> mouse-row: 10 + root.ports.length + (root.disc-label != "" ? 1 : 0);
     in property <bool> fullscreen;
     in property <int> focused-item: -1;
     in property <[PortRow]> ports;
@@ -231,6 +234,7 @@ component GameMenu inherits Rectangle {
     callback toggle-pause();
     callback restart();
     callback step-volume(int);
+    callback step-mouse-speed(int);
     callback toggle-fullscreen();
     callback take-screenshot();
     callback open-controllers();
@@ -407,12 +411,18 @@ component GameMenu inherits Rectangle {
                 focused: root.focused-item == 10 + root.ports.length;
                 step(d) => { root.step-disc(d); }
             }
+            if root.mouse-mode: Stepper {
+                label: @tr("Mouse speed");
+                value: root.mouse-speed + "%";
+                focused: root.focused-item == root.mouse-row;
+                step(d) => { root.step-mouse-speed(d); }
+            }
             MenuDivider { }
             MenuRow {
                 text: @tr("Quit game");
                 icon: @image-url("icons/quit.svg");
                 danger: true;
-                focused: root.focused-item == 10 + root.ports.length + (root.disc-label != "" ? 1 : 0);
+                focused: root.focused-item == root.mouse-row + (root.mouse-mode ? 1 : 0);
                 clicked => { root.quit(); }
             }
             Text {
@@ -504,6 +514,7 @@ export component GameWindow inherits Window {
     in property <bool> menu-open;
     in property <bool> paused;
     in property <int> volume: 100;
+    in property <int> mouse-speed: 100;
     in property <bool> fullscreen;
     in property <bool> sharp: true;
     in property <int> menu-focus: -1;
@@ -529,6 +540,7 @@ export component GameWindow inherits Window {
     callback toggle-pause();
     callback restart();
     callback step-volume(int);
+    callback step-mouse-speed(int);
     callback toggle-fullscreen();
     callback take-screenshot();
     callback open-controllers();
@@ -707,6 +719,8 @@ export component GameWindow inherits Window {
             name: root.game-name;
             paused: root.paused;
             volume: root.volume;
+            mouse-mode: root.mouse-mode;
+            mouse-speed: root.mouse-speed;
             fullscreen: root.fullscreen;
             focused-item: root.menu-focus;
             states: root.states;
@@ -732,6 +746,7 @@ export component GameWindow inherits Window {
             resume => { root.resume(); }
             toggle-pause => { root.toggle-pause(); }
             restart => { root.restart(); }
+            step-mouse-speed(d) => { root.step-mouse-speed(d); }
             step-volume(d) => { root.step-volume(d); }
             toggle-fullscreen => { root.toggle-fullscreen(); }
             take-screenshot => { root.take-screenshot(); }
