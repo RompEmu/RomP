@@ -415,10 +415,13 @@ pub fn run(big_picture: bool) -> anyhow::Result<Option<std::path::PathBuf>> {
         let Some(ui) = weak.upgrade() else { return };
         crate::dock::set_icon();
         crate::dock::route_quit(quit_asked);
+        // Cover the very first frame, before the native full-screen transition.
+        let start_fullscreen = crate::prefs::starts_in_big_picture(big_picture, prefs);
+        ui.set_big_picture_intro(start_fullscreen);
         match ui.show() {
             Ok(()) => {
                 crate::scale::track(&ui);
-                if crate::prefs::starts_in_big_picture(big_picture, prefs) {
+                if start_fullscreen {
                     with_controller(|c| c.enter_big_picture());
                 }
             }

@@ -1,0 +1,70 @@
+// Timeline relative to mounting this overlay, including later visits to Big Picture.
+export component BigPictureIntro inherits Rectangle {
+    callback finished();
+    private property <duration> started;
+    private property <duration> elapsed: animation-tick() - root.started;
+    init => { root.started = animation-tick(); }
+    Timer {
+        interval: 4s;
+        running: true;
+        triggered => { root.finished(); }
+    }
+
+    pure function ease(from: duration, to: duration) -> float {
+        let t = clamp((root.elapsed - from) / (to - from), 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+    background: black;
+    opacity: 1 - root.ease(3400ms, 4s);
+
+    mark := Rectangle {
+        width: min(root.width, root.height) * (0.27 + 0.045 * root.ease(180ms, 3350ms));
+        height: self.width;
+        opacity: root.ease(180ms, 1250ms) * (1 - root.ease(3100ms, 3670ms));
+        property <float> draw: root.ease(600ms, 2650ms);
+        property <angle> angle: self.draw * 360deg;
+
+        Rectangle {
+            width: parent.width * 1.8;
+            height: self.width;
+            background: @radial-gradient(circle, #137d9d55, #08689722 46%, transparent 72%);
+        }
+        Image {
+            source: @image-url("../icons/app-icon-clear.png");
+            width: parent.width * 0.92;
+            height: self.width;
+            image-fit: contain;
+        }
+        Path {
+            width: 100%;
+            height: 100%;
+            viewbox-width: 100;
+            viewbox-height: 100;
+            stroke-width: max(1.5px, parent.width * 0.008);
+            stroke: @linear-gradient(150deg, #d6fbff, #4bdcf8 52%, #3889eb);
+            opacity: root.ease(600ms, 820ms);
+            MoveTo { x: 50; y: 1; }
+            ArcTo {
+                radius-x: 49;
+                radius-y: 49;
+                x: 50 + 49 * sin(min(359.99deg, mark.angle));
+                y: 50 - 49 * cos(min(359.99deg, mark.angle));
+                sweep: true;
+                large-arc: mark.draw > 0.5;
+            }
+        }
+        // A small light travels with the leading edge and settles into the ring.
+        Rectangle {
+            width: max(4px, parent.width * 0.024);
+            height: self.width;
+            x: parent.width * (0.5 + 0.49 * sin(mark.angle)) - self.width / 2;
+            y: parent.height * (0.5 - 0.49 * cos(mark.angle)) - self.height / 2;
+            border-radius: self.width / 2;
+            background: #e4fdff;
+            drop-shadow-color: #49daff;
+            drop-shadow-blur: self.width * 2;
+            opacity: root.ease(550ms, 850ms) * (1 - root.ease(2500ms, 2850ms));
+        }
+    }
+    TouchArea { clicked => { root.finished(); } }
+}

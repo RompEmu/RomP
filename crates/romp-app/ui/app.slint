@@ -6,6 +6,7 @@ import { TextField } from "text_field.slint";
 import { BigPictureKeyboard } from "big_picture/big_picture_keyboard.slint";
 import { AchievementItem, AchievementRow } from "achievements.slint";
 import { HistoryEntry, HistoryItem, SlotCard, SlotPicture } from "slots.slint";
+import { BigPictureIntro } from "big_picture/big_picture_intro.slint";
 import { BigPictureShell } from "big_picture/big_picture.slint";
 import { BigPictureHome } from "big_picture/big_picture_home.slint";
 import { BigPictureGrid, BigPictureTiles } from "big_picture/big_picture_grid.slint";
@@ -3960,6 +3961,7 @@ export component AppWindow inherits Window {
     in property <image> big-picture-hero-art;
     in property <bool> big-picture-has-hero-art;
     in property <BigPictureBattery> big-picture-battery;
+    in-out property <bool> big-picture-intro;
     in property <string> big-picture-clock;
     in property <string> big-picture-activity;
     in property <bool> big-picture-power-open;
@@ -4184,6 +4186,7 @@ export component AppWindow inherits Window {
     callback downloaded-only-toggled(bool);
 
     MenuBar {
+        visible: !root.big-picture && !root.big-picture-intro;
         Menu {
             title: @tr("Library");
             MenuItem {
@@ -4733,5 +4736,8 @@ export component AppWindow inherits Window {
         drop-shadow-color: Theme.shadow;
         opacity: root.big-picture-pointer-shown ? 1 : 0;
         animate opacity { duration: 250ms; }
+    }
+    if root.big-picture-intro: BigPictureIntro {
+        finished => { root.big-picture-intro = false; }
     }
 }

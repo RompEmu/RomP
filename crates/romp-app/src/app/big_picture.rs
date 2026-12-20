@@ -93,6 +93,8 @@ impl Controller {
         if self.running.borrow().is_some() || self.big_picture.replace(true) {
             return;
         }
+        ui.set_big_picture_intro(true);
+        self.nav_repeat.borrow_mut().suspend();
         self.hold_whats_new();
         let saved =
             || Placement::from_json(self.shared.store.lock().unwrap().get(WINDOW_KEY).as_deref());
@@ -112,6 +114,7 @@ impl Controller {
         self.move_to_big_picture_monitor(&ui);
         ui.window().set_fullscreen(true);
         crate::mouse::pointer_moved();
+        self.show_pointer(&ui, false);
         {
             let state = self.big_picture_state.borrow();
             ui.set_big_picture_shelves(ModelRc::from(state.model.clone()));
@@ -141,6 +144,7 @@ impl Controller {
             return;
         }
         self.big_picture_pointer_rest();
+        ui.set_big_picture_intro(false);
         ui.set_big_picture(false);
         ui.global::<crate::Pad>().set_big_picture(false);
         self.osk_close();
