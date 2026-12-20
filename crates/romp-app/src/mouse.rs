@@ -10,6 +10,7 @@ use std::cell::{Cell, RefCell};
 pub struct Motion {
     x: f64,
     y: f64,
+    remainder: [f64; 2],
 }
 
 impl Motion {
@@ -18,14 +19,23 @@ impl Motion {
         self.y += dy;
     }
 
-    pub fn take(&mut self) -> (i16, i16) {
-        fn split(v: &mut f64) -> i16 {
-            let whole = v.trunc();
+    pub fn take(&mut self, speed: u16) -> (i16, i16) {
+        // Keep fractions in hundredths of an output step across frames.
+        let split = |raw: &mut f64, remainder: &mut f64| {
+            let scaled = std::mem::take(raw) * f64::from(speed) + *remainder;
+            let whole = (scaled / 100.0).trunc();
             let clamped = whole.clamp(f64::from(i16::MIN), f64::from(i16::MAX));
-            *v = if clamped == whole { *v - whole } else { 0.0 };
+            *remainder = if clamped == whole {
+                scaled - whole * 100.0
+            } else {
+                0.0
+            };
             clamped as i16
-        }
-        (split(&mut self.x), split(&mut self.y))
+        };
+        (
+            split(&mut self.x, &mut self.remainder[0]),
+            split(&mut self.y, &mut self.remainder[1]),
+        )
     }
 }
 
@@ -106,8 +116,8 @@ pub fn window_id(window: &slint::Window) -> Option<WindowId> {
     window.with_winit_window(slint::winit_030::winit::window::Window::id)
 }
 
-pub fn take_motion() -> (i16, i16) {
-    MOTION.with_borrow_mut(Motion::take)
+pub fn take_motion(speed: u16) -> (i16, i16) {
+    MOTION.with_borrow_mut(|m| m.take(speed))
 }
 
 pub fn capture(window: &slint::Window, on: bool) {
@@ -133,15 +143,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn slow_motion_accumulates_and_fast_motion_scales_both_axes() {
+        let mut m = Motion::default();
+        for _ in 0..9 {
+            m.add(1.0, -1.0);
+            assert_eq!(m.take(10), (0, 0));
+        }
+        m.add(1.0, -1.0);
+        assert_eq!(m.take(10), (1, -1));
+        m.add(-2.0, 4.0);
+        assert_eq!(m.take(250), (-5, 10));
+        assert_eq!(m.take(250), (0, 0));
+    }
+
+    #[test]
     fn motion_is_reported_in_whole_steps_and_keeps_the_remainder() {
         let mut m = Motion::default();
         m.add(1.4, -0.6);
         m.add(0.4, -0.6);
-        assert_eq!(m.take(), (1, -1));
+        assert_eq!(m.take(100), (1, -1));
         m.add(0.3, 0.0);
-        assert_eq!(m.take(), (1, 0));
-        assert_eq!(m.take(), (0, 0));
+        assert_eq!(m.take(100), (1, 0));
+        assert_eq!(m.take(100), (0, 0));
         m.add(1e9, -1e9);
-        assert_eq!(m.take(), (i16::MAX, i16::MIN));
+        assert_eq!(m.take(100), (i16::MAX, i16::MIN));
     }
 }

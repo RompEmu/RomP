@@ -97,6 +97,7 @@ impl Controller {
         ui.set_pref_check_updates(prefs.check_updates);
         ui.set_pref_accept_installs(prefs.accept_installs);
         ui.set_pref_volume(f32::from(prefs.volume));
+        ui.set_pref_mouse_speed(f32::from(prefs.mouse_speed));
         let names = |list: &[&str]| {
             ModelRc::new(VecModel::from(
                 list.iter()
@@ -144,6 +145,7 @@ impl Controller {
             pause_unfocused: ui.get_pref_pause_unfocused(),
             resume: ui.get_pref_resume(),
             fullscreen: ui.get_pref_fullscreen(),
+            mouse_speed: ui.get_pref_mouse_speed().round().clamp(10.0, 300.0) as u16,
             volume: ui.get_pref_volume().round().clamp(0.0, 100.0) as u8,
             ui_scale: UI_SCALES
                 .get(ui.get_pref_ui_scale() as usize)

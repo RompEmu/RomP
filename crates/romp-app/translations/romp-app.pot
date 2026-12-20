@@ -536,6 +536,14 @@ msgid "Game volume"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+msgid "Mouse speed"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "{}% when a game captures the mouse"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "Interface size"
 msgstr ""
 

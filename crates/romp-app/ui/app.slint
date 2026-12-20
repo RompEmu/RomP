@@ -2491,6 +2491,7 @@ component SettingsPage inherits FocusScope {
     in-out property <bool> check-updates;
     in-out property <bool> accept-installs;
     in-out property <float> volume;
+    in-out property <float> mouse-speed: 100;
     in-out property <int> ui-scale;
     in property <[string]> languages;
     in-out property <int> language;
@@ -2604,6 +2605,19 @@ component SettingsPage inherits FocusScope {
                                     minimum: 0;
                                     maximum: 100;
                                     value <=> root.volume;
+                                    changed => { root.prefs-changed(); }
+                                }
+                            }
+                            SettingRow {
+                                divider: true;
+                                label: @tr("Mouse speed");
+                                detail: @tr("{}% when a game captures the mouse", round(root.mouse-speed));
+                                Slider {
+                                    width: 200px;
+                                    minimum: 10;
+                                    maximum: 300;
+                                    step: 10;
+                                    value <=> root.mouse-speed;
                                     changed => { root.prefs-changed(); }
                                 }
                             }
@@ -3768,6 +3782,7 @@ export component AppWindow inherits Window {
     in-out property <bool> pref-check-updates;
     in-out property <bool> pref-accept-installs;
     in-out property <float> pref-volume;
+    in-out property <float> pref-mouse-speed: 100;
     in-out property <int> pref-achievement-popups;
     in-out property <int> pref-achievement-corner;
     in property <[string]> pref-popup-levels;
@@ -4228,6 +4243,7 @@ export component AppWindow inherits Window {
             check-updates <=> root.pref-check-updates;
             accept-installs <=> root.pref-accept-installs;
             volume <=> root.pref-volume;
+            mouse-speed <=> root.pref-mouse-speed;
             ui-scale <=> root.pref-ui-scale;
             languages: root.pref-languages;
             language <=> root.pref-language;

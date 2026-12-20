@@ -262,6 +262,7 @@ struct Game {
     pad_buttons: Cell<u16>,
     menu_combo: Cell<bool>,
     mouse_captured: Cell<bool>,
+    mouse_speed: Cell<u16>,
     mouse_buttons: Cell<u8>,
     always_mouse: bool,
     port_options: RefCell<Vec<ports::Options>>,
@@ -502,7 +503,7 @@ impl Game {
         if !self.mouse_captured.get() {
             return;
         }
-        let (dx, dy) = crate::mouse::take_motion();
+        let (dx, dy) = crate::mouse::take_motion(self.mouse_speed.get());
         let (dx, dy) = crate::rotation::unrotate_delta(dx, dy, self.rotation.get());
         if (dx, dy) != (0, 0) {
             self.send(&AppMsg::Mouse {
@@ -1363,6 +1364,7 @@ impl Game {
         self.popups.set(prefs.achievement_popups);
         self.corner.set(prefs.achievement_corner);
         self.apply_popups();
+        self.mouse_speed.set(prefs.mouse_speed);
         self.volume.set(prefs.volume);
         for window in &self.windows {
             window.set_volume(i32::from(prefs.volume));
@@ -1484,6 +1486,7 @@ pub fn launch(
             pad_buttons: Cell::new(0),
             menu_combo: Cell::new(false),
             mouse_captured: Cell::new(false),
+            mouse_speed: Cell::new(opts.prefs.mouse_speed),
             mouse_buttons: Cell::new(0),
             always_mouse: opts.mouse,
             port_options: RefCell::default(),

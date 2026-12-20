@@ -10,6 +10,7 @@ pub struct Preferences {
     pub resume: bool,
     pub fullscreen: bool,
     pub volume: u8,
+    pub mouse_speed: u16,
     pub ui_scale: u8,
     /// How much RetroAchievements shows over games: an index into `popups::LEVELS`.
     pub achievement_popups: u8,
@@ -37,6 +38,7 @@ impl Default for Preferences {
             resume: true,
             fullscreen: false,
             volume: 100,
+            mouse_speed: 100,
             ui_scale: 100,
             achievement_popups: 1,
             achievement_corner: 0,
@@ -56,6 +58,7 @@ impl Preferences {
         let mut prefs: Self = text
             .and_then(|t| serde_json::from_str(t).ok())
             .unwrap_or_default();
+        prefs.mouse_speed = prefs.mouse_speed.clamp(10, 300);
         prefs.volume = prefs.volume.min(100);
         if !UI_SCALES.contains(&prefs.ui_scale) {
             prefs.ui_scale = 100;
@@ -104,6 +107,18 @@ mod tests {
         assert!(!p.fullscreen);
         assert_eq!(p.volume, 100);
         assert!(p.check_updates);
+    }
+
+    #[test]
+    fn mouse_speed_defaults_to_unscaled_motion_and_stays_in_range() {
+        let mut prefs = Preferences::from_json(Some(r#"{"volume":73}"#));
+        assert_eq!(prefs.mouse_speed, 100);
+        for (speed, expected) in [(0, 10), (35, 35), (250, 250), (500, 300)] {
+            prefs.mouse_speed = speed;
+            let loaded = Preferences::from_json(Some(&prefs.to_json()));
+            assert_eq!(loaded.mouse_speed, expected);
+            assert_eq!(loaded.volume, 73);
+        }
     }
 
     #[test]
