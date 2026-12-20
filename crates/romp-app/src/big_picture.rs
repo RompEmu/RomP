@@ -1,7 +1,32 @@
 use crate::store::{CollectionItem, CollectionKind, GameItem, PlatformItem};
+use sdl3_sys::power::{SDL_GetPowerInfo, SDL_PowerState};
 use tr::tr;
 
 pub const ROW_CAP: usize = 30;
+
+/// Read the computer's power supply, independent of any connected controllers.
+pub fn battery() -> crate::BigPictureBattery {
+    let mut percent = -1;
+    // SAFETY: Only the UI clock calls SDL_GetPowerInfo, which isn't thread safe.
+    // SDL accepts a null time estimate and writes the percentage during the call.
+    let state = unsafe { SDL_GetPowerInfo(std::ptr::null_mut(), &mut percent) };
+    battery_status(state, percent)
+}
+
+fn battery_status(state: SDL_PowerState, percent: i32) -> crate::BigPictureBattery {
+    crate::BigPictureBattery {
+        present: matches!(
+            state,
+            SDL_PowerState::ON_BATTERY | SDL_PowerState::CHARGING | SDL_PowerState::CHARGED
+        ),
+        charging: state == SDL_PowerState::CHARGING,
+        percent: if (0..=100).contains(&percent) {
+            percent
+        } else {
+            -1
+        },
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShelfKind {
@@ -334,6 +359,29 @@ mod tests {
             done,
             failed,
         }
+    }
+
+    #[test]
+    fn only_a_system_battery_gets_an_indicator() {
+        for state in [
+            SDL_PowerState::ERROR,
+            SDL_PowerState::UNKNOWN,
+            SDL_PowerState::NO_BATTERY,
+        ] {
+            assert!(!battery_status(state, 100).present);
+        }
+        let full = battery_status(SDL_PowerState::CHARGED, 100);
+        assert!(full.present && !full.charging);
+        assert_eq!(full.percent, 100);
+        let empty = battery_status(SDL_PowerState::ON_BATTERY, 0);
+        assert!(empty.present && !empty.charging);
+        assert_eq!(empty.percent, 0);
+        let charging = battery_status(SDL_PowerState::CHARGING, 46);
+        assert!(charging.present && charging.charging);
+        assert_eq!(charging.percent, 46);
+        let unknown = battery_status(SDL_PowerState::ON_BATTERY, -1);
+        assert!(unknown.present);
+        assert_eq!(unknown.percent, -1);
     }
 
     #[test]

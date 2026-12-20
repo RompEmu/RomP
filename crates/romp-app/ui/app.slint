@@ -1,5 +1,5 @@
 import { Locale, Row, Theme } from "theme.slint";
-import { Fact, GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey, Shot, SteamRow, FoundServer, BigPictureKey, BigPictureKeyRow, BigPictureListRow, BigPicturePowerItem, BigPictureSettingRow, BigPictureShelf, BigPictureTile } from "shared.slint";
+import { Fact, GameCard, GameRow, NotificationRow, PadBadge, PadHint, PadKey, Shot, SteamRow, FoundServer, BigPictureKey, BigPictureKeyRow, BigPictureListRow, BigPicturePowerItem, BigPictureSettingRow, BigPictureBattery, BigPictureShelf, BigPictureTile } from "shared.slint";
 import { FocusRing, FocusTrap, KeyActivator } from "focus.slint";
 import { Pad } from "pad.slint";
 import { TextField } from "text_field.slint";
@@ -3800,7 +3800,7 @@ component AboutDialog inherits Rectangle {
     }
 }
 
-export { FoundServer, Fact, GameCard, GameRow, NotificationRow, PadHint, PadKey, Shot, BigPictureKey, BigPictureKeyRow, BigPictureListRow, BigPicturePowerItem, BigPictureSettingRow, BigPictureShelf, BigPictureTile }
+export { FoundServer, Fact, GameCard, GameRow, NotificationRow, PadHint, PadKey, Shot, BigPictureKey, BigPictureKeyRow, BigPictureListRow, BigPicturePowerItem, BigPictureSettingRow, BigPictureBattery, BigPictureShelf, BigPictureTile }
 
 export component AppWindow inherits Window {
     default-font-family: Locale.font;
@@ -3959,6 +3959,7 @@ export component AppWindow inherits Window {
     in property <string> big-picture-hero-detail;
     in property <image> big-picture-hero-art;
     in property <bool> big-picture-has-hero-art;
+    in property <BigPictureBattery> big-picture-battery;
     in property <string> big-picture-clock;
     in property <string> big-picture-activity;
     in property <bool> big-picture-power-open;

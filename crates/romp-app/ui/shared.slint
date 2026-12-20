@@ -7,6 +7,7 @@ export struct GameCard { id: int, title: string, platform: string, cover: image,
 export struct GameRow { cards: [GameCard], shelf: float }
 export struct Fact { label: string, value: string }
 export struct Shot { image: image, loaded: bool }
+export struct BigPictureBattery { present: bool, charging: bool, percent: int }
 export struct BigPictureShelf { title: string, cards: [GameCard], more: bool, scroll: int, see-all-focused: bool }
 export struct BigPictureTile { key: string, name: string, detail: string, image: image, has-image: bool, covers: [image], focused: bool }
 export struct BigPicturePowerItem { label: string, danger: bool }

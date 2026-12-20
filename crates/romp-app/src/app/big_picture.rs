@@ -674,6 +674,7 @@ impl Controller {
             with_controller(|c| {
                 if let Some(ui) = c.ui() {
                     ui.set_big_picture_clock(clock_text().into());
+                    ui.set_big_picture_battery(big_picture::battery());
                 }
             });
         };
