@@ -487,6 +487,18 @@ pub fn buttons(console: &str) -> Vec<(u32, &'static str)> {
             (Y, gettext_noop!("Fire 2 / jump")),
             (A, gettext_noop!("Fire 3")),
         ]),
+        // Default RetroPad bindings from ScummVM's libretro-core-options.h.
+        "scummvm" => list.extend([
+            (A, gettext_noop!("Space")),
+            (B, gettext_noop!("Enter")),
+            (X, gettext_noop!("Game menu")),
+            (Y, gettext_noop!("Escape")),
+            (L, gettext_noop!("Left mouse button")),
+            (R, gettext_noop!("Right mouse button")),
+            (R2, gettext_noop!("Fine cursor control")),
+            (SELECT, gettext_noop!("Virtual keyboard")),
+            (START, gettext_noop!("ScummVM menu")),
+        ]),
         "dos" => list.extend([
             (Y, gettext_noop!("Button 1")),
             (X, gettext_noop!("Button 2")),
@@ -584,6 +596,9 @@ pub fn layout_note(console: &str) -> Option<&'static str> {
         }
         "g-and-w" => gettext_noop!(
             "Each handheld has its own controls. Press Start in the game to see its layout."
+        ),
+        "scummvm" => gettext_noop!(
+            "Move the pointer with the D-pad or left stick. Use L and R to click, and hold R2 for fine movement. The right stick sends arrow keys."
         ),
         "dos" => gettext_noop!(
             "Shows the four-button Gravis GamePad. DOSBox can also choose a mapping for the game."

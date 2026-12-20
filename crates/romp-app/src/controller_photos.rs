@@ -65,7 +65,7 @@ pub fn shoulder_callout(console: &str, button: u32) -> bool {
     match console {
         "snes" | "sfam" | "gba" | "nds" | "virtualboy" => matches!(button, L | R),
         "ngc" | "saturn" => matches!(button, L2 | R2),
-        "3ds" | "new-nintendo-3ds" | "psx" | "ps2" | "ps3" | "wii" | "wiiu" => {
+        "3ds" | "new-nintendo-3ds" | "psx" | "ps2" | "ps3" | "wii" | "wiiu" | "scummvm" => {
             matches!(button, L | R | L2 | R2)
         }
         _ => false,
@@ -357,6 +357,21 @@ pub fn for_console(console: &str) -> Option<&'static Artwork> {
             Y: (620, 288),
             X: (676, 260),
             START: (432, 428),
+        ),
+        "scummvm" => photo!("psx",
+            UP: (300, 124),
+            DOWN: (284, 188),
+            LEFT: (260, 148),
+            RIGHT: (324, 164),
+            Y: (684, 244),
+            X: (776, 216),
+            A: (824, 280),
+            B: (724, 316),
+            SELECT: (452, 196),
+            START: (584, 240),
+            L: (348, 51),
+            R: (819, 165),
+            R2: (882, 117),
         ),
         "psx" => photo!("psx",
             UP: (300, 124),
