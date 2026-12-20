@@ -279,6 +279,10 @@ static CORES: &[(&[&str], CoreInfo)] = &[
     (&["psp"], core("ppsspp", "PPSSPP", "ppsspp_libretro", true)),
     (&["3do"], core("opera", "Opera", "opera_libretro", false)),
     (
+        &["scummvm"],
+        core("scummvm", "ScummVM", "scummvm_libretro", false),
+    ),
+    (
         &["dos"],
         core("dosbox_pure", "DOSBox Pure", "dosbox_pure_libretro", true),
     ),
@@ -378,7 +382,7 @@ pub fn refuses_file(core_id: &str, rom: &std::path::Path) -> bool {
 }
 
 pub fn saves_states(core_id: &str) -> bool {
-    core_id != FAKE08.id && core_id != VITA3K.id && core_id != "cemu"
+    core_id != FAKE08.id && core_id != VITA3K.id && !matches!(core_id, "cemu" | "scummvm")
 }
 
 pub fn resumes_reliably(core_id: &str) -> bool {
@@ -389,6 +393,7 @@ pub fn is_computer(core_id: &str) -> bool {
     matches!(
         core_id,
         "puae"
+            | "scummvm"
             | "dosbox_pure"
             | "vice_x64sc"
             | "vice_xvic"
@@ -502,7 +507,7 @@ pub fn bottom_inset(core_id: &str) -> f32 {
 }
 
 pub fn uses_mouse(core_id: &str) -> bool {
-    matches!(core_id, "puae" | "dosbox_pure" | "hatari")
+    matches!(core_id, "puae" | "dosbox_pure" | "hatari" | "scummvm")
 }
 
 pub fn is_nintendo(platform_slug: &str) -> bool {
@@ -679,7 +684,8 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 
 pub const SYSTEM_FILES: &str = "https://buildbot.libretro.com/assets/system";
 
-const SYSTEM_FILE_SETS: [(&str, &str, &str); 3] = [
+const SYSTEM_FILE_SETS: [(&str, &str, &str); 4] = [
+    ("scummvm", "ScummVM.zip", "scummvm/theme/translations.dat"),
     ("dolphin", "Dolphin.zip", "dolphin-emu/Sys/codehandler.bin"),
     ("bluemsx", "blueMSX.zip", "Databases/msxromdb.xml"),
     ("ppsspp", "PPSSPP.zip", "PPSSPP/ppge_atlas.zim"),
@@ -692,8 +698,18 @@ fn system_file_set(core: &CoreInfo) -> Option<(&'static str, &'static str)> {
         .map(|(_, zip, marker)| (*zip, *marker))
 }
 
+fn resource_root(core: &CoreInfo, system_dir: &std::path::Path) -> PathBuf {
+    // Match the runner's private system directory for ScummVM's writable ini.
+    if core.id == "scummvm" {
+        system_dir.join(core.lib)
+    } else {
+        system_dir.to_owned()
+    }
+}
+
 pub fn system_files_present(core: &CoreInfo, system_dir: &std::path::Path) -> bool {
-    system_file_set(core).is_none_or(|(_, marker)| system_dir.join(marker).exists())
+    system_file_set(core)
+        .is_none_or(|(_, marker)| resource_root(core, system_dir).join(marker).exists())
 }
 
 pub async fn install_system_files(
@@ -705,6 +721,7 @@ pub async fn install_system_files(
     let Some((zip_name, marker)) = system_file_set(core) else {
         return Ok(());
     };
+    let system_dir = resource_root(core, system_dir);
     if system_dir.join(marker).exists() {
         return Ok(());
     }
@@ -721,7 +738,6 @@ pub async fn install_system_files(
         ));
     }
     let bytes = resp.bytes().await.map_err(|e| e.to_string())?;
-    let system_dir = system_dir.to_path_buf();
     let marker = PathBuf::from(marker);
     tokio::task::spawn_blocking(move || extract_into(&bytes, &system_dir, &marker))
         .await
@@ -1045,6 +1061,15 @@ mod tests {
     }
 
     #[test]
+    fn scummvm_uses_the_buildbot_keyboard_mouse_and_in_game_saves() {
+        let core = core_for_platform("scummvm").unwrap();
+        assert_eq!(core.lib, "scummvm_libretro");
+        assert!(is_computer(core.id) && uses_mouse(core.id));
+        assert!(!saves_states(core.id));
+        assert_eq!(system_file_set(core).unwrap().0, "ScummVM.zip");
+    }
+
+    #[test]
     fn platforms_map_to_cores() {
         assert_eq!(core_for_platform("snes").unwrap().id, "snes9x");
         assert_eq!(
@@ -1347,6 +1372,35 @@ mod tests {
             .unwrap();
         let snes = core_for_platform("snes").unwrap();
         assert!(system_files_present(snes, dir.path()));
+    }
+
+    #[tokio::test]
+    async fn scummvm_installs_resources_once_beside_its_private_config() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/ScummVM.zip"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(zip_of(&[
+                ("scummvm/theme/translations.dat", b"lang"),
+                ("scummvm/extra/vkeybd_default.zip", b"keyboard"),
+            ])))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let dir = tempfile::tempdir().unwrap();
+        let core = core_for_platform("scummvm").unwrap();
+        let http = reqwest::Client::new();
+        for _ in 0..2 {
+            install_system_files(&http, &server.uri(), core, dir.path())
+                .await
+                .unwrap();
+            assert!(system_files_present(core, dir.path()));
+        }
+        let keyboard = "scummvm_libretro/scummvm/extra/vkeybd_default.zip";
+        assert_eq!(
+            std::fs::read(dir.path().join(keyboard)).unwrap(),
+            b"keyboard"
+        );
+        assert!(!dir.path().join("scummvm").exists());
     }
 
     #[tokio::test]

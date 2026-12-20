@@ -293,6 +293,11 @@ static CORE_LICENSES: &[(&str, &str, &str)] = &[
         "https://github.com/libretro/opera-libretro",
     ),
     (
+        "scummvm",
+        "GPL-3.0",
+        "https://github.com/scummvm/scummvm/blob/master/COPYING",
+    ),
+    (
         "dosbox_pure",
         "GPL-2.0",
         "https://github.com/schellingb/dosbox-pure/blob/main/LICENSE",

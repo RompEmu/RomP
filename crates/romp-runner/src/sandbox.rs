@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 /// emulators' folder also holds the BIOS from RomM, so only the cache inside it is opened, and
 /// Mupen64Plus-Next writes its game settings to its folder at every start, and Vita3K its
 /// installed system software, shader cache and settings.
-const SYSTEM_CACHE_DIRS: [(&str, &str); 6] = [
+const SYSTEM_CACHE_DIRS: [(&str, &str); 7] = [
+    ("scummvm", "scummvm_libretro"),
     ("cemu", "Cemu"),
     ("vita3k", "vita3k"),
     ("swanstation", "swanstation"),
@@ -40,6 +41,11 @@ fn own_system_dir(core_path: &Path, system_dir: &Path) -> Option<PathBuf> {
 
 /// The folder a core is told is its system folder.
 pub fn core_system_dir(core_path: &Path, system_dir: &Path) -> PathBuf {
+    // ScummVM writes scummvm.ini next to its scummvm/ resources. Give it a
+    // private system root instead of allowing writes beside other cores' BIOSes.
+    if core_path.file_stem() == Some("scummvm_libretro".as_ref()) {
+        return system_dir.join("scummvm_libretro");
+    }
     own_system_dir(core_path, system_dir).unwrap_or_else(|| system_dir.to_path_buf())
 }
 
@@ -687,6 +693,7 @@ mod folder_tests {
         let closed = closed_system_dirs(&run_of("/c/snes9x/snes9x_libretro.so"));
         for folder in [
             "swanstation",
+            "scummvm_libretro",
             "pcsx2/cache",
             "Mupen64plus",
             "dosbox_pure",
@@ -695,12 +702,12 @@ mod folder_tests {
         ] {
             assert!(closed.contains(&Path::new("/s").join(folder)), "{folder}");
         }
-        assert_eq!(closed.len(), 6);
+        assert_eq!(closed.len(), 7);
 
         let ps2 = closed_system_dirs(&run_of("/c/armsx2/armsx2_libretro.dylib"));
         assert!(!ps2.contains(&Path::new("/s").join("pcsx2/cache")));
         assert!(ps2.contains(&Path::new("/s").join("Mupen64plus")));
-        assert_eq!(ps2.len(), 5);
+        assert_eq!(ps2.len(), 6);
     }
 
     #[test]
