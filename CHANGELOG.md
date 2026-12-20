@@ -4,6 +4,8 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-20
+
 ### Added
 
 - Play Wii U games with Cemu, switch between the TV and GamePad, remap the GamePad and sync in-game saves with RomM. RomP can fetch your disc keys from RomM's Wii U firmware folder or alongside a game. If a key is missing, you can retry after RomP checks for updates or you add the key locally.
@@ -449,7 +451,8 @@ First release, for macOS and Linux.
 - Two windows for Nintendo DS screens, and rotated screens for vertical arcade games.
 - Interface sizes of 1x, 1.5x and 2x, and the window, last view and scroll position remembered between runs.
 
-[Unreleased]: https://github.com/RompEmu/RomP/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/RompEmu/RomP/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/RompEmu/RomP/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/RompEmu/RomP/compare/v0.23.1...v0.24.0
 [0.23.1]: https://github.com/RompEmu/RomP/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/RompEmu/RomP/compare/v0.22.0...v0.23.0
