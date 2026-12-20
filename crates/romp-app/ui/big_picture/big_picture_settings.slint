@@ -1,6 +1,6 @@
 import { Locale, Theme } from "../theme.slint";
-import { PadHint, BigPictureListRow, BigPictureSettingRow } from "../shared.slint";
-import { BigPictureHints } from "big_picture.slint";
+import { PadHint, BigPictureListRow, BigPictureSettingRow, BigPictureBattery } from "../shared.slint";
+import { BigPictureHints, BigPictureStatus } from "big_picture.slint";
 import { BigPictureList } from "big_picture_list.slint";
 import { TextField } from "../text_field.slint";
 
@@ -29,6 +29,7 @@ export component BigPictureSettings inherits FocusScope {
     /// The name of the page that is open behind a row, if one is.
     in property <string> page;
     in property <string> clock;
+    in property <BigPictureBattery> battery;
     in property <bool> offline;
     in property <string> storage-total;
     in property <bool> storage-busy;
@@ -187,7 +188,7 @@ export component BigPictureSettings inherits FocusScope {
         HorizontalLayout {
             height: 48px;
             Text { text: @tr("Settings"); font-size: Theme.font-heading; font-weight: 800; color: Theme.text-strong; vertical-alignment: center; horizontal-alignment: Locale.start; horizontal-stretch: 1; }
-            Text { text: root.clock; font-size: Theme.font-subtitle; color: Theme.text-secondary; vertical-alignment: center; }
+            BigPictureStatus { clock: root.clock; battery: root.battery; }
         }
         Rectangle {
             vertical-stretch: 1;

@@ -1,5 +1,62 @@
 import { Locale, Theme } from "../theme.slint";
-import { NotificationRow, PadBadge, PadHint } from "../shared.slint";
+import { NotificationRow, PadBadge, PadHint, BigPictureBattery } from "../shared.slint";
+
+export component BigPictureStatus inherits HorizontalLayout {
+    in property <string> clock;
+    in property <BigPictureBattery> battery;
+    horizontal-stretch: 0;
+    spacing: 10px;
+    if root.battery.present: Rectangle {
+        width: root.battery.charging ? 42px : 30px;
+        property <color> ink: root.battery.charging ? Theme.success
+            : root.battery.percent < 0 ? Theme.text-secondary
+            : root.battery.percent <= 10 ? Theme.danger
+            : root.battery.percent <= 20 ? Theme.warning : Theme.text-secondary;
+        property <string> description: root.battery.percent < 0
+            ? (root.battery.charging ? @tr("Battery charging") : @tr("Battery level unavailable"))
+            : (root.battery.charging ? @tr("Battery charging ({0}%)", root.battery.percent)
+                                     : @tr("Battery ({0}%)", root.battery.percent));
+        accessible-role: text;
+        accessible-label: self.description;
+        Tooltip { text: @markdown("\{parent.description}"); }
+        if root.battery.charging: Path {
+            x: 0px;
+            y: (parent.height - self.height) / 2;
+            width: 10px;
+            height: 16px;
+            commands: "M 7 0 L 0 9 H 4 L 3 16 L 10 6 H 6 Z";
+            fill: parent.ink;
+        }
+        Rectangle {
+            x: parent.width - 30px;
+            width: 26px;
+            height: 16px;
+            border-radius: 4px;
+            border-width: 2px;
+            border-color: parent.ink;
+            if root.battery.percent > 0: Rectangle {
+                x: 4px;
+                width: max(2px, 18px * root.battery.percent / 100);
+                height: 8px;
+                border-radius: 1px;
+                background: parent.border-color;
+            }
+            if root.battery.percent < 0: Text {
+                text: "?";
+                font-size: 11px;
+                color: Theme.text-secondary;
+            }
+        }
+        Rectangle {
+            x: parent.width - 3px;
+            width: 3px;
+            height: 6px;
+            border-radius: 1px;
+            background: parent.ink;
+        }
+    }
+    Text { text: root.clock; font-size: Theme.font-subtitle; color: Theme.text-secondary; vertical-alignment: center; }
+}
 
 component BarItem inherits Rectangle {
     in property <string> text;
@@ -103,6 +160,7 @@ export component BigPictureShell inherits FocusScope {
     in property <int> bar-item;
     in property <int> unread;
     in property <string> clock;
+    in property <BigPictureBattery> battery;
     in property <bool> offline;
     in property <string> activity;
     in property <[PadHint]> hints;
@@ -156,7 +214,7 @@ export component BigPictureShell inherits FocusScope {
             BarItem { text: @tr("Notifications"); has-icon: true; icon: @image-url("../icons/bell.svg"); badge: root.unread; focused: root.bar-focused && root.bar-item == 5; clicked => { root.bar-clicked(5); } }
             BarItem { text: @tr("Settings"); has-icon: true; icon: @image-url("../icons/settings.svg"); focused: root.bar-focused && root.bar-item == 6; clicked => { root.bar-clicked(6); } }
             BarItem { text: @tr("Power"); has-icon: true; icon: @image-url("../icons/power.svg"); focused: root.bar-focused && root.bar-item == 7; clicked => { root.bar-clicked(7); } }
-            Text { text: root.clock; font-size: Theme.font-subtitle; color: Theme.text-secondary; vertical-alignment: center; }
+            BigPictureStatus { clock: root.clock; battery: root.battery; }
         }
         if root.offline: Text {
             text: @tr("Showing downloaded games: RomM can't be reached");

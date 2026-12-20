@@ -1371,6 +1371,22 @@ msgid "Not used"
 msgstr ""
 
 #: crates/romp-app/ui/big_picture/big_picture.slint
+msgid "Battery charging"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture.slint
+msgid "Battery level unavailable"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture.slint
+msgid "Battery charging ({0}%)"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture.slint
+msgid "Battery ({0}%)"
+msgstr ""
+
+#: crates/romp-app/ui/big_picture/big_picture.slint
 msgid "Home"
 msgstr ""
 
