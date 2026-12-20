@@ -1,29 +1,36 @@
-//! Consoles that store one folder per title inside the game's private storage.
+//! In-game saves made up of several files inside a game’s private storage.
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy)]
 pub struct Layout {
     pub folder: &'static str,
-    titles: &'static str,
+    // None for a dedicated save folder without per-title subdirectories.
+    titles: Option<&'static str>,
     user_only: bool,
 }
 
+pub const SCUMMVM: Layout = Layout {
+    folder: "scummvm",
+    titles: None,
+    user_only: false,
+};
 pub const VITA: Layout = Layout {
     folder: "vita3k",
-    titles: "ux0/user/00/savedata",
+    titles: Some("ux0/user/00/savedata"),
     user_only: false,
 };
 // 00050000 holds application saves. System accounts, installed titles, DLC,
 // updates, and the per-title meta folder never travel with a Wii U save.
 pub const CEMU: Layout = Layout {
     folder: "Cemu",
-    titles: "mlc01/usr/save/00050000",
+    titles: Some("mlc01/usr/save/00050000"),
     user_only: true,
 };
 
 pub fn layout(core: &str) -> Option<Layout> {
     match core {
+        "scummvm" => Some(SCUMMVM),
         "vita3k" => Some(VITA),
         "cemu" => Some(CEMU),
         _ => None,
@@ -42,8 +49,11 @@ impl Layout {
         {
             return false;
         }
+        let Some(titles) = self.titles else {
+            return true;
+        };
         let Some((id, file)) = name
-            .strip_prefix(self.titles)
+            .strip_prefix(titles)
             .and_then(|s| s.strip_prefix('/'))
             .and_then(|s| s.split_once('/'))
         else {
@@ -53,7 +63,14 @@ impl Layout {
     }
 
     fn title_folders(self, root: &Path) -> Vec<PathBuf> {
-        std::fs::read_dir(root.join(self.titles))
+        let Some(titles) = self.titles else {
+            return if root.symlink_metadata().is_ok_and(|m| m.is_dir()) {
+                vec![root.to_owned()]
+            } else {
+                Vec::new()
+            };
+        };
+        std::fs::read_dir(root.join(titles))
             .into_iter()
             .flatten()
             .flatten()

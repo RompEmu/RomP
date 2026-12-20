@@ -233,6 +233,7 @@ const ARMSX2_CARD: &str = "pcsx2/memcards/Mcd001.ps2";
 const DOS_SAVE: &str = ".pure.zip";
 const AZAHAR_SAVE: &str = "azahar-saves.zip";
 const VITA_SAVE: &str = "vita3k-saves.zip";
+const SCUMMVM_SAVE: &str = "scummvm-saves.zip";
 const CEMU_SAVE: &str = "cemu-saves.zip";
 // Both PS2 emulators write the same memory card format, so a card follows the game between them.
 const PS2_CARD_EMULATOR: &str = "pcsx2";
@@ -330,6 +331,7 @@ pub fn in_game_save(core_id: &str, dir: &Path, rom: Option<&Path>) -> (String, S
         }
         // Azahar keeps each game's saves as folders; RomP syncs them as one zip it packs.
         "azahar" => (AZAHAR_SAVE.into(), core_id.into()),
+        "scummvm" => (SCUMMVM_SAVE.into(), core_id.into()),
         "cemu" => (CEMU_SAVE.into(), core_id.into()),
         // Vita3K too, under ux0/user/00/savedata.
         "vita3k" => (VITA_SAVE.into(), core_id.into()),
@@ -1039,13 +1041,18 @@ pub fn games_with_saves(server_saves: &Path) -> Vec<i64> {
                 .is_ok_and(|zip| zip.is_some())
             || dir.join(VITA_SAVE).exists()
             || dir.join(CEMU_SAVE).exists()
-            || [crate::title_saves::VITA, crate::title_saves::CEMU]
-                .into_iter()
-                .any(|layout| {
-                    layout
-                        .pack(&dir.join(layout.folder))
-                        .is_ok_and(|zip| zip.is_some())
-                })
+            || dir.join(SCUMMVM_SAVE).exists()
+            || [
+                crate::title_saves::VITA,
+                crate::title_saves::CEMU,
+                crate::title_saves::SCUMMVM,
+            ]
+            .into_iter()
+            .any(|layout| {
+                layout
+                    .pack(&dir.join(layout.folder))
+                    .is_ok_and(|zip| zip.is_some())
+            })
             || has_states(dir)
             || crate::cores::all_cores().any(|core| has_states(&dir.join(core.id)))
     };
@@ -2261,6 +2268,45 @@ mod tests {
             .pack(&from.path().join("vita3k"))
             .unwrap()
             .unwrap()
+    }
+
+    #[test]
+    fn scummvm_syncs_all_slots_and_leaves_romp_files_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let (save_file, save_emulator) = in_game_save("scummvm", dir.path(), None);
+        let game = GameSaves {
+            save_file,
+            save_emulator,
+            emulator: "scummvm".into(),
+            title: "Atlantis".into(),
+            platform_slug: "scummvm".into(),
+            ..vita_game(dir.path())
+        };
+        assert_eq!(game.remote_sram_name(), "Atlantis.zip");
+        put(dir.path(), "screenshots/scene.png", b"picture");
+        assert!(local_md5(&game).is_none());
+        put(dir.path(), "scummvm/atlantis.s01", b"first");
+        put(dir.path(), "scummvm/atlantis.s02", b"second");
+        let archive = read_save(&game).unwrap();
+        assert_eq!(
+            crate::title_saves::SCUMMVM
+                .read_zip(&archive)
+                .unwrap()
+                .len(),
+            2
+        );
+        put(dir.path(), "scummvm/atlantis.s03", b"newer");
+        install_download(&game, &archive).unwrap();
+        assert!(!dir.path().join("scummvm/atlantis.s03").exists());
+        assert_eq!(
+            std::fs::read(dir.path().join("scummvm/atlantis.s02")).unwrap(),
+            b"second"
+        );
+        assert_eq!(
+            std::fs::read(dir.path().join("screenshots/scene.png")).unwrap(),
+            b"picture"
+        );
+        assert_eq!(local_md5(&game), Some(content_hash(&archive)));
     }
 
     #[test]

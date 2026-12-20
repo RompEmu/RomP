@@ -207,7 +207,16 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
     sandbox::create_core_cache_dirs(&args.core, &args.system_dir)
         .context("creating the core's cache folder")?;
     let system_dir = sandbox::core_system_dir(&args.core, &args.system_dir);
-    lr::set_core_dirs(Some(&system_dir), Some(&args.save_dir));
+    // ScummVM writes engine-specific slot names directly into the save
+    // directory. Keep them separate from RomP backups, screenshots and states.
+    let core_saves = if args.core.file_stem() == Some("scummvm_libretro".as_ref()) {
+        let dir = args.save_dir.join("scummvm");
+        std::fs::create_dir_all(&dir)?;
+        dir
+    } else {
+        args.save_dir.clone()
+    };
+    lr::set_core_dirs(Some(&system_dir), Some(&core_saves));
 
     let vulkan_library = args.vulkan.then(hw_vulkan::library_path);
     let mut vulkan = None;
