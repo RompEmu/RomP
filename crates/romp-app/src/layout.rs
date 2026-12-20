@@ -99,6 +99,23 @@ fn is_extra(p: &Path, platform: &str) -> bool {
 
 pub fn launch_target(rom: &RomDetail, files: &[(PathBuf, u64)]) -> Option<Launch> {
     let depth = |p: &PathBuf| p.components().count();
+    // The core detects the game from a data file's parent. Never turn its
+    // tracks into a playlist or launch a disc instead of an explicit hook.
+    if rom.platform_slug == "scummvm" {
+        return files
+            .iter()
+            .filter(|(p, _)| !is_hidden(p))
+            .min_by_key(|(p, size)| {
+                (
+                    ext(p) != "scummvm",
+                    is_extra(p, "scummvm"),
+                    depth(p),
+                    std::cmp::Reverse(*size),
+                    p,
+                )
+            })
+            .map(|(p, _)| Launch::File(p.clone()));
+    }
     if rom.platform_slug == crate::rpcs3::PLATFORM {
         let eboot = files
             .iter()
@@ -256,7 +273,12 @@ fn is_track(p: &Path, files: &[PlannedFile]) -> bool {
 pub fn file_choices(rom: &RomDetail, files: &[PlannedFile]) -> Vec<PathBuf> {
     // RomM counts only the files at the top of a game's folder as multiple, so a game with
     // translations or hacks in sub-folders is still worth looking through.
-    if files.len() < 2 || rom.platform_slug == crate::rpcs3::PLATFORM {
+    if files.len() < 2
+        || matches!(
+            rom.platform_slug.as_str(),
+            crate::rpcs3::PLATFORM | "scummvm"
+        )
+    {
         return Vec::new();
     }
     let sized: Vec<(PathBuf, u64)> = files
@@ -472,6 +494,24 @@ mod tests {
 
     fn rels(r: &RomDetail) -> Vec<PathBuf> {
         plan(r).unwrap().into_iter().map(|p| p.rel_path).collect()
+    }
+
+    #[test]
+    fn scummvm_folders_download_as_one_game_and_prefer_a_launcher() {
+        let mut game = rom(true, vec![]);
+        game.platform_slug = "scummvm".into();
+        let data = planned("Atlantis", &["ATLANTIS.000", "ATLANTIS.001", "monster.sof"]);
+        assert!(file_choices(&game, &data).is_empty());
+        let mut files = vec![("readme.txt".into(), 80), ("game/ATLANTIS.000".into(), 12)];
+        assert_eq!(
+            launch_target(&game, &files),
+            Some(Launch::File("game/ATLANTIS.000".into()))
+        );
+        files.push(("game/play.scummvm".into(), 1));
+        assert_eq!(
+            launch_target(&game, &files),
+            Some(Launch::File("game/play.scummvm".into()))
+        );
     }
 
     fn choices(files: Vec<RomFile>) -> Vec<PathBuf> {
