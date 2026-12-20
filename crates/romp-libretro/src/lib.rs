@@ -846,6 +846,11 @@ pub fn update_core_option(key: &str, value: &str) {
     });
 }
 
+/// Consume the pending notification without discarding the options themselves.
+pub fn take_core_option_update() -> bool {
+    with_core_options(|st| std::mem::take(&mut st.dirty))
+}
+
 pub fn clear_core_options() {
     with_core_options(|st| {
         st.defs.clear();
@@ -970,6 +975,14 @@ unsafe fn parse_variables(vars: *const sys::retro_variable) -> Vec<CoreOptionDef
 
 unsafe extern "C" fn env_trampoline(cmd: c_uint, data: *mut c_void) -> bool {
     match cmd {
+        sys::RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE => {
+            if data.is_null() {
+                return false;
+            }
+            // Both video (bit 0) and audio (bit 1) are enabled during normal play.
+            unsafe { *data.cast::<i32>() = 3 };
+            true
+        }
         sys::RETRO_ENVIRONMENT_GET_CAN_DUPE => {
             if data.is_null() {
                 return false;
@@ -988,7 +1001,7 @@ unsafe extern "C" fn env_trampoline(cmd: c_uint, data: *mut c_void) -> bool {
             if data.is_null() {
                 return false;
             }
-            let dirty = with_core_options(|st| std::mem::replace(&mut st.dirty, false));
+            let dirty = take_core_option_update();
             unsafe { *(data as *mut bool) = dirty };
             true
         }
@@ -1688,6 +1701,20 @@ mod tests {
     fn option_value(key: &str) -> Option<String> {
         let found = core_option_values().into_iter().find(|(k, _)| k == key);
         found.map(|(_, value)| value)
+    }
+
+    #[test]
+    fn acknowledging_startup_options_preserves_later_notifications() {
+        let _serial = CORE_OPTIONS_IN_TESTS.lock().unwrap();
+        clear_core_options();
+        store_core_option_defs(vec![option("speed", "1")]);
+        assert!(take_core_option_update());
+        assert!(!take_core_option_update());
+        assert_eq!(option_value("speed").as_deref(), Some("1"));
+        update_core_option("speed", "2");
+        assert!(take_core_option_update());
+        assert_eq!(option_value("speed").as_deref(), Some("2"));
+        clear_core_options();
     }
 
     #[test]

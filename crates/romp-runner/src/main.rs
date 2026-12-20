@@ -295,7 +295,15 @@ fn run(args: &Args, frontend: &mut Frontend, link: &Link) -> anyhow::Result<()> 
             lr::with_frontend_installed(frontend, || unsafe { reset() });
         }
     }
-    for port in 0..4 {
+    // ScummVM reads its initial values on load. A spurious update on the first
+    // retro_run asks for the screen dimensions before the screen exists.
+    let ports = if sys.library_name == "ScummVM" {
+        lr::take_core_option_update();
+        1
+    } else {
+        4
+    };
+    for port in 0..ports {
         core.set_controller_port_device(port, lr::RETRO_DEVICE_JOYPAD, frontend);
     }
     let (memory_data, memory_size) = core.memory_functions();
