@@ -4,6 +4,10 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- Play ScummVM adventure games from folders, ZIP or 7z archives with a mouse, keyboard or controller. RomP installs the core and its system files, supports automatic game detection and `.scummvm` launchers, and syncs in-game saves with RomM.
+
 ## [0.25.0] - 2026-12-20
 
 ### Added
