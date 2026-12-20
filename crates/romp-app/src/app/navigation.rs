@@ -20,6 +20,30 @@ const DPAD: u16 = 1 << UP | 1 << DOWN | 1 << LEFT | 1 << RIGHT;
 
 impl Controller {
     pub(super) fn start_navigation(&self) {
+        // Leave focus with the screen underneath, including the sign-in form.
+        if let Some(ui) = self.ui() {
+            use slint::winit_030::{winit::event::WindowEvent, EventResult, WinitWindowAccessor};
+            let weak = ui.as_weak();
+            let mut skipped = None;
+            ui.window().on_winit_window_event(move |_, event| {
+                if let WindowEvent::KeyboardInput { event, .. } = event {
+                    if skipped == Some(event.physical_key) {
+                        if !event.state.is_pressed() {
+                            skipped = None;
+                        }
+                        return EventResult::PreventDefault;
+                    }
+                    if let Some(ui) = weak.upgrade().filter(|ui| ui.get_big_picture_intro()) {
+                        if event.state.is_pressed() && !event.repeat {
+                            skipped = Some(event.physical_key);
+                            ui.set_big_picture_intro(false);
+                        }
+                        return EventResult::PreventDefault;
+                    }
+                }
+                EventResult::Propagate
+            });
+        }
         let timer = Timer::default();
         timer.start(TimerMode::Repeated, Duration::from_millis(16), || {
             with_controller(|c| c.nav_tick());
@@ -47,6 +71,17 @@ impl Controller {
         let guide = inputs.iter().any(|p| p.opens_power);
         let guide_pressed = guide && !self.big_picture_state.borrow().guide_held;
         self.big_picture_state.borrow_mut().guide_held = guide;
+        if let Some(ui) = self.ui().filter(|ui| ui.get_big_picture_intro()) {
+            // Consume the skip press here so it can't launch the selected game.
+            let pressed = self
+                .nav_repeat
+                .borrow_mut()
+                .update(buttons, 0, Instant::now());
+            if pressed != 0 || guide_pressed {
+                ui.set_big_picture_intro(false);
+            }
+            return;
+        }
         if guide_pressed && self.big_picture.get() {
             self.big_picture_guide();
         }
@@ -136,6 +171,7 @@ impl Controller {
     pub(super) fn mouse_back(&self, window: slint::winit_030::winit::window::WindowId) {
         let Some(ui) = self.ui() else { return };
         if crate::mouse::window_id(ui.window()) != Some(window)
+            || ui.get_big_picture_intro()
             || ui.get_quit_waiting()
             || ui.get_dialog_open()
             || ui.get_remap_open()
