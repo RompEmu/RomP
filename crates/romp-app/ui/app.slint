@@ -2610,8 +2610,8 @@ component SettingsPage inherits FocusScope {
                             }
                             SettingRow {
                                 divider: true;
-                                label: @tr("Mouse speed");
-                                detail: @tr("{}% when a game captures the mouse", round(root.mouse-speed));
+                                label: @tr("Captured mouse speed");
+                                detail: @tr("{}% · Only while an emulator captures the mouse", round(root.mouse-speed));
                                 Slider {
                                     width: 200px;
                                     minimum: 10;

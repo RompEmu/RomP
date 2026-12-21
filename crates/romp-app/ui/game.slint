@@ -412,7 +412,7 @@ component GameMenu inherits Rectangle {
                 step(d) => { root.step-disc(d); }
             }
             if root.mouse-mode: Stepper {
-                label: @tr("Mouse speed");
+                label: @tr("Captured mouse speed");
                 value: root.mouse-speed + "%";
                 focused: root.focused-item == root.mouse-row;
                 step(d) => { root.step-mouse-speed(d); }

@@ -536,11 +536,11 @@ msgid "Game volume"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
-msgid "Mouse speed"
+msgid "Captured mouse speed"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
-msgid "{}% when a game captures the mouse"
+msgid "{}% · Only while an emulator captures the mouse"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
