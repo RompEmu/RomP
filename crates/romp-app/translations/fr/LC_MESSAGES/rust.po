@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
 "Report-Msgid-Bugs-To: \n"
-"PO-Revision-Date: 2026-12-19 19:05\n"
+"PO-Revision-Date: 2026-12-21 12:22\n"
 "Last-Translator: \n"
 "Language-Team: French\n"
 "Language: fr_FR\n"
@@ -566,7 +566,7 @@ msgstr "Intégré"
 msgid "Controller"
 msgstr "Manette"
 
-#: crates/romp-app/src/app/settings.rs
+#: crates/romp-app/src/app/settings.rs crates/romp-app/src/controllers.rs
 msgid "Game menu"
 msgstr "Menu de jeu"
 
@@ -1611,6 +1611,14 @@ msgid "Fire 3"
 msgstr ""
 
 #: crates/romp-app/src/controllers.rs
+msgid "Fine cursor control"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "ScummVM menu"
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
 msgid "Button 1"
 msgstr ""
 
@@ -1720,6 +1728,10 @@ msgstr ""
 
 #: crates/romp-app/src/controllers.rs
 msgid "Each handheld has its own controls. Press Start in the game to see its layout."
+msgstr ""
+
+#: crates/romp-app/src/controllers.rs
+msgid "Move the pointer with the D-pad or left stick. Use L and R to click, and hold R2 for fine movement. The right stick sends arrow keys."
 msgstr ""
 
 #: crates/romp-app/src/controllers.rs

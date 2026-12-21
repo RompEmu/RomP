@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
-"PO-Revision-Date: 2026-12-20 10:07\n"
+"PO-Revision-Date: 2026-12-21 12:22\n"
 "Last-Translator: \n"
 "Language-Team: Spanish\n"
 "Language: es_ES\n"
@@ -528,6 +528,14 @@ msgstr ""
 #: crates/romp-app/ui/app.slint
 msgid "Game volume"
 msgstr "Volumen del juego"
+
+#: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
+msgid "Captured mouse speed"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "{}% · Only while an emulator captures the mouse"
+msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "Interface size"
