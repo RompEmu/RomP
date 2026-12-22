@@ -191,8 +191,7 @@ struct Controller {
     pad_hints: RefCell<Vec<navigation::Hint>>,
     nav_timer: RefCell<Option<Timer>>,
     restore_view: RefCell<Option<LastView>>,
-    /// A game a link asked for, until RomP can show it.
-    linked_game: Cell<Option<i64>>,
+    linked_game: Cell<Option<links::LinkedGame>>,
     pending_top: Cell<Option<(i64, Instant)>>,
     update_dismissed: Cell<bool>,
     update_install: Option<crate::self_update::Install>,
@@ -995,6 +994,8 @@ impl Controller {
 
     fn sign_out(&self) {
         self.close_installs();
+        // Its id means another game on another server.
+        self.linked_game.set(None);
         self.clear_conflict();
         self.stop_sync();
         self.set_offline(false);

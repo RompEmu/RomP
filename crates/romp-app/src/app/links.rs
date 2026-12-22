@@ -1,5 +1,6 @@
 //! `romm://play/<game id>` links, such as RomM's "Play on this device" button.
-use super::Controller;
+use super::{Controller, SCREEN_GAME, SCREEN_LIBRARY, SCREEN_SETTINGS};
+use slint::ComponentHandle;
 
 /// The game a link names. Any website can open a link, so it only ever carries an id.
 fn game_in(link: &str) -> Option<i64> {
@@ -14,6 +15,14 @@ fn game_in(link: &str) -> Option<i64> {
     id.parse().ok().filter(|&id| id > 0)
 }
 
+/// A game a link asked for, until RomP can show it.
+#[derive(Clone, Copy)]
+pub(super) struct LinkedGame {
+    id: i64,
+    /// Whether to sync once more, as the sync under way may have started before the game was added.
+    sync_again: bool,
+}
+
 impl Controller {
     /// Shows the page of the game a link names, leaving Play to the player.
     pub(super) fn open_romm_link(&self, link: &str) {
@@ -21,36 +30,78 @@ impl Controller {
             tracing::warn!("ignoring a link RomP doesn't know");
             return;
         };
-        self.linked_game.set(Some(id));
+        self.linked_game.set(Some(LinkedGame {
+            id,
+            sync_again: false,
+        }));
         self.show_linked_game();
     }
 
     /// Shows the linked game once RomP is signed in and has it in the library.
     pub(super) fn show_linked_game(&self) {
-        if self.client.borrow().is_none() {
+        if !self.shows_library() {
             return;
         }
-        let Some(id) = self.linked_game.get() else {
+        let Some(LinkedGame { id, .. }) = self.linked_game.get() else {
             return;
         };
         if self.shared.store.lock().unwrap().game(id).is_some() {
             self.linked_game.set(None);
-            self.open_game(id);
+            self.open_linked_page(id);
         } else {
             // It may be newer than the last sync, which shows it when it finishes.
+            let sync_again = self.ui().is_some_and(|ui| ui.get_syncing());
+            self.linked_game.set(Some(LinkedGame { id, sync_again }));
             self.sync();
         }
     }
 
     /// Gives up on a linked game the library still doesn't have after a sync.
     pub(super) fn settle_linked_game(&self) {
-        let Some(id) = self.linked_game.take() else {
+        if !self.shows_library() {
+            return;
+        }
+        let Some(LinkedGame { id, sync_again }) = self.linked_game.take() else {
             return;
         };
         if self.shared.store.lock().unwrap().game(id).is_some() {
-            self.open_game(id);
+            self.open_linked_page(id);
+        } else if sync_again {
+            self.linked_game.set(Some(LinkedGame {
+                id,
+                sync_again: false,
+            }));
+            self.sync();
         } else {
             tracing::warn!(id, "a link names a game that isn't in the library");
+        }
+    }
+
+    /// Whether RomP is past signing in. A device the server signed out keeps its client while
+    /// it asks to pair again, so having one isn't enough.
+    fn shows_library(&self) -> bool {
+        self.client.borrow().is_some()
+            && self.ui().is_some_and(|ui| {
+                matches!(
+                    ui.get_screen(),
+                    SCREEN_LIBRARY | SCREEN_GAME | SCREEN_SETTINGS
+                )
+            })
+    }
+
+    /// Opens the page from wherever the player is. An open dialog can act on the current game,
+    /// so it can't stay open over another one.
+    fn open_linked_page(&self, id: i64) {
+        self.close_dialog();
+        self.close_settings();
+        self.open_game(id);
+        let Some(ui) = self.ui() else { return };
+        // The library window can be closed while a game keeps RomP running.
+        if self.running.borrow().is_some() {
+            let _ = ui.show();
+        }
+        if ui.window().is_minimized() {
+            ui.window().set_minimized(false);
         }
     }
 }
