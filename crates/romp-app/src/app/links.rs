@@ -1,8 +1,8 @@
-//! `romm://play/<game id>` links, such as RomM's "Play on this device" button.
+//! `romm://play/<game id>` links, such as those from RomM's "Play on this device" button.
 use super::{Controller, SCREEN_GAME, SCREEN_LIBRARY, SCREEN_SETTINGS};
 use slint::ComponentHandle;
 
-/// The game a link names. Any website can open a link, so it only ever carries an id.
+/// The game a link names. Any website can open a link, so RomP reads only an id from it.
 fn game_in(link: &str) -> Option<i64> {
     let url = url::Url::parse(link).ok()?;
     if url.scheme() != "romm" || url.host_str() != Some("play") {
@@ -15,7 +15,7 @@ fn game_in(link: &str) -> Option<i64> {
     id.parse().ok().filter(|&id| id > 0)
 }
 
-/// A game a link asked for, until RomP can show it.
+/// The game a link asked for, kept until RomP can show it.
 #[derive(Clone, Copy)]
 pub(super) struct LinkedGame {
     id: i64,
@@ -49,14 +49,14 @@ impl Controller {
             self.linked_game.set(None);
             self.open_linked_page(id);
         } else {
-            // It may be newer than the last sync, which shows it when it finishes.
+            // The game may be newer than the last sync. `settle_linked_game` runs after this one.
             let sync_again = self.ui().is_some_and(|ui| ui.get_syncing());
             self.linked_game.set(Some(LinkedGame { id, sync_again }));
             self.sync();
         }
     }
 
-    /// Gives up on a linked game the library still doesn't have after a sync.
+    /// After a sync, shows the linked game, or gives up on it if the library still doesn't have it.
     pub(super) fn settle_linked_game(&self) {
         if !self.shows_library() {
             return;
