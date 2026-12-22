@@ -4,6 +4,7 @@ mod collections;
 mod game;
 mod history;
 mod installs;
+mod links;
 mod navigation;
 mod notifications;
 mod patches;
@@ -190,6 +191,8 @@ struct Controller {
     pad_hints: RefCell<Vec<navigation::Hint>>,
     nav_timer: RefCell<Option<Timer>>,
     restore_view: RefCell<Option<LastView>>,
+    /// A game a link asked for, until RomP can show it.
+    linked_game: Cell<Option<i64>>,
     pending_top: Cell<Option<(i64, Instant)>>,
     update_dismissed: Cell<bool>,
     update_install: Option<crate::self_update::Install>,
@@ -222,7 +225,8 @@ fn open_store() -> rusqlite::Result<Store> {
 }
 
 /// Runs RomP until it quits, returning the updated RomP to start when it quit to update.
-pub fn run() -> anyhow::Result<Option<std::path::PathBuf>> {
+/// `link` is a `romm://` link it was started with.
+pub fn run(link: Option<&str>) -> anyhow::Result<Option<std::path::PathBuf>> {
     crate::vulkan::start_probe();
     let sign_ins = SignIns::new(WithFileFallback::new(
         Keychain,
@@ -337,6 +341,7 @@ pub fn run() -> anyhow::Result<Option<std::path::PathBuf>> {
         pad_hints: RefCell::default(),
         nav_timer: RefCell::new(None),
         restore_view: RefCell::new(last_view),
+        linked_game: Cell::new(None),
         pending_top: Cell::new(None),
         update_dismissed: Cell::new(false),
         update_install: crate::self_update::here(),
@@ -358,8 +363,12 @@ pub fn run() -> anyhow::Result<Option<std::path::PathBuf>> {
             })
             .collect::<Vec<_>>(),
     )));
+    crate::dock::route_links(|link| on_ui(move |c| c.open_romm_link(&link)));
     controller.start_navigation();
     controller.start();
+    if let Some(link) = link {
+        controller.open_romm_link(link);
+    }
     crate::scale::set_factor(prefs.scale_factor());
     if let Some(p) = placement {
         p.apply(ui.window());
@@ -811,6 +820,7 @@ impl Controller {
         }
         self.show_whats_new_if_due();
         self.sync();
+        self.show_linked_game();
         self.shared.rt.spawn(async move {
             let me = client.me().await;
             on_ui(move |c| c.signed_in(me));
@@ -1365,6 +1375,7 @@ impl Controller {
         if let Some(id) = self.current_game_id() {
             self.refresh_status_controls(id);
         }
+        self.settle_linked_game();
     }
 }
 
