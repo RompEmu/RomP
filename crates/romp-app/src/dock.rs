@@ -26,14 +26,25 @@ pub fn terminate_reply(quits: bool) -> usize {
     usize::from(quits)
 }
 
+/// The class of winit's app delegate, for adding the methods winit leaves out.
+#[cfg(target_os = "macos")]
+fn delegate_class() -> Option<&'static objc2::runtime::AnyClass> {
+    use objc2::runtime::AnyObject;
+    use objc2::{msg_send, MainThreadMarker};
+    use objc2_app_kit::NSApplication;
+
+    let app = NSApplication::sharedApplication(MainThreadMarker::new()?);
+    let delegate: *mut AnyObject = unsafe { msg_send![&app, delegate] };
+    Some(unsafe { delegate.as_ref() }?.class())
+}
+
 /// Asks `ask` before Quit from the app menu or Cmd+Q ends RomP, as winit lets AppKit end the
 /// process at once, before RomP can wait for saves or keep its window's place. `ask` says
 /// whether RomP may quit now.
 #[cfg(target_os = "macos")]
 pub fn route_quit(ask: fn() -> bool) {
-    use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
-    use objc2::{msg_send, sel, MainThreadMarker};
-    use objc2_app_kit::NSApplication;
+    use objc2::runtime::{AnyObject, Imp, Sel};
+    use objc2::sel;
     use std::sync::OnceLock;
 
     static ASK: OnceLock<fn() -> bool> = OnceLock::new();
@@ -42,18 +53,12 @@ pub fn route_quit(ask: fn() -> bool) {
         terminate_reply(ASK.get().is_none_or(|ask| ask()))
     }
 
-    let Some(mtm) = MainThreadMarker::new() else {
-        return;
-    };
-    let app = NSApplication::sharedApplication(mtm);
-    let delegate: *mut AnyObject = unsafe { msg_send![&app, delegate] };
-    let Some(delegate) = (unsafe { delegate.as_ref() }) else {
+    let Some(class) = delegate_class() else {
         return;
     };
     if ASK.set(ask).is_err() {
         return;
     }
-    let class: *const AnyClass = delegate.class();
     let imp: Imp = unsafe {
         std::mem::transmute::<extern "C-unwind" fn(*mut AnyObject, Sel, *mut AnyObject) -> usize, Imp>(
             should_terminate,
@@ -61,7 +66,7 @@ pub fn route_quit(ask: fn() -> bool) {
     };
     unsafe {
         objc2::ffi::class_addMethod(
-            class.cast_mut(),
+            std::ptr::from_ref(class).cast_mut(),
             sel!(applicationShouldTerminate:),
             imp,
             c"Q@:@".as_ptr(),
@@ -76,9 +81,8 @@ pub fn route_quit(_: fn() -> bool) {}
 /// another with the link as an argument, and winit doesn't pass them on.
 #[cfg(target_os = "macos")]
 pub fn route_links(open: fn(String)) {
-    use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
-    use objc2::{msg_send, sel, MainThreadMarker};
-    use objc2_app_kit::NSApplication;
+    use objc2::runtime::{AnyObject, Imp, Sel};
+    use objc2::sel;
     use objc2_foundation::{NSArray, NSURL};
     use std::sync::OnceLock;
 
@@ -98,18 +102,12 @@ pub fn route_links(open: fn(String)) {
         }
     }
 
-    let Some(mtm) = MainThreadMarker::new() else {
-        return;
-    };
-    let app = NSApplication::sharedApplication(mtm);
-    let delegate: *mut AnyObject = unsafe { msg_send![&app, delegate] };
-    let Some(delegate) = (unsafe { delegate.as_ref() }) else {
+    let Some(class) = delegate_class() else {
         return;
     };
     if OPEN.set(open).is_err() {
         return;
     }
-    let class: *const AnyClass = delegate.class();
     let imp: Imp = unsafe {
         std::mem::transmute::<
             extern "C-unwind" fn(*mut AnyObject, Sel, *mut AnyObject, *mut NSArray<NSURL>),
@@ -118,7 +116,7 @@ pub fn route_links(open: fn(String)) {
     };
     unsafe {
         objc2::ffi::class_addMethod(
-            class.cast_mut(),
+            std::ptr::from_ref(class).cast_mut(),
             sel!(application:openURLs:),
             imp,
             c"v@:@@".as_ptr(),
