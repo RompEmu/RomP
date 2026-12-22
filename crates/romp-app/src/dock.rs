@@ -72,6 +72,63 @@ pub fn route_quit(ask: fn() -> bool) {
 #[cfg(not(target_os = "macos"))]
 pub fn route_quit(_: fn() -> bool) {}
 
+/// Hands `romm://` links to `open`. macOS sends them to the running app instead of starting
+/// another with the link as an argument, and winit doesn't pass them on.
+#[cfg(target_os = "macos")]
+pub fn route_links(open: fn(String)) {
+    use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
+    use objc2::{msg_send, sel, MainThreadMarker};
+    use objc2_app_kit::NSApplication;
+    use objc2_foundation::{NSArray, NSURL};
+    use std::sync::OnceLock;
+
+    static OPEN: OnceLock<fn(String)> = OnceLock::new();
+
+    extern "C-unwind" fn open_urls(
+        _: *mut AnyObject,
+        _: Sel,
+        _: *mut AnyObject,
+        urls: *mut NSArray<NSURL>,
+    ) {
+        let (Some(open), Some(urls)) = (OPEN.get(), unsafe { urls.as_ref() }) else {
+            return;
+        };
+        for link in urls.iter().filter_map(|url| url.absoluteString()) {
+            open(link.to_string());
+        }
+    }
+
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let app = NSApplication::sharedApplication(mtm);
+    let delegate: *mut AnyObject = unsafe { msg_send![&app, delegate] };
+    let Some(delegate) = (unsafe { delegate.as_ref() }) else {
+        return;
+    };
+    if OPEN.set(open).is_err() {
+        return;
+    }
+    let class: *const AnyClass = delegate.class();
+    let imp: Imp = unsafe {
+        std::mem::transmute::<
+            extern "C-unwind" fn(*mut AnyObject, Sel, *mut AnyObject, *mut NSArray<NSURL>),
+            Imp,
+        >(open_urls)
+    };
+    unsafe {
+        objc2::ffi::class_addMethod(
+            class.cast_mut(),
+            sel!(application:openURLs:),
+            imp,
+            c"v@:@@".as_ptr(),
+        );
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn route_links(_: fn(String)) {}
+
 #[cfg(test)]
 mod tests {
     #[test]
