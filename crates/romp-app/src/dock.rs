@@ -26,16 +26,31 @@ pub fn terminate_reply(quits: bool) -> usize {
     usize::from(quits)
 }
 
-/// The class of winit's app delegate, for adding the methods winit leaves out.
+/// Adds a method to the class of winit's app delegate, which lacks the ones RomP needs.
+///
+/// # Safety
+///
+/// `imp` must have the signature that `types`, its Objective-C type encoding, describes.
 #[cfg(target_os = "macos")]
-fn delegate_class() -> Option<&'static objc2::runtime::AnyClass> {
-    use objc2::runtime::AnyObject;
+unsafe fn add_delegate_method(
+    name: objc2::runtime::Sel,
+    imp: objc2::runtime::Imp,
+    types: &std::ffi::CStr,
+) {
+    use objc2::runtime::{AnyClass, AnyObject};
     use objc2::{msg_send, MainThreadMarker};
     use objc2_app_kit::NSApplication;
 
-    let app = NSApplication::sharedApplication(MainThreadMarker::new()?);
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let app = NSApplication::sharedApplication(mtm);
     let delegate: *mut AnyObject = unsafe { msg_send![&app, delegate] };
-    Some(unsafe { delegate.as_ref() }?.class())
+    let Some(delegate) = (unsafe { delegate.as_ref() }) else {
+        return;
+    };
+    let class: *const AnyClass = delegate.class();
+    unsafe { objc2::ffi::class_addMethod(class.cast_mut(), name, imp, types.as_ptr()) };
 }
 
 /// Asks `ask` before Quit from the app menu or Cmd+Q ends RomP, as winit lets AppKit end the
@@ -53,9 +68,6 @@ pub fn route_quit(ask: fn() -> bool) {
         terminate_reply(ASK.get().is_none_or(|ask| ask()))
     }
 
-    let Some(class) = delegate_class() else {
-        return;
-    };
     if ASK.set(ask).is_err() {
         return;
     }
@@ -64,14 +76,7 @@ pub fn route_quit(ask: fn() -> bool) {
             should_terminate,
         )
     };
-    unsafe {
-        objc2::ffi::class_addMethod(
-            std::ptr::from_ref(class).cast_mut(),
-            sel!(applicationShouldTerminate:),
-            imp,
-            c"Q@:@".as_ptr(),
-        );
-    }
+    unsafe { add_delegate_method(sel!(applicationShouldTerminate:), imp, c"Q@:@") };
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -102,9 +107,6 @@ pub fn route_links(open: fn(String)) {
         }
     }
 
-    let Some(class) = delegate_class() else {
-        return;
-    };
     if OPEN.set(open).is_err() {
         return;
     }
@@ -114,14 +116,7 @@ pub fn route_links(open: fn(String)) {
             Imp,
         >(open_urls)
     };
-    unsafe {
-        objc2::ffi::class_addMethod(
-            std::ptr::from_ref(class).cast_mut(),
-            sel!(application:openURLs:),
-            imp,
-            c"v@:@@".as_ptr(),
-        );
-    }
+    unsafe { add_delegate_method(sel!(application:openURLs:), imp, c"v@:@@") };
 }
 
 #[cfg(not(target_os = "macos"))]
