@@ -19,8 +19,11 @@ export default defineConfig({
         { icon: 'github', label: 'GitHub', href: 'https://github.com/RompEmu/RomP' },
       ],
       sidebar: [
-        { label: 'Getting started', items: ['getting-started/install', 'getting-started/connect', 'getting-started/play'] },
-        { label: 'Guides', items: ['guides/controller', 'guides/firmware'] },
+        { label: 'Getting started', items: [
+          'getting-started/what-is-romp', 'getting-started/requirements', 'getting-started/install',
+          'getting-started/connect', 'getting-started/play',
+        ] },
+        { label: 'Guides', items: ['guides/controller', 'guides/firmware', 'guides/local-library', 'guides/offline'] },
         {
           label: 'Systems',
           items: [
@@ -41,7 +44,7 @@ export default defineConfig({
           ],
         },
         { label: 'Reference', items: ['reference/controls'] },
-        { label: 'Understanding RomP', items: ['understanding/saves'] },
+        { label: 'Understanding RomP', items: ['understanding/downloads', 'understanding/saves', 'understanding/privacy'] },
         { label: 'Troubleshooting', items: ['troubleshooting/launch'] },
       ],
       customCss: ['./src/styles/site.css'],
