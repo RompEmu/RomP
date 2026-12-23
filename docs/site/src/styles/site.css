@@ -1,0 +1,29 @@
+@import '@fontsource-variable/inter/index.css';
+
+:root {
+  --sl-font: 'Inter Variable', sans-serif;
+  --sl-color-bg: #111215;
+  --sl-color-bg-nav: #18191d;
+  --sl-color-accent-low: #49290f;
+  --sl-color-accent: #ed801b;
+  --sl-color-accent-high: #ffba79;
+  --sl-color-text-accent: #ff9b3d;
+}
+
+:root[data-theme='light'] {
+  --sl-color-bg: #fff;
+  --sl-color-bg-nav: #faf9f7;
+  --sl-color-accent-low: #ffe4c7;
+  --sl-color-accent: #a64400;
+  --sl-color-accent-high: #732b00;
+  --sl-color-text-accent: #a64400;
+}
+
+.site-title {
+  color: var(--sl-color-white);
+  letter-spacing: -0.04em;
+}
+
+h1, h2, h3 {
+  letter-spacing: -0.035em;
+}

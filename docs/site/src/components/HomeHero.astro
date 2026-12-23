@@ -1,0 +1,49 @@
+---
+import { Image } from 'astro:assets';
+import library from '../../../screenshots/library.png';
+const base = import.meta.env.BASE_URL;
+---
+<div class="intro">
+  <div>
+    <h1 id="_top">Play your first<br />game in <span>RomP</span></h1>
+    <p>Connect to your RomM library, pick a game and start playing on your Mac, Windows or Linux computer.</p>
+    <div class="actions">
+      <a href={base + 'getting-started/install/'}>Install RomP</a>
+      <a href={base + 'getting-started/connect/'}>Connect to RomM</a>
+    </div>
+  </div>
+  <Image src={library} alt="The Amiga library in RomP, with games sorted by last played" loading="eager" width={1200} />
+</div>
+
+<style>
+  .intro {
+    display: grid;
+    align-items: center;
+    gap: 2rem;
+    padding-block: clamp(2rem, 6vw, 5rem) 2rem;
+  }
+  @media (min-width: 52rem) {
+    .intro { grid-template-columns: 1fr 1.15fr; }
+  }
+  h1 { font-size: clamp(2.6rem, 5vw, 4.2rem); line-height: 1.05; }
+  span { color: var(--sl-color-text-accent); }
+  p { max-width: 40ch; margin-block: 1.3rem 1.7rem; font-size: 1.1rem; }
+  img {
+    width: 100%;
+    height: auto;
+    border-radius: 0.8rem;
+    box-shadow: 0 1rem 3rem #ad560c22, 0 0 0 1px var(--sl-color-hairline);
+  }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  a {
+    padding: 0.7rem 1rem;
+    font-weight: 650;
+    font-size: 0.95rem;
+    border-radius: 0.6rem;
+    box-shadow: inset 0 0 0 1px var(--sl-color-gray-4);
+    text-decoration: none;
+    color: var(--sl-color-white);
+  }
+  a:first-child { background: #ff9b3d; color: #201409; box-shadow: none; }
+  a:hover { text-decoration: underline; }
+</style>
