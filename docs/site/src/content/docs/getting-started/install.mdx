@@ -1,0 +1,34 @@
+---
+title: Install RomP
+description: Get RomP for macOS, Windows or Linux.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+You'll need a [RomM](https://romm.app/) server running version 5.0 or later. Before you start, sign in to RomM in your browser and check that you can see your games.
+
+Open the [latest RomP release](https://github.com/RompEmu/RomP/releases/latest) and find **Assets** near the bottom of the page.
+
+<Tabs syncKey="os">
+  <TabItem label="macOS">
+    On a Mac with Apple silicon and macOS 11 or later, download the signed macOS ZIP. Open the ZIP, drag **RomP** into **Applications** and open it.
+
+    If you use Homebrew, you can install RomP with this command instead.
+
+    ```sh
+    brew install --cask rompemu/tap/romp
+    ```
+  </TabItem>
+  <TabItem label="Windows">
+    On a 64-bit Intel or AMD PC, download the Windows ZIP. Right-click it and choose **Extract All**. Open the new folder and run **romp.exe**.
+
+    Keep the folder together. RomP needs the other files in it to run games.
+  </TabItem>
+  <TabItem label="Linux">
+    On a 64-bit Intel or AMD PC, download the AppImage. Open its properties in your file manager, allow it to run as a program and open it.
+
+    To install RomP with your package manager, choose the `.deb` for Debian or Ubuntu, or the `.rpm` for Fedora or openSUSE.
+  </TabItem>
+</Tabs>
+
+Once RomP opens, [connect it to your RomM server](../connect/).
