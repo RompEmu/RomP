@@ -48,6 +48,11 @@ jobs:
             package: rpm-opensuse
             cores: linux/x86_64
             library: so
+          - name: Linux Flatpak
+            os: ubuntu-latest
+            package: flatpak
+            cores: linux/x86_64
+            library: so
           - name: Windows
             os: windows-latest
             cores: windows/x86_64

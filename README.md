@@ -29,7 +29,7 @@ Get the [latest release](https://github.com/RompEmu/RomP/releases/latest), or th
 
 - **macOS:** download the release, or install it with [Homebrew](https://brew.sh): `brew install --cask rompemu/tap/romp`. Releases are signed and notarized by Apple. Nightly builds aren't: the first time, right-click RomP and choose Open.
 - **Windows:** download and unzip the release. Builds aren't signed yet: the first time, choose More info, then Run anyway.
-- **Linux:** pick the AppImage, or the .deb (Debian, Ubuntu) or .rpm (Fedora, openSUSE) to install it with the system's other software.
+- **Linux:** pick the AppImage, or the .deb (Debian, Ubuntu), .rpm (Fedora, openSUSE) or .flatpak to install it with the system's other software.
 
 ## Getting started
 

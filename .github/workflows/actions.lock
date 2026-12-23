@@ -7,6 +7,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'dtolnay/rust-toolchain@master'
+        - 'flatpak/flatpak-github-actions@v6.8'
         - 'swatinem/rust-cache@v2.9.3'
     '.github/workflows/ci.yml':
         - 'actions/checkout@v7.0.1'
@@ -54,6 +55,11 @@ dependencies:
         commit: 'sha1-df2a88e9fe4098bad09cb42c3dec7187f15861fc'
         owner_id: 1940490
         repo_id: 260749683
+    'flatpak/flatpak-github-actions@v6.8':
+        ref: 'v6.8'
+        commit: 'sha1-79327416609af08178ad73b352877e51450790b3'
+        owner_id: 19473042
+        repo_id: 211923252
     'swatinem/rust-cache@v2.9.3':
         ref: 'v2.9.3'
         commit: 'sha1-d1527c8f67ef9af357290475d4af4b0fab8f12e0'
