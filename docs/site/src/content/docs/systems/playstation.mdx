@@ -1,0 +1,35 @@
+---
+title: PlayStation
+description: Match your BIOS to the disc, change emulators and keep your memory card.
+---
+
+import Screenshot from '../../../components/Screenshot.astro';
+import settings from '../../../../../screenshots/settings-consoles.png';
+
+## Match the BIOS to the game
+
+Use a `.chd` disc or a `.cue` file with all its tracks. If you have a BIN and a CUE, keep the names exactly as they are. The CUE lists the tracks by name.
+
+Add the [BIOS](../../guides/firmware/) for the game's region under PlayStation (`psx`) in RomM.
+
+| Disc region | BIOS |
+| --- | --- |
+| Japan | `scph5500.bin` |
+| North America | `scph5501.bin` |
+| Europe | `scph5502.bin` |
+
+If only imported games fail, check whether you have the BIOS for their region too.
+
+## Switch emulators
+
+RomP starts with [Beetle PSX HW](https://docs.libretro.com/library/beetle_psx_hw/). If a game has trouble with it, try SwanStation.
+
+Save to the memory card inside the game and quit. Open **Settings**, choose **Consoles** and find **PlayStation**. Set **Emulator core** to **SwanStation**. Start the game and load your save from its menu.
+
+<Screenshot src={settings} alt="The PlayStation section of Consoles settings with SwanStation selected as the emulator" />
+
+The two emulators share your memory card. Each has its own save states. If you only have a state, switch back to the original emulator and load it first so you can save to the card.
+
+## Change discs
+
+Keep each disc in the same game in RomM. Include the disc number in each name, for example `Racer (Disc 1).chd` and `Racer (Disc 2).chd`. When the game asks for the next disc, choose it in the game menu.
