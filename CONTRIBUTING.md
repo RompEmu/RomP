@@ -8,6 +8,10 @@ Thanks for wanting to help. This page covers reporting problems, building RomP, 
 
 Security problems go through a [private report](https://github.com/RompEmu/RomP/security/advisories/new), so they can be fixed before they're public. Problems that also happen in RomM's own web pages belong with [RomM](https://github.com/rommapp/romm/issues).
 
+## User guide
+
+See [Working on the RomP user guide](docs/site/README.md) to preview the site, add a page or include a screenshot.
+
 ## Building
 
 Requires [rustup](https://rustup.rs) and CMake.
