@@ -1,0 +1,40 @@
+---
+const topics = [
+  ['Getting started', ['Install RomP', 'getting-started/install'], ['Connect to RomM', 'getting-started/connect'], ['Play your first game', 'getting-started/play']],
+  ['Guides', ['Set up a controller', 'guides/controller'], ['Play a Wii U game', 'systems/wii-u'], ['Play a ScummVM game', 'systems/scummvm']],
+  ['Systems and controls', ['Supported systems', 'systems'], ['Keyboard controls', 'reference/controls'], ['How saves sync', 'understanding/saves']],
+] as const;
+---
+<nav class="not-content" aria-label="Browse the guide">
+  {topics.map(([title, ...links]) => (
+    <section>
+      <h2>{title}</h2>
+      {links.map(([label, path]) => <a href={import.meta.env.BASE_URL + path + '/'}>{label}</a>)}
+    </section>
+  ))}
+</nav>
+<aside class="not-content">
+  <strong>Having trouble?</strong>
+  <a href={import.meta.env.BASE_URL + 'troubleshooting/launch/'}>A game won't start</a>
+  <a href={import.meta.env.BASE_URL + 'guides/firmware/'}>Add BIOS or firmware files</a>
+</aside>
+<style>
+  nav, aside {
+    display: grid;
+    gap: 1.5rem;
+    padding-block: 2rem;
+    border-top: 1px solid var(--sl-color-gray-5);
+  }
+  @media (min-width: 46rem) {
+    nav, aside { grid-template-columns: repeat(3, 1fr); }
+  }
+  h2 { font-size: 1.3rem; margin-bottom: 0.6rem; }
+  a {
+    display: block;
+    padding-block: 0.32rem;
+    color: var(--sl-color-text-accent);
+    text-decoration: none;
+  }
+  a:hover { text-decoration: underline; }
+  aside { align-items: center; }
+</style>
