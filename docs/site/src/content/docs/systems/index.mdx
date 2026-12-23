@@ -1,0 +1,25 @@
+---
+title: Supported systems
+description: Find the emulator RomP uses for each console, computer or arcade game.
+tableOfContents: false
+---
+
+import Directory from '../../../components/Directory.astro';
+
+Choose a system to check game formats, controls and [firmware files](../guides/firmware/). You can also search by emulator or by the platform name RomM uses.
+
+The last column shows whether you need firmware. **Automatic** means RomP downloads the system files for you on first play.
+
+<Directory />
+
+## Emulator choices
+
+Under **Consoles** in **Settings**, look for **Emulator core** to choose between emulators for the same system. If you own PICO-8, set **Emulator** under **PICO-8** to **PICO-8** to open games in your copy.
+
+Most emulators run as [libretro](https://www.libretro.com) cores. xemu and RPCS3 run as separate apps. RomP provides its own builds of ARMSX2 and FAKE-08 and its own build of Vita3K for Apple silicon.
+
+## Graphics
+
+Dolphin, PPSSPP, Flycast, Beetle PSX HW, SwanStation, Mupen64Plus-Next and the PS2 emulators use Vulkan when available. On macOS, RomP includes MoltenVK for this.
+
+If Vulkan fails, RomP can restart the game with OpenGL. For these emulators except ARMSX2, you can also choose OpenGL under **Graphics** in the console settings.

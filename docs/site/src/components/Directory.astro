@@ -1,0 +1,132 @@
+---
+import { Image } from 'astro:assets';
+import { systems } from '../systems';
+import credits from '../../../../crates/romp-app/ui/controllers/credits.tsv?raw';
+
+const files = import.meta.glob<{ default: ImageMetadata }>(
+  '../../../../crates/romp-app/ui/controllers/*.{jpg,png,svg}', { eager: true }
+);
+const photos = new Map(Object.entries(files).map(([path, file]) => [
+  path.split('/').pop()!.split('.')[0], file.default,
+]));
+const sources = credits.normalize('NFKD').replace(/\p{M}/gu, '').replaceAll(' \u00b7 ', ', ')
+  .trim().split('\n').slice(1).map(row => row.split('\t'));
+---
+
+<div class="not-content directory">
+  <div class="filters" hidden>
+    <label>Find a system
+      <input type="search" placeholder="Try PS2, Game Boy or Dolphin" />
+    </label>
+    <label>Firmware
+      <select>
+        <option value="">All systems</option>
+        <option>Required</option>
+        <option>Some games</option>
+        <option>Optional</option>
+        <option>Automatic</option>
+        <option>None</option>
+      </select>
+    </label>
+  </div>
+  <div role="status"></div>
+  {Object.entries(systems).map(([family, rows]) => (
+    <section>
+      <h2>{family}</h2>
+      {rows.map(({ name, emulator, guide, artwork, firmware, platforms }) => (
+        <a href={guide} data-firmware={firmware} data-search={[family, name, emulator, platforms].join(' ')}>
+          <div class="photo">
+            <Image src={photos.get(artwork)!} width={148} alt="" />
+          </div>
+          <div><strong>{name}</strong><span>{emulator}</span></div>
+          <span class="firmware"><span class="prefix">Firmware </span>{firmware}</span>
+        </a>
+      ))}
+    </section>
+  ))}
+</div>
+<details data-pagefind-ignore>
+  <summary>Controller photo credits</summary>
+  <p>RomP uses resized and cropped photos. Each photo keeps its original license.</p>
+  <ul>
+    {sources.map(([title, author, source, license]) => (
+      <li><a href={source}>{title}</a> by <a href={license}>{author}</a></li>
+    ))}
+  </ul>
+</details>
+
+<script>
+  const directory = document.querySelector<HTMLElement>('.directory')!;
+  const input = directory.querySelector('input')!;
+  const firmware = directory.querySelector('select')!;
+  const status = directory.querySelector('[role=status]')!;
+  const normalize = (text: string) => text.normalize('NFD').toLowerCase().replace(/[^a-z0-9 ]/g, '');
+
+  function filter() {
+    const words = normalize(input.value).split(/\s+/).filter(Boolean);
+    let count = 0;
+    for (const section of directory.querySelectorAll('section')) {
+      for (const link of section.querySelectorAll('a')) {
+        const name = ' ' + normalize(link.dataset.search!);
+        link.hidden = !words.every(word => name.includes(' ' + word)) ||
+          (firmware.value !== '' && firmware.value !== link.dataset.firmware);
+        if (!link.hidden) count++;
+      }
+      section.hidden = !section.querySelector('a:not([hidden])');
+    }
+    status.textContent = !count ? 'No matches. Try a different name or choose All systems.'
+      : input.value || firmware.value ? count + (count === 1 ? ' match' : ' matches') : '';
+  }
+  directory.querySelector<HTMLElement>('.filters')!.hidden = false;
+  input.addEventListener('input', filter);
+  firmware.addEventListener('change', filter);
+  filter();
+</script>
+
+<style>
+  .directory [hidden] { display: none; }
+  .filters {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 1rem;
+    margin-block: 1.5rem 1rem;
+  }
+  label, .firmware, [role=status] { font-size: 0.875rem; }
+  input, select {
+    display: block;
+    font: inherit;
+    width: 100%;
+    height: 2.8rem;
+    margin-top: 0.25rem;
+    padding-inline: 0.75rem;
+    background: var(--sl-color-bg-nav);
+    color: var(--sl-color-white);
+    border: 1px solid var(--sl-color-gray-4);
+    border-radius: 0.5rem;
+  }
+  h2 { font-size: 1.4rem; margin-block: 2rem 0.75rem; }
+  section a {
+    display: grid;
+    grid-template-columns: 4.5rem 1fr auto;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem 0.5rem;
+    border-top: 1px solid var(--sl-color-gray-5);
+    color: var(--sl-color-gray-2);
+    text-decoration: none;
+  }
+  section a:is(:hover, :focus-visible) { background: var(--sl-color-bg-nav); }
+  strong { display: block; color: var(--sl-color-white); }
+  a:is(:hover, :focus-visible) strong { color: var(--sl-color-text-accent); text-decoration: underline; }
+  span { font-size: 0.92rem; }
+  [data-firmware="Required"] .firmware { color: var(--sl-color-text-accent); }
+  .photo { background: white; border-radius: 0.45rem; padding: 0.2rem; }
+  img { object-fit: contain; width: 100%; height: 2.9rem; }
+  .prefix { display: none; }
+  @media (max-width: 32rem) {
+    .filters { grid-template-columns: 1fr; gap: 0.5rem; }
+    section a { grid-template-columns: 3.75rem 1fr; gap: 0 0.75rem; }
+    .photo { grid-row: span 2; }
+    .prefix { display: inline; }
+  }
+</style>

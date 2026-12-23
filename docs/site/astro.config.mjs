@@ -4,6 +4,8 @@ import starlight from '@astrojs/starlight';
 
 export default defineConfig({
   site: 'https://rompemu.github.io',
+  devToolbar: { enabled: false },
+  vite: { server: { fs: { allow: ['.', '../screenshots', '../../crates/romp-app/ui/controllers'] } } },
   base: '/RomP',
   trailingSlash: 'always',
   markdown: { processor: unified({ smartypants: false }) },
@@ -18,8 +20,27 @@ export default defineConfig({
       ],
       sidebar: [
         { label: 'Getting started', items: ['getting-started/install', 'getting-started/connect', 'getting-started/play'] },
-        { label: 'Guides', items: ['guides/controller', 'guides/firmware', 'systems/scummvm', 'systems/wii-u'] },
-        { label: 'Reference', items: ['systems', 'reference/controls'] },
+        { label: 'Guides', items: ['guides/controller', 'guides/firmware'] },
+        {
+          label: 'Systems',
+          items: [
+            'systems',
+            { label: 'Nintendo', collapsed: true, items: [
+              'systems/nintendo', 'systems/game-boy', 'systems/nintendo-ds', 'systems/gamecube', 'systems/wii-u',
+            ] },
+            { label: 'Sony', collapsed: true, items: [
+              'systems/playstation', 'systems/playstation-2', 'systems/playstation-3', 'systems/playstation-portable',
+            ] },
+            'systems/xbox', 'systems/sega', 'systems/atari', 'systems/nec', 'systems/arcade',
+            { label: 'Computers and adventure games', collapsed: true, items: [
+              'systems/computers', 'systems/amiga', 'systems/dos', 'systems/scummvm',
+            ] },
+            { label: 'Other systems', collapsed: true, items: [
+              'systems/classic', 'systems/handhelds', 'systems/fantasy',
+            ] },
+          ],
+        },
+        { label: 'Reference', items: ['reference/controls'] },
         { label: 'Understanding RomP', items: ['understanding/saves'] },
         { label: 'Troubleshooting', items: ['troubleshooting/launch'] },
       ],

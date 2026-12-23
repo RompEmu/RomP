@@ -124,9 +124,9 @@ The [questions page](https://rompemu.github.io/faq/) has short answers about wha
 
 RomP downloads the emulator for each system the first time you play one of its games. Where a system has more than one emulator, choose the one it runs on under **Emulator core** in the Consoles part of Settings.
 
-[See every supported system and its emulator](docs/site/src/content/docs/systems/index.md). Some systems need [BIOS or firmware files](docs/site/src/content/docs/guides/firmware.md) from your RomM server.
+[See every supported system and its emulator](https://rompemu.github.io/systems/). Some systems need [BIOS or firmware files](docs/site/src/content/docs/guides/firmware.md) from your RomM server.
 
-For help with game files and controls, see the [ScummVM guide](docs/site/src/content/docs/systems/scummvm.md) or the [Wii U guide](docs/site/src/content/docs/systems/wii-u.md).
+The [system guides](docs/site/src/content/docs/systems/) cover game formats, controllers and settings for each system.
 
 ## Controls
 

@@ -15,7 +15,9 @@ Keep `.fds` disks under `fds` in RomM. Add `disksys.rom` to the [firmware for th
 
 ## Super Nintendo and Super Famicom
 
-[Snes9x](https://docs.libretro.com/library/snes9x/) opens `.sfc` and `.smc` games. For a game like *Mario Paint*, choose **SNES Mouse** for the first port in the game menu. For **Super Scope** games, use the second port and aim with your mouse.
+[Snes9x](https://docs.libretro.com/library/snes9x/) opens `.sfc` and `.smc` games. Standard cartridges need no BIOS. Special releases for Satellaview and the Sufami Turbo can need `BS-X.bin` or `STBIOS.bin`.
+
+For a game like *Mario Paint*, choose **SNES Mouse** for the first port in the game menu. For **Super Scope** games, use the second port and aim with your mouse.
 
 If A and B feel backwards on a non-Nintendo pad, open **Settings**, choose **Players** and turn on **Match button labels on Nintendo systems**.
 
