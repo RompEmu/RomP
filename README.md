@@ -124,101 +124,9 @@ The [questions page](https://rompemu.github.io/faq/) has short answers about wha
 
 RomP downloads the emulator for each system the first time you play one of its games. Where a system has more than one emulator, choose the one it runs on under **Emulator core** in the Consoles part of Settings.
 
-<details>
-<summary>Every system and the emulator that runs it</summary>
+[See every supported system and its emulator](docs/site/src/content/docs/systems/index.md). Some systems need [BIOS or firmware files](docs/site/src/content/docs/guides/firmware.md) from your RomM server.
 
-| System | Emulator |
-|---|---|
-| Arcade, including Neo Geo and CPS 1–3 | FinalBurn Neo |
-| Amstrad CPC | Caprice32 |
-| Atari 2600 | Stella |
-| Atari 5200 | a5200 |
-| Atari 7800 | ProSystem |
-| Atari 8-bit computers and XEGS | Atari800 |
-| Atari Jaguar and Jaguar CD | Virtual Jaguar |
-| Atari Lynx | Beetle Lynx |
-| Atari ST | Hatari |
-| Bandai WonderSwan and WonderSwan Color | Beetle WonderSwan |
-| ColecoVision | Gearcoleco |
-| Commodore 64 | VICE x64sc |
-| Commodore 128 | VICE x128 |
-| Commodore VIC-20 | VICE xvic |
-| Commodore Plus/4 and 16 | VICE xplus4 |
-| Commodore Amiga, Amiga CD32 and CDTV | PUAE |
-| DOS | DOSBox Pure |
-| Fairchild Channel F | FreeChaF |
-| Intellivision | FreeIntv |
-| Magnavox Odyssey 2 and Philips Videopac | O2EM |
-| Mega Duck / Cougar Boy | SameDuck |
-| MSX, MSX2 and MSX2+ | blueMSX |
-| NEC PC Engine / TurboGrafx-16 | Beetle PCE Fast |
-| NEC PC Engine CD / TurboGrafx-CD | Beetle PCE |
-| NEC SuperGrafx | Beetle SuperGrafx |
-| NEC PC-FX | Beetle PC-FX |
-| Nintendo Entertainment System, Famicom and Famicom Disk System | Nestopia UE |
-| Super Nintendo and Super Famicom | Snes9x |
-| Nintendo 64 | Mupen64Plus-Next |
-| Game Boy, Game Boy Color and Game Boy Advance | mGBA |
-| Nintendo DS | melonDS DS |
-| Nintendo 3DS | Azahar |
-| Nintendo GameCube and Wii | Dolphin |
-| Nintendo Wii U | [Cemu](https://docs.libretro.com/library/cemu/) |
-| Nintendo Virtual Boy | Beetle VB |
-| Nintendo Game & Watch | Game & Watch |
-| Nintendo Pokémon Mini | PokeMini |
-| Philips CD-i | SAME CDi |
-| 3DO | Opera |
-| ScummVM adventure games | [ScummVM](https://docs.libretro.com/library/scummvm/) |
-| Sega Master System, Genesis / Mega Drive, Game Gear, Sega CD and SG-1000 | Genesis Plus GX |
-| Sega 32X | PicoDrive |
-| Sega Saturn | Beetle Saturn |
-| Sega Dreamcast, NAOMI and Atomiswave | Flycast |
-| SNK Neo Geo CD | NeoCD |
-| SNK Neo Geo Pocket and Pocket Color | Beetle NeoPop |
-| Sony PlayStation | Beetle PSX HW, or SwanStation |
-| Sony PlayStation 2 | PCSX2 on Windows and Linux, [ARMSX2](https://github.com/RompEmu/ARMSX2) on macOS |
-| Sony PlayStation 3 | RPCS3 |
-| Sony PSP | PPSSPP |
-| Sony PlayStation Vita | Vita3K, [our build](https://github.com/RompEmu/vita3k-libretro) on macOS |
-| PICO-8 | [FAKE-08](https://github.com/RompEmu/fake-08), or your own copy of PICO-8 |
-| TIC-80 | TIC-80 |
-| Vectrex | Vecx |
-| Watara Supervision | Potator |
-| Microsoft Xbox | xemu |
-| ZX Spectrum | Fuse |
-
-</details>
-
-All emulators except xemu and RPCS3 are [libretro](https://www.libretro.com) cores. If you own PICO-8, you can set **Emulator** to PICO-8 under **PICO-8** in the Consoles part of Settings, and PICO-8 games start in it as its own program. ARMSX2 and FAKE-08 aren't built by libretro, so RomP downloads them from RompEmu's own forks, which build them for each platform. Dolphin, PPSSPP, Flycast, Beetle PSX HW, SwanStation, Mupen64Plus-Next and the PS2 emulators draw through Vulkan when the computer has a working Vulkan driver, and through OpenGL otherwise. Each of them except ARMSX2 can be set to OpenGL instead under **Graphics** in the Consoles part of Settings, and RomP makes that switch itself, and starts the game again, when an emulator's Vulkan graphics stop working. On macOS, Vulkan comes from the bundled [MoltenVK](https://github.com/KhronosGroup/MoltenVK). Some systems need BIOS files, which RomP takes from your RomM server's firmware. PS3 games need the PS3 system software (`PS3UPDAT.PUP`) in RomM's PS3 firmware, and play from a game folder or an ISO, or a zip or 7z of one.
-
-### ScummVM
-
-Use the `scummvm` platform in RomM. Keep each game's data files together in one folder, ZIP or 7z archive, including any speech and music files. RomP installs the ScummVM core and its system files on first launch.
-
-ScummVM can usually identify the game automatically. To specify a game, put one plain text file ending in `.scummvm` beside its data files. For example, `Atlantis.scummvm` containing `scumm:atlantis` starts *Indiana Jones and the Fate of Atlantis*.
-
-Click in the window to use the mouse. **F12** releases it and opens RomP's menu. On a controller, move the pointer with the D-pad or left stick, click with L or R, and hold R2 for finer control. Select opens the virtual keyboard.
-
-Save inside the game. RomP syncs the game's save slots together as a ZIP with RomM. The core doesn't support save states or automatic resume.
-
-### Wii U
-
-Use the `wiiu` platform in RomM. A single `.wua` is the simplest format. Cemu also accepts `.wud`, `.wux`, `.iso`, `.rpx`, `.elf` and `title.tmd`. For a folder game, keep the whole title together in a ZIP or 7z archive so the executable can find its content.
-
-For discs in ZIP or 7z archives, turn on **Keep unpacked discs** in Settings to skip extraction on later launches. The unpacked copy takes up extra space alongside the archive.
-
-Encrypted discs need your own disc keys. You can use either of these layouts in RomM, then rescan the library.
-
-- **Platform keys** go in `bios/wiiu/keys.txt`, one 32-digit hexadecimal key per line. You can also keep this file in `system/Cemu/` under RomP's data folder.
-- **Per-game keys** go beside the image in the same game folder or archive. For `Racer.wux` or `Racer.wud`, RomP prefers `Racer.key` and also accepts `game.key`. A key can contain 16 binary bytes or 32 hexadecimal digits.
-
-When Cemu reports a missing disc key, RomP checks RomM for a matching key and updated firmware while online. It adds new keys to the local list and keeps your existing entries. Choose **Retry** to start the game again. If you added a key inside an archive, download the updated archive first.
-
-Games that need shared fonts look in `system/Cemu/resources/sharedFonts/`.
-
-Press **− and the right stick** together to cycle through TV, GamePad, side by side, stacked and picture in picture. Click or drag on the GamePad screen to touch it. Choose extra controllers for ports 2–4 in the game menu. Settings → Consoles → Wii U controls the GamePad position and resolution. macOS uses Vulkan through MoltenVK. Linux and Windows can also use OpenGL.
-
-Save inside the game. RomP syncs the game's user and shared saves as one ZIP, leaving system files, updates and DLC on this computer. Cemu doesn't support save states or automatic resume.
+For help with game files and controls, see the [ScummVM guide](docs/site/src/content/docs/systems/scummvm.md) or the [Wii U guide](docs/site/src/content/docs/systems/wii-u.md).
 
 ## Controls
 
@@ -226,7 +134,7 @@ Save inside the game. RomP syncs the game's user and shared saves as one ZIP, le
 - Change players or remap any key or button in the Players part of Settings. Buttons can also be set separately for each console.
 - The Guide button, or Select and Start together, opens the game menu. The Shortcuts part of Settings can change that to two or three buttons held together, such as L3 + R3, which keeps Guide free for Steam.
 - In Amiga, DOS, C64 and ZX Spectrum games the keyboard types into the game and F12 opens the menu. Click in the game to use your mouse; F12 releases it.
-- Adjust **Captured mouse speed** in **Settings → General** or in the game menu, even in full screen. The setting is shared by all games that capture the mouse. Set it to 100% for the original speed.
+- Adjust **Captured mouse speed** under **General** in **Settings** or in the game menu, even in full screen. The setting is shared by all games that capture the mouse. Set it to 100% for the original speed.
 - Accessories such as the SNES Mouse, Super Scope, Zapper or GunCon are chosen per port in the game menu. A light gun aims where you point and fires with the left button; the right button reloads.
 
 Default keyboard layout:
