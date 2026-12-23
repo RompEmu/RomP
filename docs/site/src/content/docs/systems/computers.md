@@ -1,5 +1,5 @@
 ---
-title: Home computers
+title: 8-bit computers
 description: Choose disk and tape images, enter commands and find the virtual keyboard.
 ---
 

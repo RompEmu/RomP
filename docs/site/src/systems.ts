@@ -37,8 +37,8 @@ export const systems = {
     system('PSP', 'PPSSPP', 'psp', 'Automatic', 'playstation-portable/#psp', 'psp'),
     system('PS Vita', 'Vita3K', 'psvita', 'Required', 'playstation-portable/#ps-vita', 'psvita'),
   ],
-  Microsoft: [
-    system('Xbox', 'xemu', 'xbox', 'Required', 'xbox/', 'xbox'),
+  Xbox: [
+    system('Microsoft Xbox', 'xemu', 'xbox', 'Required', 'xbox/', 'xbox'),
   ],
   Sega: [
     system('Mega Drive and Genesis', 'Genesis Plus GX', 'genesis', 'Optional', 'sega/#mega-drive-and-genesis', 'genesis'),
@@ -69,7 +69,7 @@ export const systems = {
     system('PC Engine CD and TurboGrafx-CD', 'Beetle PCE', 'turbografx-cd', 'Required', 'nec/#pc-engine-cd-and-turbografx-cd', 'avenue'),
     system('PC-FX', 'Beetle PC-FX', 'pc-fx', 'Required', 'nec/#pc-fx', 'pcfx'),
   ],
-  'Home computers': [
+  Computers: [
     system('Amiga', 'PUAE', 'amiga', 'Some games', 'amiga/#amiga', 'comp'),
     system('Amiga CD32', 'PUAE', 'amiga-cd32', 'Required', 'amiga/#cd32', 'cd32'),
     system('Commodore CDTV', 'PUAE', 'commodore-cdtv', 'Required', 'amiga/#cdtv', 'cd32'),
@@ -81,9 +81,8 @@ export const systems = {
     system('DOS', 'DOSBox Pure', 'dos', 'None', 'dos/', 'gravis'),
     system('MSX, MSX2 and MSX2+', 'blueMSX', 'msx msx2 msx2plus', 'Automatic', 'computers/#msx-msx2-and-msx2', 'genesis'),
     system('ZX Spectrum', 'Fuse', 'zxs', 'None', 'computers/#zx-spectrum', 'comp'),
-    system('ScummVM', 'ScummVM', 'scummvm', 'Automatic', 'scummvm/', 'psx'),
   ],
-  'Other consoles and handhelds': [
+  'Other systems': [
     system('ColecoVision', 'Gearcoleco', 'colecovision', 'Required', 'classic/#colecovision', 'coleco'),
     system('Intellivision', 'FreeIntv', 'intellivision', 'Required', 'classic/#intellivision', 'intv'),
     system('Odyssey 2 and Philips Videopac', 'O2EM', 'odyssey-2 videopac-g7400', 'Required', 'classic/#odyssey-2-and-videopac', 'odyssey'),
@@ -97,5 +96,6 @@ export const systems = {
     system('Watara Supervision', 'Potator', 'supervision', 'None', 'handhelds/#watara-supervision', 'supervision'),
     system('PICO-8', 'FAKE-08 or PICO-8', 'pico', 'None', 'fantasy/#pico-8', 'pico'),
     system('TIC-80', 'TIC-80', 'tic-80', 'None', 'fantasy/#tic-80', 'tic-80'),
+    system('ScummVM', 'ScummVM', 'scummvm', 'Automatic', 'scummvm/', 'psx'),
   ],
 };

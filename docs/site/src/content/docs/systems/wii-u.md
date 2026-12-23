@@ -1,5 +1,5 @@
 ---
-title: Play a Wii U game
+title: Wii U
 description: Set up a game for Cemu, use the GamePad screen and save your progress.
 ---
 

@@ -27,19 +27,23 @@ export default defineConfig({
         {
           label: 'Systems',
           items: [
-            'systems',
+            { label: 'All systems', slug: 'systems' },
             { label: 'Nintendo', collapsed: true, items: [
-              'systems/nintendo', 'systems/game-boy', 'systems/nintendo-ds', 'systems/gamecube', 'systems/wii-u',
+              'systems/nintendo', { label: 'Game Boy', slug: 'systems/game-boy' }, 'systems/nintendo-ds', 'systems/gamecube', 'systems/wii-u',
             ] },
             { label: 'Sony', collapsed: true, items: [
               'systems/playstation', 'systems/playstation-2', 'systems/playstation-3', 'systems/playstation-portable',
             ] },
-            'systems/xbox', 'systems/sega', 'systems/atari', 'systems/nec', 'systems/arcade',
-            { label: 'Computers and adventure games', collapsed: true, items: [
-              'systems/computers', 'systems/amiga', 'systems/dos', 'systems/scummvm',
+            'systems/xbox',
+            'systems/sega',
+            'systems/arcade',
+            'systems/atari',
+            'systems/nec',
+            { label: 'Computers', collapsed: true, items: [
+              'systems/amiga', 'systems/computers', 'systems/dos',
             ] },
             { label: 'Other systems', collapsed: true, items: [
-              'systems/classic', 'systems/handhelds', 'systems/fantasy',
+              'systems/classic', 'systems/handhelds', 'systems/fantasy', 'systems/scummvm',
             ] },
           ],
         },

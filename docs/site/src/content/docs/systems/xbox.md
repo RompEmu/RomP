@@ -1,6 +1,6 @@
 ---
-title: Original Xbox
-description: Prepare a disc for xemu and check the two files needed to start the Xbox.
+title: Xbox
+description: Prepare a disc for xemu and check the two files needed to start the original Xbox.
 ---
 
 ## Check the disc

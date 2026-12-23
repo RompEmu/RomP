@@ -1,5 +1,5 @@
 ---
-title: Play a ScummVM game
+title: ScummVM
 description: Keep the game files together, tell ScummVM which game to open and use the mouse or a controller.
 ---
 

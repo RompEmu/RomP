@@ -1,5 +1,5 @@
 ---
-title: NES, Super Nintendo and Nintendo 64
+title: NES, SNES and N64
 description: Use a Zapper or Super Scope, start a Famicom disk and find the N64 C buttons.
 ---
 

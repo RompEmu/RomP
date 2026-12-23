@@ -1,5 +1,5 @@
 ---
-title: WonderSwan, Neo Geo Pocket and other handhelds
+title: Other handhelds
 description: Rotate the WonderSwan display and identify uncommon handheld cartridges.
 ---
 

@@ -1,5 +1,5 @@
 ---
-title: Game Boy and other Nintendo handhelds
+title: Nintendo handhelds
 description: Choose the right Game Boy platform and find the controls for smaller Nintendo systems.
 ---
 

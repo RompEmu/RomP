@@ -1,5 +1,5 @@
 ---
-title: Atari consoles and computers
+title: Atari
 description: Find the console switches, keypad and firmware for Atari games.
 ---
 

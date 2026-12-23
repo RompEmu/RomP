@@ -1,5 +1,5 @@
 ---
-title: PC Engine, TurboGrafx and PC-FX
+title: NEC
 description: Use a six-button pad and choose the right system card for a CD game.
 ---
 

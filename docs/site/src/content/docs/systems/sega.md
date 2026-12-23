@@ -1,5 +1,5 @@
 ---
-title: Sega consoles and Game Gear
+title: Sega
 description: Choose a cartridge or disc format and match the BIOS to your region.
 ---
 
