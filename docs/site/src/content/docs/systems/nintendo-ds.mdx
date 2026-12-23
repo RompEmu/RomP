@@ -1,0 +1,25 @@
+---
+title: Nintendo DS and 3DS
+description: Use both screens, touch the lower screen and move your saves between computers.
+---
+
+import Screenshot from '../../../components/Screenshot.astro';
+import screens from '../../../../../screenshots/nintendo-ds.png';
+
+## Using the touch screen
+
+RomP opens two windows. Move the smaller window beside or below the main one, wherever you find it easiest to use. Click in the touch screen window to tap. Hold the mouse button and drag to draw a line.
+
+<Screenshot src={screens} alt="A Nintendo DS game with the main view above a separate touch screen showing the map" />
+
+## Nintendo DS
+
+For regular `.nds` games, [melonDS DS](https://github.com/JesseTG/melonds-ds) can start without extra firmware. If a puzzle asks you to close the lid, press the left stick.
+
+The emulator uses `.sav` files for in-game saves. If you're returning to a game you played in DeSmuME, RomP converts the old in-game save and keeps a backup. Old DeSmuME save states won't load in melonDS.
+
+## Nintendo 3DS
+
+RomP uses [Azahar](https://azahar-emu.org/) for both Nintendo 3DS and New Nintendo 3DS. Use a decrypted game, for example a `.3ds` or `.cci` file. RomP also handles `.cia` games.
+
+The lower screen is narrower than the upper one. Click inside the game picture to use the stylus. Save from the game's own menu before changing computers. RomP sends the game's save files to RomM together in one ZIP.
