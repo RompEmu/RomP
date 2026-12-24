@@ -7,7 +7,7 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 ### Added
 
 - Play ScummVM adventure games from folders, ZIP or 7z archives with a mouse, keyboard or controller. RomP installs the core and its system files, supports automatic game detection and `.scummvm` launchers, and syncs in-game saves with RomM.
-- Open a game's page from a `romm://play/<game id>` link on macOS.
+- Open a game's page from a `romm://play/<game id>` link on macOS and Linux. On Linux this needs the .deb or .rpm, or an AppImage added to your apps menu.
 - Adjust captured mouse speed from 10% to 300% in General settings or the in-game menu. The setting applies across systems in both windowed and full-screen play.
 
 ### Changed

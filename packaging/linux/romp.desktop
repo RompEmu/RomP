@@ -2,7 +2,8 @@
 Type=Application
 Name=RomP
 Comment=Play retro games from your RomM library
-Exec=romp
+Exec=romp %u
 Icon=romp
 Categories=Game;Emulator;
+MimeType=x-scheme-handler/romm;
 Terminal=false
