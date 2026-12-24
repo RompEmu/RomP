@@ -1,22 +1,22 @@
 ---
 title: A game won't start
-description: Find the error message and check the game files, firmware and graphics settings.
+description: Read the error details and check the game, emulator and firmware.
 ---
 
-If RomP shows **Show details**, open it. Look for a missing file name or a message about graphics. That can tell you what to check first.
+Choose **Show details** in the game window if it's available. If you see **The emulator stopped (code 1)**, the number alone won't tell you why. Look for a file name or an error just above it. [Copy the log](../logs/) before testing a different game.
 
 ## A file is missing
 
-If the message names a BIOS file, [check the firmware on your server](../../guides/firmware/). For a [Wii U disc](../../systems/wii-u/), check whether Cemu needs a disc key.
+If the message names a BIOS file, [check the firmware on your server](../../guides/firmware/). A [Wii U disc](../../systems/wii-u/) may need a disc key. If the error names `romp-runner` or a missing library, [check the installation](../emulator/).
 
-If just one game fails, try another game for the same system. If that works, check the first game's files in RomM. For example, a [ScummVM game](../../systems/scummvm/) needs all its data files together.
+If the game was on a network drive, check that you can still open the [shared library](../shared-library/).
 
-## The error mentions Vulkan
+## Only one game fails
 
-Open **Settings** and choose **Consoles**. Find the system you're playing. If **Graphics** offers **OpenGL**, choose it and try starting the game again.
+Try another game for the same console. If that works, check the first game's format against the [system guide](../../systems/). A CUE file needs the tracks it lists. A [ScummVM game](../../systems/scummvm/) needs the whole game folder.
 
-## Get help
+For **missing romset** errors, check the [arcade guide](../../systems/arcade/). If a Genesis game ending in `.md` gives **nothing to launch**, [update RomP](../../getting-started/install/). Older versions could mistake the cartridge for a text file.
 
-Before you open another game, open **About RomP** and choose **Copy the last game's log**. Check the log for private details before sharing it.
+## The game worked last time
 
-When you [report the problem](https://github.com/RompEmu/RomP/issues/new/choose), include the game name, the system, your RomP version and the error from the log.
+If RomP tries to pick up where you stopped, [try starting without automatic resume](../black-screen/#the-game-only-goes-black-when-it-resumes). If the error mentions Vulkan or you hear sound without a picture, [check the graphics settings](../black-screen/).
