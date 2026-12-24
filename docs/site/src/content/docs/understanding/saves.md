@@ -21,4 +21,4 @@ With RomM 5.5 or later, the game page also shows your save history. You can [res
 
 Xbox and PS3 saves stay on the computer where you played. The standalone PICO-8 app also keeps its own saves.
 
-Wii U and Vita games can sync in-game saves even though they don't offer save states.
+Wii U, ScummVM and Vita games can sync in-game saves even though they don't offer save states.

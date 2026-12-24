@@ -13,7 +13,7 @@ If the game was on a network drive, check that you can still open the [shared li
 
 ## Only one game fails
 
-Try another game for the same console. If that works, check the first game's format against the [system guide](../../systems/). A CUE file needs the tracks it lists.
+Try another game for the same console. If that works, check the first game's format against the [system guide](../../systems/). A CUE file needs the tracks it lists. A [ScummVM game](../../systems/scummvm/) needs the whole game folder.
 
 For **missing romset** errors, check the [arcade guide](../../systems/arcade/). If a Genesis game ending in `.md` gives **nothing to launch**, [update RomP](../../getting-started/install/). Older versions could mistake the cartridge for a text file.
 
