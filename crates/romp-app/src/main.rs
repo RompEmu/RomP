@@ -65,6 +65,7 @@ mod store;
 mod sync;
 mod title_saves;
 mod updates;
+mod url_scheme;
 mod versions;
 mod vulkan;
 mod whats_new;
@@ -155,6 +156,7 @@ fn main() -> anyhow::Result<()> {
                     .inspect_err(|e| tracing::warn!("can't tell whether RomP is already open: {e}"))
                     .ok()
             });
+            url_scheme::register();
             let updated = app::run(args.link.as_deref(), instance.as_mut())?;
             // Or the updated RomP would hand over to this one.
             drop(instance);
