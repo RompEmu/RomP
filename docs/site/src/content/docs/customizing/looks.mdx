@@ -1,0 +1,45 @@
+---
+title: Compare looks
+description: See how CRT, VHS, handheld screens, smoothing and sharpening change the same picture.
+---
+
+import Compare from '../../../components/Compare.astro';
+import sharp from '../../../assets/looks/Sharp.png';
+import crt from '../../../assets/looks/Crt.png';
+import handheld from '../../../assets/looks/Handheld.png';
+import smoothed from '../../../assets/looks/SmoothedPixelArt.png';
+import vhs from '../../../assets/looks/Vhs.png';
+import original from '../../../assets/looks/Original.png';
+import sharpened from '../../../assets/looks/Sharpened3d.png';
+
+Open the [game menu](../../playing/menu/) and choose **Look**. Change **Style** to see the picture change while the game is paused. RomP remembers your choice for that system. You can also choose a style under **Looks** in **Settings**.
+
+## Pixel art
+
+Choose a look on the right, then drag the divider across the picture. The left side shows **Sharp pixels**. You can also select the divider with Tab and use the left and right arrow keys.
+
+<Compare original={sharp} effects={[['CRT', crt], ['VHS tape', vhs], ['Handheld screen', handheld], ['Smoothed pixel art', smoothed]]} scene="A Game Boy Advance game with a bright explosion and trees lining a path" />
+
+**Sharp pixels** keeps the square edges. Try **Smoothed pixel art** and look at the round outlines of the trees. **Smooth** softens the whole picture, including text.
+
+## Get the look of an old TV
+
+Choose **CRT** and set **Screen** to **TV** or **Monitor**. Try **Signal** on **Clean**, then **Composite**. Look at where the bright colours meet. For a flatter picture, set **Curvature** to **Off**. If small text is hard to read, try **Light** scanlines and turn **Mask** off.
+
+Choose **VHS tape** for softer edges and the uneven colours of a recording. The still picture above shows one frame. You'll see the noise move in a game.
+
+## Recreate a handheld screen
+
+On a Game Boy, choose **Handheld screen** and try the **Pocket**, **Original green** and **Backlit** models. For Game Boy Color, Game Boy Advance and DS, compare **Original** and **Vivid** under **Colours**.
+
+Turn on **Ghosting** to leave a faint trail behind moving objects. Resume the game to see it.
+
+## Sharpen a 3D game
+
+Look at the targets and the sword at the top. **Sharpened 3D** makes their edges stand out. If you want more detail in the scene itself, try raising the [rendering resolution](../graphics/).
+
+<Compare original={original} effects={[['Sharpened 3D', sharpened]]} scene="A forest training ground with archery targets and a sword above the trees" />
+
+## Why some choices are missing
+
+The list depends on the system. For example, Vectrex has **Vector glow** and Xbox offers **Sharp pixels** and **Smooth**. On Genesis, Sega CD, 32X and Saturn, try **Blend** under **Dithering** if you see a checkerboard where a shadow or waterfall should look transparent.

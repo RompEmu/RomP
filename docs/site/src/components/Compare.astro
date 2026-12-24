@@ -1,0 +1,125 @@
+---
+import { getImage } from 'astro:assets';
+
+interface Props {
+  original: ImageMetadata;
+  effects: [string, ImageMetadata][];
+  scene: string;
+}
+
+const { original, effects, scene } = Astro.props;
+const render = (src: ImageMetadata) => getImage({ src, format: 'webp', quality: 98 });
+const before = await render(original);
+const options = await Promise.all(effects.map(async ([name, image]) => ({
+  name, url: (await render(image)).src,
+})));
+---
+
+<figure class="not-content compare">
+  <figcaption>
+    <span>Sharp pixels</span>
+    {options.length > 1 ? (
+      <label>Compare with
+        <select>
+          {options.map(({ name, url }) => <option value={url}>{name}</option>)}
+        </select>
+      </label>
+    ) : <span>{options[0].name}</span>}
+  </figcaption>
+  <div class="picture">
+    <img src={before.src} width={original.width} height={original.height} alt={scene} />
+    <img class="effect" src={options[0].url} alt="" />
+    <div class="divider" aria-hidden="true"></div>
+    <input type="range" min="0" max="100" value="50" aria-label={`Compare Sharp pixels with ${options[0].name}`} />
+  </div>
+</figure>
+
+<script>
+  for (const compare of document.querySelectorAll<HTMLElement>('.compare')) {
+    const range = compare.querySelector('input')!;
+    const select = compare.querySelector('select');
+    const effect = compare.querySelector<HTMLImageElement>('.effect')!;
+    function update() {
+      compare.style.setProperty('--split', range.value + '%');
+      const style = select?.selectedOptions[0].text ?? compare.querySelector('figcaption span:last-child')!.textContent;
+      range.setAttribute('aria-valuetext', `${range.value}% Sharp pixels, ${100 - range.valueAsNumber}% ${style}`);
+    }
+    range.addEventListener('input', update);
+    update();
+    if (select) {
+      const choose = () => {
+        effect.src = select.value;
+        range.setAttribute('aria-label', 'Compare Sharp pixels with ' + select.selectedOptions[0].text);
+        update();
+      };
+      select.addEventListener('change', choose);
+      choose();
+    }
+  }
+</script>
+
+<style>
+  figure { margin-block: 1.5rem; --split: 50%; }
+  figcaption, label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  figcaption { margin-bottom: 0.65rem; font-size: 0.95rem; }
+  span { font-weight: 600; color: var(--sl-color-white); }
+  select {
+    background: var(--sl-color-bg-nav);
+    color: var(--sl-color-white);
+    border: 1px solid var(--sl-color-gray-4);
+    padding: 0.5rem;
+    border-radius: 0.5rem;
+    font: inherit;
+  }
+  .picture {
+    position: relative;
+    border-radius: 0.65rem;
+    overflow: hidden;
+    background: black;
+  }
+  .picture:focus-within { outline: 3px solid var(--sl-color-text-accent); outline-offset: 3px; }
+  img { display: block; width: 100%; height: auto; }
+  .effect { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--split)); }
+  .divider {
+    position: absolute;
+    inset-block: 0;
+    left: var(--split);
+    width: 2px;
+    background: white;
+    box-shadow: 0 0 5px #000b;
+    transform: translateX(-50%);
+  }
+  .divider::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 2rem;
+    height: 2rem;
+    border: 2px solid white;
+    border-radius: 50%;
+    background: linear-gradient(90deg, #19191d 37%, white 37% 44%, #19191d 44% 56%, white 56% 63%, #19191d 63%);
+    box-shadow: 0 2px 6px #0008;
+  }
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    margin: 0;
+    cursor: ew-resize;
+    touch-action: pan-y;
+  }
+  @media (max-width: 32rem) {
+    label { font-size: 0; gap: 0; }
+    select { font-size: 0.875rem; }
+  }
+</style>
