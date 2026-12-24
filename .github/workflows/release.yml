@@ -7,6 +7,12 @@ on:
 permissions: {}
 
 jobs:
+  docs:
+    needs: version
+    uses: ./.github/workflows/docs.yml
+    permissions:
+      contents: read
+
   version:
     runs-on: ubuntu-latest
     permissions:
@@ -38,7 +44,7 @@ jobs:
       contents: read
 
   publish:
-    needs: [build, smoke]
+    needs: [build, smoke, docs]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -54,9 +60,24 @@ jobs:
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
+          PAGES: ${{ github.event.repository.has_pages }}
           GH_REPO: ${{ github.repository }}
         # CI can't sign or notarize; make upload-signed adds the Mac zip.
         run: |
           rm dist/*-macos-*
           make release-notes VERSION="${GITHUB_REF_NAME#v}" > notes.md
+          if [[ "$PAGES" == true ]]; then
+            printf '\n[RomP %s user guide](https://rompemu.github.io/RomP/%s/)\n' "${GITHUB_REF_NAME#v}" "${GITHUB_REF_NAME#v}" >> notes.md
+          fi
           gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "RomP ${GITHUB_REF_NAME#v}" --notes-file notes.md
+
+  publish-docs:
+    needs: publish
+    if: github.event.repository.has_pages
+    uses: ./.github/workflows/docs.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    with:
+      publish: true

@@ -41,11 +41,27 @@ jobs:
       - name: Replace the nightly release
         env:
           GH_TOKEN: ${{ github.token }}
+          PAGES: ${{ github.event.repository.has_pages }}
           GH_REPO: ${{ github.repository }}
         run: |
           gh release delete nightly --yes --cleanup-tag || true
+          guide=""
+          if [[ "$PAGES" == true ]]; then
+            guide=" [Nightly user guide](https://rompemu.github.io/RomP/nightly/)."
+          fi
           gh release create nightly dist/* \
             --prerelease \
             --target "$GITHUB_SHA" \
             --title "Nightly" \
-            --notes "Latest build of main, from ${GITHUB_SHA::7}. Not signed or notarized: the first time, on macOS right-click Romp and choose Open, and on Windows choose More info, then Run anyway."
+            --notes "Latest build of main, from ${GITHUB_SHA::7}.${guide} Not signed or notarized: the first time, on macOS right-click Romp and choose Open, and on Windows choose More info, then Run anyway."
+
+  publish-docs:
+    needs: publish
+    if: github.event.repository.has_pages && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/docs.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    with:
+      publish: true
