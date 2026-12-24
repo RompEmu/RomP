@@ -32,7 +32,15 @@ export default defineConfig({
           'customizing/looks', 'customizing/graphics', 'guides/controller',
           'customizing/keyboard', 'customizing/accessories', 'customizing/interface',
         ] },
-        { label: 'Library', items: ['guides/firmware', 'guides/local-library', 'guides/offline'] },
+        { label: 'Library', collapsed: true, items: [
+          'guides/library', 'guides/game', 'guides/downloads', 'guides/firmware', 'guides/local-library', 'guides/offline',
+        ] },
+        { label: 'Saves', collapsed: true, items: [
+          'guides/playthroughs', 'guides/history', 'guides/move',
+        ] },
+        { label: 'Achievements', collapsed: true, items: [
+          'achievements/retroachievements', 'achievements/playing', 'achievements/steam',
+        ] },
         {
           label: 'Systems',
           items: [
