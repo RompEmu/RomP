@@ -1,0 +1,18 @@
+---
+interface Props {
+  version: string;
+}
+---
+<span class="requirement">Requires RomM {Astro.props.version} or later</span>
+
+<style>
+  .requirement {
+    display: inline-block;
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    color: var(--sl-color-accent-high);
+    background: var(--sl-color-accent-low);
+    border-radius: 0.4rem;
+    padding: 0.18rem 0.6rem;
+  }
+</style>

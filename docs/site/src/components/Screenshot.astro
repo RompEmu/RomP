@@ -4,12 +4,13 @@ import { getImage } from 'astro:assets';
 interface Props {
   src: ImageMetadata;
   alt: string;
+  focus?: 'saves' | 'settings';
 }
 
-const { src, alt } = Astro.props;
+const { src, alt, focus } = Astro.props;
 const full = await getImage({ src, format: 'webp', quality: 90 });
 ---
-<a class="screenshot" href={full.src} aria-label={`Enlarge image: ${alt}`}>
+<a class="screenshot" data-focus={focus} href={full.src} aria-label={`Enlarge image: ${alt}`}>
   <img src={full.src} width={src.width} height={src.height} alt={alt} loading="lazy" />
 </a>
 
@@ -42,6 +43,23 @@ const full = await getImage({ src, format: 'webp', quality: 90 });
     height: auto;
     border-radius: 0.65rem;
     border: 1px solid var(--sl-color-hairline);
+  }
+  .screenshot[data-focus] {
+    overflow: hidden;
+    border-radius: 0.65rem;
+    aspect-ratio: 2.45;
+  }
+  .screenshot[data-focus] > img {
+    display: block;
+    width: 140%;
+    max-width: none;
+    transform: translate(-19%, -51%);
+  }
+  .screenshot[data-focus="settings"] {
+    aspect-ratio: 1.36;
+  }
+  .screenshot[data-focus="settings"] > img {
+    transform: translate(-19%, -5%);
   }
   .screenshot + :global(dialog) {
     background: transparent;
