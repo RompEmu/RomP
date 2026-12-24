@@ -24,7 +24,15 @@ export default defineConfig({
           'getting-started/what-is-romp', 'getting-started/requirements', 'getting-started/install',
           'getting-started/connect', 'getting-started/play',
         ] },
-        { label: 'Guides', items: ['guides/controller', 'guides/firmware', 'guides/local-library', 'guides/offline'] },
+        { label: 'Playing games', collapsed: true, items: [
+          'playing/menu', 'playing/saves', 'playing/multiplayer',
+          'playing/discs', 'playing/versions', 'playing/patches',
+        ] },
+        { label: 'Customizing RomP', collapsed: true, items: [
+          'customizing/looks', 'customizing/graphics', 'guides/controller',
+          'customizing/keyboard', 'customizing/accessories', 'customizing/interface',
+        ] },
+        { label: 'Library', items: ['guides/firmware', 'guides/local-library', 'guides/offline'] },
         {
           label: 'Systems',
           items: [
