@@ -1,0 +1,32 @@
+---
+import { marker } from '../versions.mjs';
+
+interface Props {
+  added?: string;
+  changed?: string;
+  feature?: string;
+}
+
+const { added, changed, feature } = Astro.props;
+if (!!added === !!changed) throw new Error('Specify either added or changed');
+const value = added ?? changed!;
+const version = marker(value, feature);
+---
+<span class="change" data-feature={value === 'unreleased' ? feature : undefined}
+  data-kind={version === 'nightly' ? 'pending' : added ? 'added' : 'changed'}>
+  {version === 'nightly' ? 'Unreleased' : `${added ? 'Added' : 'Changed'} in RomP ${version}`}
+</span>
+
+<style>
+  .change {
+    display: inline-block;
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    color: var(--sl-color-accent-high);
+    background: var(--sl-color-accent-low);
+    border-radius: 0.4rem;
+    padding: 0.18rem 0.6rem;
+  }
+  [data-kind="added"] { background: var(--sl-color-green-low); color: var(--sl-color-green-high); }
+  [data-kind="changed"] { background: var(--sl-color-blue-low); color: var(--sl-color-blue-high); }
+</style>

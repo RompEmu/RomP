@@ -1,0 +1,59 @@
+---
+import SiteTitle from '@astrojs/starlight/components/SiteTitle.astro';
+import { edition, editions, latest } from '../versions.mjs';
+---
+<SiteTitle />
+<select class="print:hidden" aria-label="Documentation version" data-edition={edition} disabled={editions.length < 2}>
+  {editions.map((v: string) => (
+    <option value={v} selected={edition === v}>
+      {v === 'nightly' ? 'Nightly' : v === latest ? v + ' (latest)' : v}
+    </option>
+  ))}
+</select>
+
+<script>
+  const picker = document.querySelector<HTMLSelectElement>('select[data-edition]')!;
+  async function switchEdition(version: string) {
+    const path = location.pathname.slice(import.meta.env.BASE_URL.length);
+    const base = '/RomP/' + version + '/';
+    if (!path) return location.assign(base);
+    try {
+      const response = await fetch(base + 'routes.json');
+      const routes: string[] = await response.json();
+      if (routes.includes(path)) return location.assign(base + path + location.search + location.hash);
+      if (confirm('This page is missing from that version. Open its home page instead?')) {
+        location.assign(base);
+      }
+    } catch {
+      location.assign(base);
+    }
+  }
+  picker.addEventListener('change', () => {
+    const version = picker.value;
+    picker.value = picker.dataset.edition!;
+    switchEdition(version);
+  });
+  document.querySelector('[data-latest]')?.addEventListener('click', event => {
+    if (event instanceof MouseEvent && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      event.preventDefault();
+      switchEdition((event.currentTarget as HTMLElement).dataset.latest!);
+    }
+  });
+</script>
+
+<style>
+  select {
+    margin-inline-start: 0.75rem;
+    align-self: center;
+    font: inherit;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-white);
+    background: var(--sl-color-bg);
+    border: 1px solid var(--sl-color-gray-4);
+    border-radius: 0.5rem;
+    padding: 0.32rem;
+  }
+  @media (max-width: 31rem), (min-width: 50rem) and (max-width: 64rem) {
+    :global(.site-title span) { display: none; }
+  }
+</style>

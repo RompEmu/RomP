@@ -1,0 +1,22 @@
+---
+import { edition, latest } from '../versions.mjs';
+---
+{edition !== latest && (
+  <div class:list={['notice', { nightly: edition === 'nightly' }]} data-pagefind-ignore>
+    {edition === 'nightly'
+      ? 'Nightly build. Some features are still in development.'
+      : `You're reading the guide for RomP ${edition}.`}
+    {latest && <a href={`/RomP/${latest}/`} data-latest={latest}>View the latest release guide</a>}
+  </div>
+)}
+<style>
+  .notice {
+    padding: 0.55rem 1rem;
+    color: var(--sl-color-gray-1);
+    background: var(--sl-color-gray-6);
+    font-size: var(--sl-text-sm);
+    text-align: center;
+  }
+  .nightly { color: var(--sl-color-accent-high); background: var(--sl-color-accent-low); }
+  a { color: inherit; margin-inline-start: 0.4rem; }
+</style>

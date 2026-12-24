@@ -7,7 +7,7 @@ export default defineConfig({
   site: 'https://rompemu.github.io',
   devToolbar: { enabled: false },
   vite: { server: { fs: { allow: ['.', '../screenshots', '../../crates/romp-app/ui/controllers'] } } },
-  base: '/RomP',
+  base: process.env.ROMP_DOCS_EDITION ? '/RomP/' + process.env.ROMP_DOCS_EDITION : '/RomP',
   trailingSlash: 'always',
   markdown: { processor: unified({ smartypants: false }) },
   integrations: [
@@ -79,7 +79,12 @@ export default defineConfig({
         },
       ],
       customCss: ['./src/styles/site.css'],
-      components: { Hero: './src/components/HomeHero.astro' },
+      components: {
+        Hero: './src/components/HomeHero.astro',
+        PageTitle: './src/components/PageTitle.astro',
+        SiteTitle: './src/components/SiteTitle.astro',
+        Banner: './src/components/Banner.astro',
+      },
     }),
   ],
 });

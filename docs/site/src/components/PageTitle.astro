@@ -1,0 +1,8 @@
+---
+import PageTitle from '@astrojs/starlight/components/PageTitle.astro';
+import Change from './Change.astro';
+const { id, data } = Astro.locals.starlightRoute.entry;
+---
+<PageTitle />
+{(data.added || data.changed) &&
+  <Change added={data.added} changed={data.changed} feature={id} />}
