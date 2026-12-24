@@ -1,5 +1,6 @@
 //! `romm://play/<game id>` links, such as those from RomM's "Play on this device" button.
 use super::{Controller, SCREEN_GAME, SCREEN_LIBRARY, SCREEN_SETTINGS};
+use slint::winit_030::{winit::window::UserAttentionType, WinitWindowAccessor};
 use slint::ComponentHandle;
 
 /// The game a link names. Any website can open a link, so RomP reads only an id from it.
@@ -95,6 +96,26 @@ impl Controller {
         self.close_dialog();
         self.close_settings();
         self.open_game(id);
+        self.show_window();
+    }
+
+    /// Answers a later launch of RomP: brings the window forward, and opens the link if it has one.
+    pub(super) fn take_visit(&self, visit: crate::instance::Visit) {
+        self.show_window();
+        if let Some(ui) = self.ui() {
+            ui.window().with_winit_window(|w| {
+                w.focus_window();
+                // Wayland has no way for an app to come forward by itself, only to ask.
+                w.request_user_attention(Some(UserAttentionType::Informational));
+            });
+        }
+        if let Some(link) = &visit.link {
+            self.open_romm_link(link);
+        }
+        visit.taken();
+    }
+
+    fn show_window(&self) {
         let Some(ui) = self.ui() else { return };
         // The library window can be closed while a game keeps RomP running.
         if self.running.borrow().is_some() {

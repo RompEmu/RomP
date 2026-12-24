@@ -225,7 +225,10 @@ fn open_store() -> rusqlite::Result<Store> {
 
 /// Runs RomP until it quits, returning the updated RomP to start when it quit to update.
 /// `link` is the `romm://` link RomP was started with, if any.
-pub fn run(link: Option<&str>) -> anyhow::Result<Option<std::path::PathBuf>> {
+pub fn run(
+    link: Option<&str>,
+    instance: Option<&mut crate::instance::Instance>,
+) -> anyhow::Result<Option<std::path::PathBuf>> {
     crate::vulkan::start_probe();
     let sign_ins = SignIns::new(WithFileFallback::new(
         Keychain,
@@ -363,6 +366,9 @@ pub fn run(link: Option<&str>) -> anyhow::Result<Option<std::path::PathBuf>> {
             .collect::<Vec<_>>(),
     )));
     crate::dock::route_links(|link| on_ui(move |c| c.open_romm_link(&link)));
+    if let Some(instance) = instance {
+        instance.on_visit(|visit| on_ui(move |c| c.take_visit(visit)));
+    }
     controller.start_navigation();
     controller.start();
     if let Some(link) = link {
