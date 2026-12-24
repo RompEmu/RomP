@@ -1,6 +1,7 @@
 import { unified } from '@astrojs/markdown-remark';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import { groups as troubleshooting } from './src/troubleshooting.mjs';
 
 export default defineConfig({
   site: 'https://rompemu.github.io',
@@ -49,7 +50,17 @@ export default defineConfig({
         },
         { label: 'Reference', items: ['reference/controls'] },
         { label: 'Understanding RomP', items: ['understanding/downloads', 'understanding/saves', 'understanding/privacy'] },
-        { label: 'Troubleshooting', items: ['troubleshooting/launch'] },
+        {
+          label: 'Troubleshooting',
+          items: [
+            'troubleshooting',
+            ...troubleshooting.map(([label, ids]) => ({
+              label,
+              collapsed: true,
+              items: ids.map(id => 'troubleshooting/' + id),
+            })),
+          ],
+        },
       ],
       customCss: ['./src/styles/site.css'],
       components: { Hero: './src/components/HomeHero.astro' },

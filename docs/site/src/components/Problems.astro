@@ -1,0 +1,106 @@
+---
+import { getCollection } from 'astro:content';
+import { groups } from '../troubleshooting.mjs';
+
+const pages = await getCollection('docs', page => page.id.startsWith('troubleshooting/'));
+const problems = new Map(pages.map(page => [page.id, page]));
+const aliases: Record<string, string> = {
+  connect: 'timeout login sign in authentication proxy',
+  'missing-games': 'empty disappeared games not showing',
+  'shared-library': 'nas network share mount',
+  download: 'corrupted file full disk',
+  launch: 'failed to load game emulator stopped code 1',
+  slow: 'stuttering lag choppy low fps frame rate',
+  'black-screen': 'black screen blank picture audio only',
+  sound: 'no sound audio muted silent',
+  controller: 'controller not working detected gamepad bluetooth',
+  buttons: 'remap mapping reversed swapped buttons',
+  mouse: 'cursor trapped sensitivity release',
+  sync: 'save sync conflict not syncing',
+  progress: 'lost save progress deleted recovery',
+  states: 'save state slot unreadable',
+  mac: 'macos apple silicon',
+  linux: 'linux appimage fuse',
+  logs: 'find error log files',
+};
+---
+
+<div class="not-content problems">
+  <label hidden>What went wrong?
+    <input type="search" placeholder="Try black screen or an error code" />
+  </label>
+  <div role="status"></div>
+  <div class="groups">
+    {groups.map(([group, ids]) => (
+      <section>
+        <h2>{group}</h2>
+        {ids.map(id => {
+          const page = problems.get('troubleshooting/' + id)!;
+          const terms = [group, page.data.description, aliases[id], page.body?.replace(/\]\([^)]+\)/g, ']')];
+          return <a href={id + '/'} data-text={terms.join(' ')}>{page.data.title}</a>;
+        })}
+      </section>
+    ))}
+  </div>
+</div>
+
+<script>
+  const finder = document.querySelector<HTMLElement>('.problems')!;
+  const field = finder.querySelector('input')!;
+  const status = finder.querySelector('[role=status]')!;
+  const words = (text: string) => text.toLowerCase().replace(/['\u2019]/g, '').match(/[a-z0-9]+/g) ?? [];
+  const topics = Array.from(finder.querySelectorAll<HTMLAnchorElement>('section a'), link => ({
+    link,
+    text: words([link.textContent, link.dataset.text].join(' ')),
+  }));
+
+  function filter() {
+    const query = words(field.value);
+    let count = 0;
+    for (const { link, text } of topics) {
+      link.hidden = !query.every(word => text.some(term => term.startsWith(word)));
+      if (!link.hidden) count++;
+    }
+    for (const section of finder.querySelectorAll('section')) {
+      section.hidden = !section.querySelector('a:not([hidden])');
+    }
+    status.textContent = !count ? 'No matches. Try fewer words or clear the search.'
+      : query.length ? count + (count === 1 ? ' guide' : ' guides') : '';
+  }
+  finder.querySelector('label')!.hidden = false;
+  field.addEventListener('input', filter);
+  filter();
+</script>
+
+<style>
+  .problems [hidden] { display: none; }
+  label { font-weight: 600; color: var(--sl-color-white); }
+  input {
+    display: block;
+    margin-top: 0.5rem;
+    width: 100%;
+    padding: 0.75rem;
+    border-radius: 0.5rem;
+    font: inherit;
+    font-weight: 400;
+    color: var(--sl-color-white);
+    background: var(--sl-color-bg-nav);
+    border: 1px solid var(--sl-color-gray-4);
+  }
+  [role=status]:not(:empty) { margin-top: 1rem; }
+  .groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 1.5rem;
+    margin-block: 1.5rem;
+  }
+  section { border-top: 1px solid var(--sl-color-gray-5); padding-top: 1rem; }
+  h2 { font-size: 1.2rem; margin-bottom: 0.5rem; color: var(--sl-color-white); }
+  a {
+    display: block;
+    padding-block: 0.3rem;
+    color: var(--sl-color-text-accent);
+    text-decoration: none;
+  }
+  a:hover { text-decoration: underline; }
+</style>
