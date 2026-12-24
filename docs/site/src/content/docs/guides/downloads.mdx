@@ -1,0 +1,27 @@
+---
+title: Manage downloads
+description: Find games on this computer, check disk space and remove a download without losing saves.
+---
+
+import Screenshot from '../../../components/Screenshot.astro';
+import storage from '../../../assets/storage.png';
+
+Choose **All games** and select **Show only downloaded games** in the [library toolbar](../library/). Hover over the download icon to check which way it will switch. If it says **Show all games**, the filter is already on.
+
+## Check disk space
+
+Open **Settings** and choose **Storage**. Wait for RomP to measure the folders. A disc game can take up space under both **Games** and **Unpacked discs**.
+
+<Screenshot focus="settings" src={storage} alt="Storage shows the space used by games, saves and states, BIOS files, emulators, images and unpacked discs" />
+
+## Remove a game from this computer
+
+Quit the game. Check the [version](../../playing/versions/) on its page before you choose **Delete download**. RomP removes the download right away, along with unpacked files and local copies of patched games. For 3DS games installed from a CIA file, it also removes the installed game. Your saves, save states and the game on RomM stay in place.
+
+To play again, connect to RomM and choose **Download**. If you use a patch, start the patched game once while online before you [go offline](../offline/).
+
+If you play directly from a [shared library](../local-library/), there's no **Delete download** button for that copy. The files belong to RomM.
+
+## Clear the cover images
+
+If **Images** takes up a lot of space, choose **Clear image cache** in **Storage**. RomP can fetch the pictures again when you refresh the library online. Leave the cache in place if you're about to travel and want to see your covers offline.

@@ -7,7 +7,7 @@ Opening your library gets the list of games and their covers from RomM. You don'
 
 ## When you download a game
 
-RomP keeps a copy on your computer. A game with several discs can take up much more space than a cartridge. If you have the library mounted on this computer, you can [play from the original folder](../../guides/local-library/).
+RomP keeps a copy on your computer. You can [remove the download](../../guides/downloads/) when you need the space. A game with several discs can take up much more space than a cartridge. If you have the library mounted on this computer, you can [play from the original folder](../../guides/local-library/).
 
 ## When you press Play
 
