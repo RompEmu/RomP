@@ -17,6 +17,11 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  docs:
+    uses: ./.github/workflows/docs.yml
+    permissions:
+      contents: read
+
   checks:
     name: Format, dependencies, spelling and workflows
     runs-on: ubuntu-latest
