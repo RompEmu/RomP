@@ -3,6 +3,8 @@ title: Browse your library
 description: Find a game by name, filter by player count and sort the games on your computer.
 ---
 
+import Change from '../../../components/Change.astro';
+
 import Tour from '../../../components/Tour.astro';
 import library from '../../../assets/library.png';
 import Requires from '../../../components/Requires.astro';
@@ -29,6 +31,8 @@ Choose a console to see its games. Use **Filter consoles** to shorten the sideba
 Type part of a title in **Search games**. The search stays within the list you've selected. If a game seems to be missing, choose **Clear filters** and try again in **All games**.
 
 ## 3. Player count
+
+<Change added="0.24.0" />
 
 The two-player and four-player icons show games listed for at least that many players. A four-player game appears in both lists. Choose the gamepad icon to include games with any player count, including games where RomM doesn't know the number.
 

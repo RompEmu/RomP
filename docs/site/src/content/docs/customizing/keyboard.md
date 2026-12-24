@@ -1,6 +1,6 @@
 ---
 title: Keyboard and mouse
-description: Change keys, type into a game and adjust the mouse while playing in full screen.
+description: Change keys, type into a game and release the mouse.
 ---
 
 ## Use the keyboard as a controller
@@ -13,10 +13,6 @@ To change a shortcut such as **Pause**, choose **Customize** beside **Shortcuts*
 
 Games on systems such as Amiga, DOS and Commodore 64 use the keyboard for typing. Press **F12** to open RomP's menu. In these games, choose **Take screenshot** in the menu to capture the picture.
 
-## Adjust the mouse
+## Release the mouse
 
-In DOS, Amiga, Atari ST and ScummVM games, click in the window to let the game use your mouse. Press **F12** to release it.
-
-If the pointer is slow in full screen, open the game menu and raise **Captured mouse speed** a little. Resume and try moving across the screen. You can also change it under **General** in **Settings**.
-
-The setting runs from 10% to 300%. Use 100% to go back to the original speed. It applies to all games that capture the mouse. Your desktop pointer speed stays the same.
+In DOS, Amiga and Atari ST games, click in the window to let the game use your mouse. Press **F12** to release it.

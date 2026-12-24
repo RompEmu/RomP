@@ -9,7 +9,7 @@ Keep one game's files together in a ZIP. [DOSBox Pure](https://docs.libretro.com
 
 ## Use the keyboard and mouse
 
-Click in the game to capture the mouse. While playing, your keyboard types into DOS. Press **F12** to release the mouse and open RomP's menu. Adjust **Captured mouse speed** there if the pointer moves too fast in full screen.
+Click in the game to capture the mouse. While playing, your keyboard types into DOS. Press **F12** to release the mouse and open RomP's menu.
 
 The [controller editor](../../guides/controller/) shows a four-button Gravis GamePad. DOSBox Pure can also choose a layout for the game.
 

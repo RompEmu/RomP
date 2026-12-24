@@ -3,6 +3,8 @@ title: Arcade and Neo Geo
 description: Start a cabinet game, check a missing ROM set and distinguish Neo Geo cartridges from CDs.
 ---
 
+import Change from '../../../components/Change.astro';
+
 ## Arcade and CPS
 
 Keep each game's ZIP intact, including its original name. [FinalBurn Neo](https://docs.libretro.com/library/fbneo/) uses that name to identify the game. RomP also uses FinalBurn Neo for CPS games and for games listed under MAME, FBA or FBNeo in RomM.
@@ -22,6 +24,8 @@ For cartridges, keep `neogeo.zip` intact in the [firmware](../../guides/firmware
 Use a `.chd` disc or the `.cue` with its tracks.
 
 ## NAOMI and Atomiswave
+
+<Change added="0.24.0" />
 
 On RomM 5.5 or later, use the platform that matches the arcade board. RomP starts [Flycast](https://docs.libretro.com/library/flycast/) for `naomi`, `naomi2`, `naomigd` and `atomiswave`. If the error names FinalBurn Neo, check which platform the game is under.
 

@@ -96,6 +96,5 @@ export const systems = {
     system('Watara Supervision', 'Potator', 'supervision', 'None', 'handhelds/#watara-supervision', 'supervision'),
     system('PICO-8', 'FAKE-08 or PICO-8', 'pico', 'None', 'fantasy/#pico-8', 'pico'),
     system('TIC-80', 'TIC-80', 'tic-80', 'None', 'fantasy/#tic-80', 'tic-80'),
-    system('ScummVM', 'ScummVM', 'scummvm', 'Automatic', 'scummvm/', 'psx'),
   ],
 };

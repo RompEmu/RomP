@@ -9,7 +9,7 @@ description: Choose Kickstart files, change disks and release the mouse.
 
 Keep the disks for one game together. Include the disk numbers in the names, even if each disk has its own ZIP. When the game asks for a disk, press **F12** and choose the next disk from the game menu.
 
-Click in the window to use the mouse. **F12** releases it. You can change **Captured mouse speed** in the menu. The setting also applies to other games that capture the mouse.
+Click in the window to use the mouse. **F12** releases it.
 
 ## CD32
 

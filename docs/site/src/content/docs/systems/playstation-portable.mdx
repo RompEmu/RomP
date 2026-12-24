@@ -3,6 +3,8 @@ title: PSP and PS Vita
 description: Choose a PSP disc or a Vita game and check the Vita firmware file.
 ---
 
+import Change from '../../../components/Change.astro';
+
 ## PSP
 
 Use a `.iso` or `.cso` disc image, or a `.pbp` game. RomP downloads [PPSSPP](https://docs.libretro.com/library/ppsspp/) and its system files the first time you play. You don't need a PSP BIOS.
@@ -10,6 +12,8 @@ Use a `.iso` or `.cso` disc image, or a `.pbp` game. RomP downloads [PPSSPP](htt
 To sharpen the picture, open **Settings**, choose **Consoles** and find **PSP**. Increase **Resolution** one step. If the game slows down, lower it again.
 
 ## PS Vita
+
+<Change added="0.24.0" />
 
 Add `PSP2UPDAT.PUP` to the [Vita firmware](../../guides/firmware/) in RomM. Despite the PSP in the file name, this is the Vita download. RomP installs it the first time you play.
 

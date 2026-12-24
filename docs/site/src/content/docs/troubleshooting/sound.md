@@ -17,6 +17,6 @@ If you changed the audio output while playing, save inside the game, quit the ga
 
 ## Only the music is missing
 
-For a CD game, check that every audio track listed in the CUE file is present. For [ScummVM](../../systems/scummvm/), check that you included the speech and music files.
+For a CD game, check that every audio track listed in the CUE file is present.
 
 If the sound breaks up whenever the picture slows down, [check the game speed](../slow/).

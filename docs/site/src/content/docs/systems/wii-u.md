@@ -1,5 +1,6 @@
 ---
 title: Wii U
+added: 0.25.0
 description: Set up a game for Cemu, use the GamePad screen and save your progress.
 ---
 
