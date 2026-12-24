@@ -1,0 +1,32 @@
+---
+title: Restore an earlier save
+description: Check the date and computer, pin a save you want to keep and restore an earlier copy.
+---
+
+import Requires from '../../../components/Requires.astro';
+import Screenshot from '../../../components/Screenshot.astro';
+import game from '../../../assets/game.png';
+
+<Requires version="5.5" />
+
+**History** shows copies saved on RomM. To load a moment you saved with F5, use [Save states](../../playing/saves/#save-a-particular-moment) instead.
+
+## Find the right copy
+
+Quit the game, let any uploads finish and open its page while online. Check the [playthrough](../playthroughs/), then look under **History**. RomP shows up to 20 entries. For older saves, check the game's history in RomM.
+
+<Screenshot src={game} focus="saves" alt="History shows the current laptop save, an earlier desktop save with Restore and Pin, and a pinned laptop save" />
+
+In this example, the latest save came from the laptop. To go back to the last time you played on the desktop, look for **Desktop** and check the date.
+
+## Keep a copy
+
+Choose **Pin** beside a save you want to keep. Look for **Pinned** beside the device name. You can pin the **Current** save before trying an older one. **Unpin** removes the pin without loading the save.
+
+## Go back to an earlier save
+
+Choose **Restore** on the row you want. Check the confirmation, then choose **Restore** again. RomP keeps a backup of the save it replaces. If the history changed while you were looking, check the rows again before you choose.
+
+Start the game and load your progress from its own menu. If RomP keeps resuming a different moment, turn off **Resume where you left off** in **Settings** under **General** and start the game again.
+
+If the current save on RomM came from hardcore mode, RomP can't restore an older copy over it. If the list is empty, [check for local backups](../../troubleshooting/progress/#if-theres-no-history).

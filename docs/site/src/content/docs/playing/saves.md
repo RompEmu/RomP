@@ -7,7 +7,7 @@ description: Save at a checkpoint, pick a save slot or continue where you stoppe
 
 Use the game's save menu or reach a checkpoint. Wait for the game to finish saving, then open the [game menu](../menu/) and choose **Quit game**. This gives RomP a chance to send your progress to RomM.
 
-If you're switching computers, wait for the upload to finish before starting on the other one. [How saves sync](../../understanding/saves/) lists the systems that keep progress on one computer.
+If you're [switching computers](../../guides/move/), wait for the upload to finish before starting on the other one. [How saves sync](../../understanding/saves/) lists the systems that keep progress on one computer.
 
 ## Save a particular moment
 

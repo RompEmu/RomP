@@ -15,7 +15,7 @@ For example, if you finish a level on your laptop while offline, your desktop st
 
 If both copies changed, RomP asks which one to keep. Pick the one with the progress you want. RomP backs up the other copy.
 
-With RomM 5.5 or later, the game page also shows your save history. You can restore an older save or pin one you want to keep. A separate playthrough lets you start over without sharing saves or states with your first run.
+With RomM 5.5 or later, the game page also shows your save history. You can [restore an older save](../../guides/history/) or pin one you want to keep. A [separate playthrough](../../guides/playthroughs/) lets you start over without sharing saves or states with your first run.
 
 ## Which saves stay on this computer?
 

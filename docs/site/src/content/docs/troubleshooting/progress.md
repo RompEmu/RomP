@@ -13,7 +13,7 @@ If automatic resume keeps bringing back the wrong moment, turn off **Resume wher
 
 ## Restore an earlier save
 
-This needs RomM 5.5 or later. Close the game and open its page in RomP while online. Under **History**, compare the dates and device names. **Current** marks the save you're using now.
+This needs RomM 5.5 or later. Close the game and open its page in RomP while online. Under [History](../../guides/history/), compare the dates and device names. **Current** marks the save you're using now.
 
 Choose **Restore** beside the copy you want. Check the confirmation and choose **Restore** again. RomP keeps a backup of the copy it replaces. If the history changed while you were looking, check the list again before choosing.
 
