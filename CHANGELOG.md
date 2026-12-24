@@ -10,6 +10,10 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 - Open a game's page from a `romm://play/<game id>` link on macOS.
 - Adjust captured mouse speed from 10% to 300% in General settings or the in-game menu. The setting applies across systems in both windowed and full-screen play.
 
+### Changed
+
+- Starting RomP while it's already open brings its window forward instead of opening a second RomP.
+
 ## [0.25.0] - 2026-12-20
 
 ### Added

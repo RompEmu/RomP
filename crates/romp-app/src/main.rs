@@ -26,6 +26,7 @@ mod i18n;
 mod identity;
 mod input;
 mod installs;
+mod instance;
 mod keyboard;
 mod layout;
 mod library;
@@ -98,9 +99,26 @@ struct Args {
 }
 
 fn main() -> anyhow::Result<()> {
-    // The old data folder only moves into a data folder that isn't there yet, so the log
-    // folder inside it comes after.
+    let args = Args::parse();
+    // The old data folder only moves into a data folder that isn't there yet, so the lock and
+    // the log folder inside it come after. An open RomP has its folder, so nothing moves then.
     let adopted = paths::adopt_legacy_data(&paths::data_dir());
+    // Trying a core doesn't touch the library, so it can run beside an open RomP.
+    let instance = if args.core.is_some() {
+        None
+    } else {
+        match instance::claim(&paths::data_dir(), args.link.as_deref()) {
+            Ok(instance::Launch::First(instance)) => Some(Ok(instance)),
+            Ok(instance::Launch::HandedOver) => return Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::ResourceBusy => {
+                return Err(anyhow::anyhow!(
+                    "RomP is already open but isn't answering: {e}"
+                ));
+            }
+            // Some network and removable drives can't lock files. RomP still runs there.
+            Err(e) => Some(Err(e)),
+        }
+    };
     let (log, log_error) = match logs::open(&paths::logs_dir()) {
         Ok(file) => (Some(file), None),
         Err(e) => (None, Some(e)),
@@ -123,7 +141,6 @@ fn main() -> anyhow::Result<()> {
     if let Some(e) = log_error {
         tracing::warn!("opening the log file: {e}");
     }
-    let args = Args::parse();
     if let Err(e) = adopted {
         tracing::warn!("moving the old data folder: {e}");
     }
@@ -133,8 +150,16 @@ fn main() -> anyhow::Result<()> {
     match (args.core, args.rom) {
         (Some(core), Some(rom)) => play::run(core, rom, args.jit, args.vulkan, args.smoke),
         _ => {
+            let mut instance = instance.and_then(|claimed| {
+                claimed
+                    .inspect_err(|e| tracing::warn!("can't tell whether RomP is already open: {e}"))
+                    .ok()
+            });
+            let updated = app::run(args.link.as_deref(), instance.as_mut())?;
+            // Or the updated RomP would hand over to this one.
+            drop(instance);
             // Started only now, with this RomP's window, store and background work all gone.
-            if let Some(program) = app::run(args.link.as_deref())? {
+            if let Some(program) = updated {
                 if let Err(e) = self_update::start(&program) {
                     tracing::error!("starting the updated RomP at {}: {e}", program.display());
                 }
