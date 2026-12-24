@@ -1,0 +1,39 @@
+---
+title: The game page
+description: Start a game, organize your favorites and backlog, or return to an earlier save.
+---
+
+import Tour from '../../../components/Tour.astro';
+import game from '../../../assets/game.png';
+
+Select a cover in the [library](../library/). The buttons under the title depend on what's on your computer and what your RomM account can change.
+
+<Tour src={game} alt="Soccer Kid with Play and library buttons under the title, a playthrough selector and three saves in History" points={[
+  [46, 37, 'Play or download', '1-play-or-download'],
+  [68, 23, 'Favorites and collections', '2-favorites-and-collections'],
+  [88, 29, 'Status', '3-status'],
+  [54, 58, 'Playthrough', '4-playthrough'],
+  [84, 75, 'History', '5-history'],
+]} />
+
+## 1. Play or download
+
+If you see a choice of [versions](../../playing/versions/), pick one first. Choose **Download**, then **Play**. Games in a [shared library](../local-library/) may be ready to play immediately. To free space later, [remove the download](../downloads/).
+
+## 2. Favorites and collections
+
+Choose **Add to favorites** for a game you return to often. Choose **In favorites** to remove it from that list. Use **Collections** to group games together, for example, games for a family night.
+
+## 3. Status
+
+Choose **Status** and select **Backlogged** to save a game for later. When you start it, clear **Backlogged** and select **Now playing**. You can also mark the game **Finished**.
+
+Once you've picked a status, the button shows your choice. Select it again to make changes.
+
+## 4. Playthrough
+
+Want to start over and keep your first run? [Create a playthrough](../playthroughs/) before you press **Play**.
+
+## 5. History
+
+If you saved after taking a wrong turn, [check the dates in History](../history/) to find a copy from before that point.

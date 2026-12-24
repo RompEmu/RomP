@@ -1,0 +1,49 @@
+---
+title: Browse your library
+description: Find a game by name, filter by player count and sort the games on your computer.
+---
+
+import Tour from '../../../components/Tour.astro';
+import library from '../../../assets/library.png';
+import Requires from '../../../components/Requires.astro';
+
+Looking for a game for four people? Choose **All games**, select the four-player icon and use the dice to pick a game from the results.
+
+<Tour src={library} alt="The Amiga library with lists on the left and search, player count, sorting and download controls above the covers" points={[
+  [17, 22, 'Lists and consoles', '1-lists-and-consoles'],
+  [54, 10, 'Search games', '2-search-games'],
+  [74, 10, 'Player count', '3-player-count'],
+  [84, 10, 'Sort games', '4-sort-games'],
+  [94, 10, 'Downloads and dice', '5-downloads-and-dice'],
+  [10, 87, 'Notifications', '6-notifications'],
+]} />
+
+## 1. Lists and consoles
+
+Choose a console to see its games. Use **Filter consoles** to shorten the sidebar. To search across consoles, choose **All games**.
+
+**Recently played** lists games you've opened. **Now playing** and **Backlog** are lists you [choose for yourself](../game/#3-status). Look under **For you** when RomM has recommendations. Empty lists may be hidden.
+
+## 2. Search games
+
+Type part of a title in **Search games**. The search stays within the list you've selected. If a game seems to be missing, choose **Clear filters** and try again in **All games**.
+
+## 3. Player count
+
+The two-player and four-player icons show games listed for at least that many players. A four-player game appears in both lists. Choose the gamepad icon to include games with any player count, including games where RomM doesn't know the number.
+
+Check the game's multiplayer mode before you [connect more controllers](../../playing/multiplayer/). The number alone won't tell you whether everyone plays at once or takes turns.
+
+## 4. Sort games
+
+From left to right, the three sort buttons order games by name, date added or last played. Choose the calendar to see the newest additions first. Choose the clock to find a game you played yesterday.
+
+## 5. Downloads and dice
+
+The download icon narrows the list to [games on this computer](../downloads/). Select it again to see games on the server too. The dice open a random [game page](../game/) from the current list. The last button refreshes the library from RomM.
+
+## 6. Notifications
+
+<Requires version="5.4" />
+
+Select the bell at the bottom of the sidebar to read notices from RomM. For example, when a library scan finishes, refresh the library to see the new games.

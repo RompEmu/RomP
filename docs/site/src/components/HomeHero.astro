@@ -1,6 +1,6 @@
 ---
 import { Image } from 'astro:assets';
-import library from '../../../screenshots/library.png';
+import library from '../assets/library.png';
 const base = import.meta.env.BASE_URL;
 ---
 <div class="intro">
@@ -12,7 +12,7 @@ const base = import.meta.env.BASE_URL;
       <a href={base + 'getting-started/connect/'}>Connect to RomM</a>
     </div>
   </div>
-  <Image src={library} alt="The Amiga library in RomP, with games sorted by last played" loading="eager" width={1200} />
+  <Image src={library} alt="The Amiga library in RomP, with games sorted by name" loading="eager" width={1200} />
 </div>
 
 <style>
