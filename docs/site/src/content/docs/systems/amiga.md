@@ -3,19 +3,13 @@ title: Amiga, CD32 and CDTV
 description: Choose Kickstart files, change disks and release the mouse.
 ---
 
-import Change from '../../../components/Change.astro';
-
 ## Amiga
 
 [PUAE](https://docs.libretro.com/library/puae/) opens `.adf` floppy disks and `.lha` games. If a game asks for Kickstart, add the file for its model to the [Amiga firmware](../../guides/firmware/) in RomM. Common examples are `kick34005.A500` for the A500 and `kick40068.A1200` for the A1200.
 
-Keep the disks for one game together. Include the disk numbers in the names, even if each disk has its own ZIP. When the game asks for a disk, press **F12** and choose the next disk from the game menu.
+Keep a game's disks together and number them in the file names, even if each disk has its own ZIP. When the game asks for a disk, press **F12** and choose the next disk from the game menu.
 
 Click in the window to use the mouse. **F12** releases it.
-
-<Change added="unreleased" feature="mouse-speed" />
-
-You can change **Captured mouse speed** in the menu. The setting also applies to other games that capture the mouse.
 
 ## CD32
 

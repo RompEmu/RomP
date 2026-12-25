@@ -60,7 +60,7 @@ export default defineConfig({
               'systems/amiga', 'systems/computers', 'systems/dos',
             ] },
             { label: 'Other systems', collapsed: true, items: [
-              'systems/classic', 'systems/handhelds', 'systems/fantasy', 'systems/scummvm',
+              'systems/classic', 'systems/handhelds', 'systems/fantasy',
             ] },
           ],
         },

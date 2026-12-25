@@ -3,13 +3,13 @@ title: I can't open the game menu
 description: Choose the right key when the game takes keyboard input or Steam uses the Guide button.
 ---
 
-Click the game window and press **Esc**. If the game uses the keyboard for typing, press **F12** instead. This includes DOS, Amiga, ScummVM and Commodore 64 games.
+Click the game window and press **Esc**. If the game uses the keyboard for typing, press **F12** instead. This includes DOS, Amiga and Commodore 64 games.
 
 ## The Guide button opens another app
 
 Hold **Select** and **Start** together. If you've already set a custom combination, use that instead.
 
-To pick a combination, open **Settings** and choose **Players**. Find **Shortcuts** and choose **Customize**. Choose two or three buttons you can hold together without interrupting play.
+To set your own shortcut, open **Settings** and choose **Players**. Select **Customize** beside **Shortcuts**, then **Game menu (controller)**. Hold two or three buttons together and release them.
 
 ## The game opens in another app
 

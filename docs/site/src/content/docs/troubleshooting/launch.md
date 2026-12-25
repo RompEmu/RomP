@@ -3,7 +3,7 @@ title: A game won't start
 description: Read the error details and check the game, emulator and firmware.
 ---
 
-Choose **Show details** in the game window if it's available. If you see **The emulator stopped (code 1)**, the number alone won't tell you why. Look for a file name or an error just above it. [Copy the log](../logs/) before testing a different game.
+If you see **The emulator stopped (code 1)**, choose **Show details** in the game window. Look for a file name or an error just above the exit code. [Copy the log](../logs/) before testing a different game.
 
 ## A file is missing
 
@@ -13,7 +13,7 @@ If the game was on a network drive, check that you can still open the [shared li
 
 ## Only one game fails
 
-Try another game for the same console. If that works, check the first game's format against the [system guide](../../systems/). A CUE file needs the tracks it lists. A [ScummVM game](../../systems/scummvm/) needs the whole game folder.
+Try another game for the same console. If that works, check the first game's format against the [system guide](../../systems/). A CUE file needs the tracks it lists.
 
 For **missing romset** errors, check the [arcade guide](../../systems/arcade/). If a Genesis game ending in `.md` gives **nothing to launch**, [update RomP](../../getting-started/install/). Older versions could mistake the cartridge for a text file.
 
