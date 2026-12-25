@@ -7,7 +7,7 @@ Some consoles need their own system software to start. RomP downloads these file
 
 ## Find the right file
 
-Look for a file name in the message from RomP. In the [systems directory](../../systems/), choose your console to see which files it needs. For example, the PS3 and Vita downloads differ by a single digit.
+Look for a file name in the message from RomP. In the [systems directory](../../systems/), choose your console to see which files it needs. The PS3 needs `PS3UPDAT.PUP` and the Vita needs `PSP2UPDAT.PUP`.
 
 | System | File in that system's firmware folder |
 | --- | --- |

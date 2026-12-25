@@ -5,18 +5,18 @@ description: Prepare your games before a trip and sync your progress when you ge
 
 ## Before you leave
 
-While the server is available, choose **Download** on each game you want to take with you. Choose **Play** and wait until you reach the game itself. That gives RomP a chance to install the emulator and get any missing system files.
+Download each game you want to take with you. While you're still online, choose **Play** and wait for the game to start. RomP installs the emulator and downloads any missing system files on the first run.
 
-If you play from a shared folder, check that the game is on the computer you're taking. A network drive at home won't travel with your laptop.
+If you normally play from a shared folder, make sure you have a local copy of the game.
 
-Try opening the game once with the network disconnected. It's easier to fix a missing file now than on the train.
+Disconnect from the network and try starting the game again.
 
 ## While you're offline
 
-Use the downloaded games filter above the library to find local games. Save as usual. If you play the same game on a second computer before connecting again, the two saves can get out of step.
+Use the downloaded games filter above the library to find local games. Save as usual.
 
 ## When you're back
 
-Open RomP while connected to your server. It retries pending uploads. Give those time to finish before continuing on another computer.
+Open RomP while connected to your server. Wait for RomP to upload your saves before you play on another computer.
 
 If the save changed in both places, RomP asks which copy to keep. See [how saves sync](../../understanding/saves/).
