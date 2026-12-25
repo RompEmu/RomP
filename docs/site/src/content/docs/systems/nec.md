@@ -9,7 +9,7 @@ Use the `tg16` platform for `.pce` cards. [Beetle PCE Fast](https://docs.libretr
 
 ## SuperGrafx
 
-Choose `supergrafx` for SuperGrafx games, including those with a `.pce` extension. This selects [Beetle SuperGrafx](https://docs.libretro.com/library/beetle_sgx/). It also opens `.sgx` files.
+Put SuperGrafx games under `supergrafx` in RomM, even if they end in `.pce`. RomP will use [Beetle SuperGrafx](https://docs.libretro.com/library/beetle_sgx/). It also opens `.sgx` files.
 
 ## PC Engine CD and TurboGrafx-CD
 

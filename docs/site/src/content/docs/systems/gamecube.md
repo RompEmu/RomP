@@ -7,7 +7,7 @@ description: Choose files for Dolphin, set up a controller and adjust resolution
 
 ## GameCube
 
-Use `.gcm`, `.iso` or `.rvz` files. For a light press on a trigger, press the left or right stick. For games that span two discs, keep the discs together as one game in RomM. When the game asks for the second disc, switch discs in the game menu so you keep playing from the same save.
+Use `.gcm`, `.iso` or `.rvz` files. Click the left or right stick for a light press on the matching trigger. For games that span two discs, keep the discs together as one game in RomM. When the game asks for the second disc, switch discs in the game menu so you keep playing from the same save.
 
 ## Wii
 
@@ -19,4 +19,4 @@ For Wii U games, see the [Cemu guide](../wii-u/).
 
 ## Change the picture
 
-Open **Settings** and choose **Consoles**. When **GameCube and Wii** offers **Resolution**, try **Native** first. If the game runs smoothly, try **2x** for a sharper picture. The choice applies to both systems.
+Open **Settings** and choose **Consoles**. Under **GameCube and Wii**, start with **Resolution** set to **Native** if available. If the game runs smoothly, try **2x** for a sharper picture. The choice applies to both systems.

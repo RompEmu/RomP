@@ -26,4 +26,4 @@ For a C64 tape, keep the `.tap` file. Press **Select** for the virtual keyboard.
 
 ## MSX, MSX2 and MSX2+
 
-[blueMSX](https://docs.libretro.com/library/bluemsx/) opens `.rom` cartridges, `.dsk` disks and `.cas` tapes. Stay online for the first game so RomP can download the machine files and game database. For a disk with the same extension as an Amstrad disk, check the platform in RomM.
+[blueMSX](https://docs.libretro.com/library/bluemsx/) opens `.rom` cartridges, `.dsk` disks and `.cas` tapes. Stay online for the first game so RomP can download the machine files and game database. Amstrad also uses `.dsk`, so check which computer the game is listed under in RomM.

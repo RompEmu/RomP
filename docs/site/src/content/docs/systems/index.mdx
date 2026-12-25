@@ -14,12 +14,12 @@ The last column shows whether you need firmware. **Automatic** means RomP downlo
 
 ## Emulator choices
 
-Under **Consoles** in **Settings**, look for **Emulator core** to choose between emulators for the same system. If you own PICO-8, set **Emulator** under **PICO-8** to **PICO-8** to open games in your copy.
+Open **Settings** and choose **Consoles**. If your system lists more than one emulator, pick one under **Emulator core**. For PICO-8, see [how to use your own copy](fantasy/#play-with-your-own-copy-of-pico-8).
 
-Most emulators run as [libretro](https://www.libretro.com) cores. xemu and RPCS3 run as separate apps. RomP provides its own builds of ARMSX2 and FAKE-08 and its own build of Vita3K for Apple silicon.
+Most emulators run as [libretro](https://www.libretro.com) cores. xemu and RPCS3 run as separate apps. RomP uses its own builds of ARMSX2 and FAKE-08. On Apple silicon it also uses its own build of Vita3K.
 
 ## Graphics
 
 Dolphin, PPSSPP, Flycast, Beetle PSX HW, SwanStation, Mupen64Plus-Next and the PS2 emulators use Vulkan when available. On macOS, RomP includes MoltenVK for this.
 
-If Vulkan fails, RomP can restart the game with OpenGL. For these emulators except ARMSX2, you can also choose OpenGL under **Graphics** in the console settings.
+If Vulkan fails, RomP can restart the game with OpenGL. To switch manually, choose **OpenGL** under **Graphics** in the console settings. ARMSX2 only supports Vulkan.

@@ -25,8 +25,8 @@ ProSystem plays `.a78` and `.bin` files. The controller's **Start** button pause
 
 ## Atari 8-bit and XEGS
 
-Atari800 opens disks such as `.atr`, cartridges such as `.car` and programs such as `.xex`. Keep these separate from Atari ST disks. If a title asks for Atari BASIC, check for `ATARIBAS.ROM`. Press **F12** to open RomP's menu while the keyboard is in use.
+Atari800 opens `.atr` disks, `.car` cartridges and `.xex` programs. Keep these separate from Atari ST disks. If a title asks for Atari BASIC, check for `ATARIBAS.ROM`. Press **F12** to open RomP's menu while the keyboard is in use.
 
 ## Atari ST
 
-[Hatari](https://docs.libretro.com/library/hatari/) needs `tos.img` in the Atari ST firmware. Use a disk such as `.st` or `.msa`. Click in the game to use the mouse. Press **F12** to release it and open the menu.
+[Hatari](https://docs.libretro.com/library/hatari/) needs `tos.img` in the Atari ST firmware. Use a `.st` or `.msa` disk image. Click in the game to use the mouse. Press **F12** to release it and open the menu.

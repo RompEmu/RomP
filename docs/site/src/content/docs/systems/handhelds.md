@@ -13,7 +13,7 @@ description: Rotate the WonderSwan display and identify uncommon handheld cartri
 
 ## Mega Duck and Cougar Boy
 
-Both names refer to the same handheld. SameDuck opens `.duck` and `.bin` games. In RomM look for `mega-duck-slash-cougar-boy`, even if your cartridge only says Cougar Boy.
+Mega Duck and Cougar Boy are two names for the same handheld. SameDuck opens `.duck` and `.bin` games. In RomM, look for `mega-duck-slash-cougar-boy`, even if your cartridge only says Cougar Boy.
 
 ## Watara Supervision
 

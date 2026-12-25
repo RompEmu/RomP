@@ -11,10 +11,10 @@ RomP downloads [its build of FAKE-08](https://github.com/RompEmu/fake-08). Use t
 
 ### Play with your own copy of PICO-8
 
-If a cartridge has trouble with FAKE-08 and you own PICO-8, open **Settings** and choose **Consoles**. Find **PICO-8** and set **Emulator** to **PICO-8**. If RomP can't find it, choose where you installed it.
+If a cartridge won't run in FAKE-08 and you own PICO-8, open **Settings** and choose **Consoles**. Find **PICO-8** and set **Emulator** to **PICO-8**. If RomP can't find it, choose where you installed it.
 
 PICO-8 opens in a separate window and uses its own controls and saves. RomP's game menu, looks and save sync don't apply. Quit with **Ctrl+Q** or **Alt+F4** on Windows. Switch back to FAKE-08 to use your earlier saves.
 
 ## TIC-80
 
-Use a `.tic` cartridge under `tic-80`. RomP downloads the [TIC-80 emulator](https://docs.libretro.com/library/tic80/). If you change the buttons, choose the TIC-80 layout. It has four face buttons where PICO-8 has two.
+Use a `.tic` cartridge under `tic-80`. RomP downloads the [TIC-80 emulator](https://docs.libretro.com/library/tic80/). If you change the buttons, choose the TIC-80 layout. The TIC-80 layout has four face buttons. PICO-8 has two.

@@ -9,11 +9,11 @@ description: Choose the right Game Boy platform and find the controls for smalle
 
 On the keyboard, press **X** for A and **Z** for B. On Game Boy Advance, **Q** and **W** are the shoulder buttons.
 
-If you're coming from another GBA emulator, RomM 5.5 or later can convert compatible in-game saves for RomP. Save states depend on the emulator that made them.
+RomM 5.5 or later can convert compatible in-game saves from other GBA emulators. Save states depend on the emulator that made them.
 
 ## Game and Watch
 
-Use `.mgw` files with the Game & Watch emulator. Press **Start** in the game to see its button layout. Two handhelds that look similar can have different controls.
+Use `.mgw` files with the Game & Watch emulator. Press **Start** in the game to see its button layout. The controls vary from game to game.
 
 ## Pokemon Mini
 

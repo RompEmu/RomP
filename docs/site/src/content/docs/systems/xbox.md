@@ -5,7 +5,7 @@ description: Prepare a disc for xemu and check the two files needed to start the
 
 ## Check the disc
 
-[xemu needs an XISO disc image](https://xemu.app/docs/disc-images/). XISO files usually end in `.iso`. A full copy of an Xbox disc can have that same extension, so check the format if the console boots but the game doesn't start. Renaming a file won't change its format.
+[xemu needs an XISO disc image](https://xemu.app/docs/disc-images/). XISO files usually end in `.iso`. If the console boots but the game won't start, check whether you have a full disc image. Full disc images can end in `.iso` too. Renaming it won't turn it into an XISO.
 
 ## Add both firmware files
 
@@ -15,4 +15,4 @@ RomP downloads xemu and prepares a virtual hard drive. You don't need to add the
 
 ## Save on this computer
 
-Save from the game's own menu. Xbox saves stay on this computer. They won't appear on a second computer when you sign in to RomM.
+Save from the game's own menu. Xbox saves stay on this computer and don't sync with RomM.

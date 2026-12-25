@@ -9,11 +9,11 @@ description: Choose a cartridge or disc format and match the BIOS to your region
 
 ## Master System, Game Gear and SG-1000
 
-These use Genesis Plus GX too. The file names help if you're sorting a mixed collection. Put `.sms` games under Master System, `.gg` under Game Gear and `.sg` under SG-1000.
+Genesis Plus GX also runs these three systems. Put `.sms` games under Master System, `.gg` under Game Gear and `.sg` under SG-1000.
 
 ## Sega CD and Mega CD
 
-Keep discs under `segacd`. Use a single `.chd` or keep a `.cue` with all the track files it names. Missing audio tracks can leave you with a game that plays without music.
+Keep discs under `segacd`. Use a single `.chd` or keep a `.cue` with all the track files it names. If the game runs but the music is missing, check the audio tracks.
 
 Add the [BIOS](../../guides/firmware/) for the disc region. Use `bios_CD_U.bin` for North America, `bios_CD_E.bin` for Europe or `bios_CD_J.bin` for Japan.
 
