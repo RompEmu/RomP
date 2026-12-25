@@ -3,7 +3,7 @@ title: I can't open the game menu
 description: Choose the right key when the game takes keyboard input or Steam uses the Guide button.
 ---
 
-Click the game window and press **Esc**. If the game uses the keyboard for typing, press **F12** instead. This includes DOS, Amiga and Commodore 64 games.
+Click the game window and press **Esc**. If the game uses the keyboard for typing, press **F12** instead. This includes DOS, Amiga, ScummVM and Commodore 64 games.
 
 ## The Guide button opens another app
 

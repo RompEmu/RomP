@@ -3,6 +3,8 @@ title: DOS
 description: Choose a startup program, use the mouse or install an operating system in DOSBox Pure.
 ---
 
+import Change from '../../../components/Change.astro';
+
 ## Start a game
 
 Keep one game's files together in a ZIP. [DOSBox Pure](https://docs.libretro.com/library/dosbox_pure/) can open it directly. If you see several programs, choose the game's `.exe`, `.com` or `.bat` file. A file named `SETUP.EXE` often opens the sound and display settings.
@@ -10,6 +12,10 @@ Keep one game's files together in a ZIP. [DOSBox Pure](https://docs.libretro.com
 ## Use the keyboard and mouse
 
 Click in the game to capture the mouse. While playing, your keyboard types into DOS. Press **F12** to release the mouse and open RomP's menu.
+
+<Change added="unreleased" feature="mouse-speed" />
+
+If the pointer moves too fast in full screen, lower **Captured mouse speed** in the game menu.
 
 The [controller editor](../../guides/controller/) shows a four-button Gravis GamePad. DOSBox Pure can also choose a layout for the game.
 

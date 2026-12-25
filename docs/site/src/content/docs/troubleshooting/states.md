@@ -13,6 +13,6 @@ If the state opens, save inside the game before switching emulators again. If it
 
 ## This emulator can't save states
 
-Wii U, PS Vita and FAKE-08 use the game's own save options. Open the game's load menu to continue.
+Wii U, ScummVM, PS Vita and FAKE-08 use the game's own save options. Open the game's load menu to continue.
 
 If RomP says the automatic save was set aside, start the game again. You can still try a manual save slot or an in-game save.

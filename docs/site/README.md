@@ -70,7 +70,7 @@ To try a release without creating a tag, run `npm run pages -- 0.26.0` with the 
 
 ## Publish the guide
 
-The first guide covers 0.25.0. That tag predates the guide, so the build reads the reviewed snapshot at commit `2642a4b`. Keep that commit in the history when merging. Later versions come from their release tags. The build reads the guides from oldest to newest and records where each feature first appeared. It can then show the release number in later guides without editing the tagged source.
+The first guide covers 0.25.0. That tag predates the guide, so the build reads the reviewed snapshot at commit `9d2ddc3`. Keep that commit in the history when merging. Later versions come from their release tags. The build reads the guides from oldest to newest and records where each feature first appeared. It can then show the release number in later guides without editing the tagged source.
 
 CI checks links, images, headings, sidebar entries and version labels. The release workflow checks the guide before publishing the app. It uses the tag version and includes only published releases in the archive. Local builds use merged tags.
 

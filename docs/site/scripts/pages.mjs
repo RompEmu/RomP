@@ -6,7 +6,7 @@ import { validate } from './validate.mjs';
 
 // The first release predates the guide. This commit contains its reviewed backport.
 const first = '0.25.0';
-const baseline = '2642a4bb9d9174ed8376f521409d707dc88a5086';
+const baseline = '9d2ddc3378fd203cbb2f26484ea6612a115c94ed';
 const sources = new Map([[first, baseline]]);
 const [candidate] = process.argv.slice(2);
 const tags = process.env.ROMP_DOCS_TAGS ?? execFileSync('git', ['tag', '--merged', 'HEAD', '-l', 'v*'], { encoding: 'utf8' });
