@@ -11,8 +11,8 @@ Try **1.5x** if the text is small or **2x** if you sit far from the display. Cho
 
 ## Change the language
 
-Choose your language and leave Settings so the remaining labels can update. This changes RomP's menus. To play a game in another language, check the [available versions](../../playing/versions/) or [translation patches](../../playing/patches/).
+Choose your language, then leave Settings to see it throughout RomP's menus. To play a game in another language, check the [available versions](../../playing/versions/) or [translation patches](../../playing/patches/).
 
 ## Switch between light and dark
 
-Choose **Light** or **Dark** to keep one appearance all the time. Choose **System** to follow your computer's preference. To change the colours of a game, open [Looks](../looks/) instead.
+Choose **Light** or **Dark**, or let **System** follow your computer's settings. To change the colours of a game, open [Looks](../looks/) instead.

@@ -5,15 +5,15 @@ description: Save at a checkpoint, pick a save slot or continue where you stoppe
 
 ## Save inside the game
 
-Use the game's save menu or reach a checkpoint. Wait for the game to finish saving, then open the [game menu](../menu/) and choose **Quit game**. This gives RomP a chance to send your progress to RomM.
+Use the game's save menu or reach a checkpoint. Wait for the game to finish saving, then open the [game menu](../menu/) and choose **Quit game**. RomP then uploads your save to RomM.
 
 If you're [switching computers](../../guides/move/), wait for the upload to finish before starting on the other one. [How saves sync](../../understanding/saves/) lists the systems that keep progress on one computer.
 
 ## Save a particular moment
 
-Suppose you're about to try a difficult jump. Open the game menu and choose **Save states**. Pick an empty slot and choose **Save**. The picture helps you recognize that moment later.
+To save just before a difficult jump, open the game menu and choose **Save states**. Pick an empty slot and choose **Save**. The slot shows a picture of where you saved.
 
-To try the jump again, open **Save states** and choose **Load** on that slot. Loading takes you back immediately. If you want to keep your current position too, save it in a different slot first.
+To retry the jump, choose **Load** on that slot. This takes you straight back, so save in a different slot first if you want to keep your current progress.
 
 With the default [keyboard shortcuts](../../reference/controls/), **F6** moves to the next slot, **F5** saves and **F7** loads. In games that take keyboard input directly, use the menu instead.
 

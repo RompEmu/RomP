@@ -4,7 +4,7 @@ import { edition, latest } from '../versions.mjs';
 {edition !== latest && (
   <div class:list={['notice', { nightly: edition === 'nightly' }]} data-pagefind-ignore>
     {edition === 'nightly'
-      ? 'Nightly build. Some features are still in development.'
+      ? 'This guide covers the nightly build. Some features aren\'t in the latest release.'
       : `You're reading the guide for RomP ${edition}.`}
     {latest && <a href={`/RomP/${latest}/`} data-latest={latest}>View the latest release guide</a>}
   </div>

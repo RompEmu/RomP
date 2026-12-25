@@ -3,7 +3,7 @@ title: Keyboard controls
 description: The default keys for playing games and opening the game menu.
 ---
 
-When a game takes keyboard input directly, press **F12** to open the menu and release the mouse. This applies to games on systems such as DOS and Amiga.
+In games that use the keyboard for typing, such as DOS and Amiga games, press **F12** to open the menu and release the mouse.
 
 For games that use the keyboard as a controller, these are the default keys.
 

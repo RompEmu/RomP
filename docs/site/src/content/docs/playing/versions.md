@@ -11,6 +11,6 @@ When you're online, RomP can tell RomM which version to use as your main one. An
 
 ## Choose a file within one version
 
-A single game in RomM can contain several files you can start, such as two translations or several disc playlists. Use the file list to choose one. RomP marks the ones you've already downloaded.
+One version can have several files, such as two translations or a playlist for each disc set. Pick the file you want to start. RomP marks the files you've downloaded.
 
 For a game that asks for another disc while you play, [change discs in the game menu](../discs/). If the translation is a patch that RomM applies to an existing cartridge, [choose the patch](../patches/) on the game page.

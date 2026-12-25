@@ -21,7 +21,7 @@ import { edition, editions, latest } from '../versions.mjs';
       const response = await fetch(base + 'routes.json');
       const routes: string[] = await response.json();
       if (routes.includes(path)) return location.assign(base + path + location.search + location.hash);
-      if (confirm('This page is missing from that version. Open its home page instead?')) {
+      if (confirm('This page isn\'t available in that version. Open the guide\'s home page?')) {
         location.assign(base);
       }
     } catch {

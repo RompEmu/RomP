@@ -7,7 +7,7 @@ description: Check your computer, RomM version and library before installing Rom
 
 Use a Mac with Apple silicon and macOS 11 or later, or a 64-bit Intel or AMD PC running Windows or Linux. A keyboard is enough to get started. For games that use analog sticks, a controller helps.
 
-Your computer runs the games. A computer that handles Game Boy games well may struggle with a PS3 game, even if both games come from the same server.
+Games run on the computer where you play. A laptop that plays Game Boy games smoothly may struggle with PS3 games.
 
 ## A RomM library
 
@@ -17,7 +17,7 @@ If you don't have a server yet, start with the [RomM setup guide](https://docs.r
 
 ## Room for a game
 
-Allow space for the game and its emulator. A disc in a ZIP may need room for both the ZIP and the unpacked disc. Some systems also need [firmware files](../../guides/firmware/). The [system directory](../../systems/) lists which ones.
+Allow space for the game and its emulator. For a disc game in a ZIP file, leave room for both the ZIP and the unpacked disc. Some systems also need [firmware files](../../guides/firmware/). The [system directory](../../systems/) lists which ones.
 
 If your computer already has access to the games folder on your server, you can [use that library directly](../../guides/local-library/).
 

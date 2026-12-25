@@ -1,6 +1,6 @@
 ---
 title: Play together
-description: Find a game for two or four players and choose who controls each player.
+description: Find a multiplayer game and assign controllers.
 ---
 
 ## Find a game
@@ -11,9 +11,9 @@ The count comes from the game listing. Check the game itself to see whether you 
 
 ## Share a keyboard and controller
 
-For one person on the keyboard and one on a controller, open **Settings** and choose **Players**. The keyboard and first controller both start as Player 1. Set the controller to **Player 2**.
+The keyboard and the first controller both control Player 1 by default. To play together, open **Settings**, choose **Players** and set the controller to **Player 2**.
 
-For two controllers, press a button on each one in turn. Look for **Button pressed** and assign the first pad to **Player 1** and the second to **Player 2**.
+If you have two controllers, press a button on each in turn. Look for **Button pressed** and assign the first pad to **Player 1** and the second to **Player 2**.
 
 ## Start a local game
 
