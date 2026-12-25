@@ -3,11 +3,11 @@ title: Saves aren't syncing
 description: Check pending uploads, server access and two copies of the same save.
 ---
 
-If your latest progress is on another computer, open RomP there first. Save inside the game and quit the game. Leave RomP open until the upload finishes. If you see **Still syncing your saves**, wait before starting another session.
+Go back to the computer you last played on. If the game is still running, save and quit. Leave RomP open until the upload finishes. If you see **Still syncing your saves**, wait before starting another session.
 
 ## Saves will sync when the server is reachable
 
-[Check that you're online](../offline/). RomP retries pending uploads every five minutes while online and when you start the app again. If you see **Pair again to turn on save sync**, open **Settings**, choose **Account** and select **Pair again** under **Device access**.
+[Check that you're online](../offline/). RomP retries pending uploads when you reopen the app and every five minutes while online. If you see **Pair again to turn on save sync**, open **Settings**, choose **Account** and select **Pair again** under **Device access**.
 
 If you see **Couldn't get your save from RomM**, choosing **Play** uses the local copy. It may be older. If you're expecting progress from another computer, cancel and check that computer first.
 

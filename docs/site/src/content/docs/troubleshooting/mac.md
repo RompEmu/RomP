@@ -3,7 +3,7 @@ title: RomP won't open on macOS
 description: Check the Mac model and the copy of RomP you downloaded.
 ---
 
-Open **About This Mac** from the Apple menu. Look for an Apple chip and macOS 11 or later. The macOS release is for Apple silicon.
+RomP needs a Mac with Apple silicon and macOS 11 or later. Check both in **About This Mac** in the Apple menu.
 
 ## macOS can't verify the app
 

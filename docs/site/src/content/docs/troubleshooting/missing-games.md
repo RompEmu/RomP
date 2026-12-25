@@ -7,7 +7,7 @@ description: Find a game hidden by filters, grouped versions or an incomplete li
 
 Choose **All games** and clear the game search and **Filter consoles** boxes. If you see **No games match**, choose **Clear filters**.
 
-Check the buttons above the covers. Select the gamepad for any number of players. If the download button says **Show all games** when you point at it, click it. [Offline mode](../offline/) also limits the list to downloaded games.
+Click the gamepad above the covers to clear the player filter. Hover over the download icon. If it says **Show all games**, click it too. [Offline mode](../offline/) also limits the list to downloaded games.
 
 ## Only one version is missing
 

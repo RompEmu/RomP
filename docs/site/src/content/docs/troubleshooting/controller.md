@@ -7,9 +7,9 @@ Open **Settings** and choose **Players**. Press a button on your controller. The
 
 ## The controller isn't listed
 
-Check whether your computer sees it. For Bluetooth, check that it's connected to this computer. For USB, try a cable that carries data. Some cables only charge the controller.
+For a wireless controller, check your computer's Bluetooth settings. For USB, try a different cable. Some cables only charge the controller.
 
-Connect the controller before reopening RomP. If you usually start RomP through another app, try opening RomP directly once to check whether that app is changing the controls.
+Restart RomP with the controller connected. If you normally use a launcher, open RomP directly this time. The launcher may be changing the controls.
 
 ## The controller works in the library but not in a game
 

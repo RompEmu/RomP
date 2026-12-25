@@ -3,7 +3,7 @@ title: RomP still offers Download
 description: Check why a game on a mounted drive is missing its Play button.
 ---
 
-Open the game file in your file manager on the computer running RomP. Can you see the folder and read the file? If the drive was disconnected, reconnect it before opening the game's page again.
+On the computer running RomP, try opening the game's folder in your file manager. If the drive is disconnected, reconnect it and reopen the game page.
 
 ## Check the folder you chose
 

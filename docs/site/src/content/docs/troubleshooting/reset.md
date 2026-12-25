@@ -1,6 +1,6 @@
 ---
 title: Reset settings safely
-description: Undo one change at a time and back up your progress before doing more.
+description: Reset individual settings and back up your games and saves.
 ---
 
 ## Start with the setting that changed
@@ -13,9 +13,9 @@ If you see **Pair again** under **Account**, use it to renew access. Signing out
 
 Save inside the game and quit it. Let pending uploads finish if you can. Open **Settings**, choose **Storage** and select **Show folder**. Leave that folder open in your file manager and quit RomP completely.
 
-Copy the whole RomP data folder to a separate private location with enough space. If RomP won't open, the [logs page](../logs/) lists the default paths. The data folder is the folder containing `logs`.
+Copy the entire RomP data folder somewhere private. It can contain sign-in details. If RomP won't open, the [logs page](../logs/) lists the default paths. Go up one level from `logs` to find the data folder.
 
-Check that the copy includes the `saves` folder if you've played games. Keep the whole copy private. It can contain sign-in details. Xbox, PS3 and standalone PICO-8 progress won't come back from RomM. Back up any files those apps keep separately too.
+Check that the backup includes `saves` if you've played any games. Back up any files Xbox, PS3 and standalone PICO-8 keep outside this folder too. Those saves don't sync with RomM.
 
 ## Before a full reset
 

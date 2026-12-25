@@ -15,4 +15,4 @@ Check the download filter. If its tooltip says **Show all games**, select it to 
 
 If RomP says **This device was signed out by the server**, [approve this computer again](../../getting-started/connect/). Use the same RomM account so you get your own library and saves.
 
-If you played offline, leave RomP open while it [syncs your saves](../sync/) before you play on another computer.
+If you played offline, let RomP finish [syncing your saves](../sync/) before you switch computers.

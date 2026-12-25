@@ -11,9 +11,9 @@ A game marked as a physical copy can have a cover in RomM without a game file. I
 
 ## Could not save the file
 
-Read the rest of the message. For a disk space error, check the drive where RomP stores its downloads. Open **Settings**, choose **Storage** and select **Show folder** to find it.
+If the message says you're out of space, open **Settings**, choose **Storage** and select **Show folder**. Check how much room is left on that drive.
 
-A ZIP or 7z disc can need space for both the download and the unpacked game. Turning off **Keep unpacked discs** under **General** still leaves RomP needing room to unpack the game while you play.
+For a disc in a ZIP or 7z archive, leave room for both the download and the unpacked disc. RomP needs space to unpack it even with **Keep unpacked discs** turned off under **General**.
 
 ## The downloaded file is corrupted
 

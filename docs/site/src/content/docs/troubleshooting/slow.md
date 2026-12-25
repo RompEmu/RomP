@@ -11,11 +11,11 @@ Open **Settings** and choose **General**. Turn off **Pause when the game window 
 
 Open **Settings** and choose **Consoles**. Find your system and set **Resolution** to **Native** if it's available. Start the game again and try the same area. If that helps, increase the resolution one step at a time.
 
-RomP runs games on the computer you're using. A faster RomM server won't improve the frame rate once the game is running.
+Your computer runs the game, so a faster RomM server won't improve the frame rate.
 
 ## The game stutters in new areas
 
-Some games pause briefly while the graphics driver prepares new effects. Play through the same area a second time. If the pauses come back on every launch, check that you're using a [recent release](../../getting-started/install/). Older Mac builds could lose some of this work between PS2 sessions.
+Some games pause briefly while the graphics driver prepares new effects. Play through the same area a second time. If the pauses come back on every launch, check that you're using a [recent release](../../getting-started/install/). Older Mac versions of RomP sometimes had to prepare the same effects again each time you started a PS2 game.
 
 ## Only the first few seconds are slow
 

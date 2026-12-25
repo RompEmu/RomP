@@ -7,7 +7,7 @@ description: Check a Windows security warning or a missing file after extracting
 
 Check where the file came from. Use the Windows ZIP from the [official RomP releases](https://github.com/RompEmu/RomP/releases/latest). An unfamiliar app can trigger a reputation warning. [Microsoft explains the different checks](https://support.microsoft.com/en-us/windows/security/windows-security/app-browser-control-in-the-windows-security-app).
 
-If Windows reports a threat, leave the file blocked. If the computer is managed by work or school, ask the administrator about the warning. Keep Windows security checks enabled.
+Keep Windows security checks enabled. If Windows reports a threat, leave the file blocked. On a work or school computer, ask the administrator about the warning.
 
 ## Windows can't find a file
 
