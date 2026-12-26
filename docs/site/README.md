@@ -67,11 +67,3 @@ python3 -m http.server 4322 --bind 127.0.0.1 --directory pages
 Open [the local guide](http://127.0.0.1:4322/RomP/). The home page opens the latest stable guide. Choose **Nightly** to see the working copy. Each version has its own search index. The development server previews just the working copy and shows the labels as written.
 
 To try a release without creating a tag, run `npm run pages -- 0.26.0` with the version you want to test. Run `npm run pages` again to remove the preview release.
-
-## Publish the guide
-
-The first guide covers 0.25.0. That tag predates the guide, so the build reads the reviewed snapshot at commit `9d2ddc3`. Keep that commit in the history when merging. Later versions come from their release tags. The build reads the guides from oldest to newest and records where each feature first appeared. It can then show the release number in later guides without editing the tagged source.
-
-CI checks links, images, headings, sidebar entries and version labels. The release workflow checks the guide before publishing the app. It uses the tag version and includes only published releases in the archive. Local builds use merged tags.
-
-For the RomP repository, choose **GitHub Actions** as the source in **Settings** under **Pages**. If the `github-pages` environment restricts deployments, allow `main` and release tags matching `v*`. Once Pages is enabled, successful nightly and release workflows publish the guides at `https://rompemu.github.io/RomP/` and include the guide link in the release notes.
