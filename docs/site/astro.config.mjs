@@ -33,7 +33,8 @@ export default defineConfig({
           'customizing/keyboard', 'customizing/accessories', 'customizing/interface',
         ] },
         { label: 'Library', collapsed: true, items: [
-          'guides/library', 'guides/game', 'guides/downloads', 'guides/firmware', 'guides/local-library', 'guides/offline',
+          'guides/library', 'guides/game', 'guides/romm-links', 'guides/downloads',
+          'guides/firmware', 'guides/local-library', 'guides/offline',
         ] },
         { label: 'Saves', collapsed: true, items: [
           'guides/playthroughs', 'guides/history', 'guides/move',

@@ -1,5 +1,5 @@
 export const groups = [
-  ['Connection and library', ['connect', 'offline', 'missing-games', 'shared-library', 'download']],
+  ['Connection and library', ['connect', 'offline', 'romm-links', 'missing-games', 'shared-library', 'download']],
   ['Playing games', ['launch', 'slow', 'black-screen', 'crash', 'sound', 'achievements']],
   ['Controls', ['controller', 'buttons', 'mouse', 'menu']],
   ['Saves', ['sync', 'progress', 'states']],

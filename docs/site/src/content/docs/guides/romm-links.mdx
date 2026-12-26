@@ -1,0 +1,39 @@
+---
+title: Open games from RomM
+added: unreleased
+description: Open a game's page in RomP from your browser and choose which app handles RomM links.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+When you're browsing RomM, **Open in app** sends a link like `romm://play/123` to RomP on the same computer. RomP opens the [game page](../game/) and waits for you to choose **Play**.
+
+## Set up RomP
+
+[Connect RomP](../../getting-started/connect/) to the same server you use in your browser.
+
+<Tabs syncKey="os">
+  <TabItem label="macOS">
+    Open **RomP** from **Applications**. The Mac app includes support for `romm://` links.
+  </TabItem>
+  <TabItem label="Windows">
+    Run **romp.exe** from the folder where you extracted it. If no other app handles `romm://` links, RomP registers itself automatically.
+
+    If another app already opens these links, RomP asks **Open RomM links in RomP?** Choose **Open Default Apps**, then select **RomP** for **ROMM** in Windows. Choose **Keep current app** to leave things as they are.
+
+    To switch later, open **Settings** in RomP and select **General**. Next to **RomM links**, click **Choose app**.
+  </TabItem>
+  <TabItem label="Linux">
+    The `.deb` and `.rpm` packages tell your desktop that RomP can open `romm://` links. If you use the AppImage, add it to your applications menu with your desktop's AppImage integration tool. Running the file by itself won't register the links.
+  </TabItem>
+</Tabs>
+
+## Turn on the button in RomM
+
+In your browser, open **Settings** in RomM and choose **User interface**. Under **Gameplay**, turn on **Open in an installed app**. Repeat this in each browser you use.
+
+Open a game in RomM and choose **Open in app**. If your browser asks which app to use, choose RomP. If RomP is already running, it uses the same window.
+
+Check the title in RomP, choose **Download** if needed, then **Play**. The separate **Install on device** option in RomM sends a download to the device you pick.
+
+If the button is missing or the wrong app opens, see [RomM links aren't working](../../troubleshooting/romm-links/).
