@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/RompEmu/RomP/releases/latest"><img src="https://img.shields.io/github/v/release/RompEmu/RomP" alt="Latest release"></a>
+  <a href="https://rompemu.github.io/RomP/"><img src="https://img.shields.io/badge/docs-user%20guide-blue" alt="RomP user guide"></a>
   <a href="https://github.com/RompEmu/RomP/releases/tag/nightly"><img src="https://github.com/RompEmu/RomP/actions/workflows/nightly.yml/badge.svg?branch=main" alt="Nightly build"></a>
   <a href="https://github.com/RompEmu/RomP/actions/workflows/ci.yml"><img src="https://github.com/RompEmu/RomP/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
 </p>
