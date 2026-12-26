@@ -3,16 +3,11 @@ name: Documentation
 on:
   workflow_call:
     inputs:
-      publish:
+      upload:
         type: boolean
         default: false
 
 permissions: {}
-
-# Serialize the full build and deployment so a nightly cannot replace a newer release index.
-concurrency:
-  group: docs-${{ inputs.publish && 'pages' || github.run_id }}
-  cancel-in-progress: false
 
 jobs:
   docs:
@@ -54,21 +49,6 @@ jobs:
             npm run pages
           fi
       - uses: actions/upload-pages-artifact@v5.0.1
-        if: inputs.publish
+        if: inputs.upload
         with:
           path: docs/site/pages/RomP
-
-  deploy:
-    needs: docs
-    if: inputs.publish
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Publish the guides
-        id: deployment
-        uses: actions/deploy-pages@v5.0.1

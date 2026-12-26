@@ -1,0 +1,33 @@
+name: Publish documentation
+
+on:
+  workflow_call:
+
+permissions: {}
+
+# Serialize the full build and deployment so a nightly cannot replace a newer release index.
+concurrency:
+  group: docs-pages
+  cancel-in-progress: false
+
+jobs:
+  docs:
+    uses: ./.github/workflows/docs.yml
+    permissions:
+      contents: read
+    with:
+      upload: true
+
+  deploy:
+    needs: docs
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the guides
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1

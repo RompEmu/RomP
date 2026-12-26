@@ -58,10 +58,8 @@ jobs:
   publish-docs:
     needs: publish
     if: github.event.repository.has_pages && github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/docs.yml
+    uses: ./.github/workflows/publish-docs.yml
     permissions:
       contents: read
       pages: write
       id-token: write
-    with:
-      publish: true
