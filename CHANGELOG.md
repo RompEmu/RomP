@@ -15,6 +15,11 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 - Starting RomP while it's already open brings its window forward instead of opening a second RomP.
 
+### Fixed
+
+- Game Boy Advance games now load smaller in-game saves correctly. RomP could replace them with a blank or shortened save and upload it to RomM.
+- If RomP can't read an in-game save or its size is incompatible with the emulator, it stops the game from starting and keeps the original file.
+
 ## [0.25.0] - 2026-12-20
 
 ### Added

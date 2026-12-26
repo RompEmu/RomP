@@ -42,10 +42,44 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
     })
 }
 
+// mGBA can expose 128 KiB during detection, then 512 bytes of EEPROM, then
+// 8 KiB when the game first accesses a higher address. Keep the whole baseline
+// so a temporary shrink never loses bytes or counts as an in-game write.
+struct Sram {
+    baseline: Vec<u8>,
+    gba_file_len: Option<usize>,
+}
+
+impl Sram {
+    fn updated(&self, region: &[u8]) -> Option<Self> {
+        let baseline = if self.gba_file_len.is_some() && region.len() < self.baseline.len() {
+            if self.baseline.starts_with(region) {
+                return None;
+            }
+            let mut merged = self.baseline.clone();
+            merged[..region.len()].copy_from_slice(region);
+            merged
+        } else {
+            if self.baseline == region {
+                return None;
+            }
+            region.to_vec()
+        };
+        Some(Self {
+            baseline,
+            gba_file_len: self.gba_file_len.map(|len| len.max(region.len())),
+        })
+    }
+
+    fn file_bytes(&self) -> &[u8] {
+        &self.baseline[..self.gba_file_len.unwrap_or(self.baseline.len())]
+    }
+}
+
 pub struct StateManager {
     save_dir: PathBuf,
     states_dir: PathBuf,
-    last_saved_sram: Option<Vec<u8>>,
+    last_saved_sram: Option<Sram>,
     last_check: Instant,
 }
 
@@ -67,36 +101,46 @@ impl StateManager {
         &mut self,
         core: &mut lr::Core,
         frontend: &mut Frontend,
+        mgba_gba: bool,
     ) -> anyhow::Result<()> {
         let region = unsafe { core.memory_region(lr::RETRO_MEMORY_SAVE_RAM, frontend) };
-        self.load_sram(region)
+        self.load_sram(region, mgba_gba)
     }
 
-    fn load_sram(&mut self, region: Option<&mut [u8]>) -> anyhow::Result<()> {
+    fn load_sram(&mut self, region: Option<&mut [u8]>, mgba_gba: bool) -> anyhow::Result<()> {
         let Some(region) = region else {
             // Some cores manage their own files. If save RAM appears later, only
             // allow a new save when there was no existing file to load.
             if !self.sram_path().try_exists().unwrap_or(true) {
-                self.last_saved_sram = Some(Vec::new());
+                self.last_saved_sram = Some(Sram {
+                    baseline: Vec::new(),
+                    gba_file_len: mgba_gba.then_some(0),
+                });
             } else {
                 warn!("Save RAM unavailable at launch, leaving game.srm alone");
             }
             return Ok(());
         };
-        match std::fs::read(self.sram_path()) {
+        let file_len = match std::fs::read(self.sram_path()) {
             Ok(bytes) => {
                 ensure!(
-                    bytes.len() == region.len(),
+                    bytes.len() == region.len()
+                        || (mgba_gba && bytes.len() < region.len()
+                            && matches!(bytes.len(), 512 | 8192 | 32768 | 65536)),
                     "The in-game save is {} bytes, but the emulator expects {} bytes. Your save was left untouched.",
                     bytes.len(), region.len()
                 );
-                region.copy_from_slice(&bytes);
+                region[..bytes.len()].copy_from_slice(&bytes);
                 info!(len = bytes.len(), "SRAM loaded");
+                bytes.len()
             }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => 0,
             Err(e) => return Err(e).context("Could not read the in-game save"),
-        }
-        self.last_saved_sram = Some(region.to_vec());
+        };
+        self.last_saved_sram = Some(Sram {
+            baseline: region.to_vec(),
+            gba_file_len: mgba_gba.then_some(file_len),
+        });
         Ok(())
     }
 
@@ -120,11 +164,10 @@ impl StateManager {
         let Some(previous) = &self.last_saved_sram else {
             return false;
         };
-        if previous == region {
+        let Some(snapshot) = previous.updated(region) else {
             return false;
-        }
-        let snapshot = region.to_vec();
-        match write_atomic(&self.sram_path(), &snapshot) {
+        };
+        match write_atomic(&self.sram_path(), snapshot.file_bytes()) {
             Ok(()) => {
                 self.last_saved_sram = Some(snapshot);
                 true
@@ -208,12 +251,95 @@ mod tests {
     use super::*;
 
     #[test]
+    fn gba_detection_leaves_the_file_and_unused_memory_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        for size in [512, 8192, 32768, 65536, 131072] {
+            let mut saves = StateManager::new(dir.path(), dir.path());
+            let original = vec![7; size];
+            std::fs::write(saves.sram_path(), &original).unwrap();
+            let mut ram = vec![0xff; 131072];
+            saves.load_sram(Some(&mut ram), true).unwrap();
+            assert_eq!(ram[..size], original);
+            assert!(ram[size..].iter().all(|&b| b == 0xff));
+            assert!(!saves.flush_region(&ram[..512]));
+            assert!(!saves.flush_region(&ram[..8192]));
+            assert_eq!(std::fs::read(saves.sram_path()).unwrap(), original);
+        }
+    }
+
+    #[test]
+    fn an_early_eeprom_write_preserves_bytes_the_game_can_access_later() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut saves = StateManager::new(dir.path(), dir.path());
+        let mut expected = vec![7; 8192];
+        expected[1024] = 42;
+        std::fs::write(saves.sram_path(), &expected).unwrap();
+        let mut ram = vec![0xff; 131072];
+        saves.load_sram(Some(&mut ram), true).unwrap();
+        ram[0] = 1;
+        expected[0] = 1;
+        assert!(saves.flush_region(&ram[..512]));
+        assert_eq!(std::fs::read(saves.sram_path()).unwrap(), expected);
+        assert!(!saves.flush_region(&ram[..8192]));
+        ram[1024] = 2;
+        expected[1024] = 2;
+        assert!(saves.flush_region(&ram[..8192]));
+        assert_eq!(std::fs::read(saves.sram_path()).unwrap(), expected);
+    }
+
+    #[test]
+    fn a_new_gba_save_grows_only_after_a_write() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut saves = StateManager::new(dir.path(), dir.path());
+        let mut ram = vec![0xff; 131072];
+        saves.load_sram(Some(&mut ram), true).unwrap();
+        assert!(!saves.flush_region(&ram[..512]));
+        assert!(!saves.sram_path().exists());
+        ram[1] = 1;
+        assert!(saves.flush_region(&ram[..512]));
+        assert!(!saves.flush_region(&ram[..8192]));
+        assert_eq!(std::fs::read(saves.sram_path()).unwrap(), ram[..512]);
+        ram[1024] = 2;
+        assert!(saves.flush_region(&ram[..8192]));
+        assert_eq!(std::fs::read(saves.sram_path()).unwrap(), ram[..8192]);
+    }
+
+    #[test]
+    fn only_known_gba_sizes_can_load_into_a_larger_region() {
+        let dir = tempfile::tempdir().unwrap();
+        for (size, gba) in [(512, false), (513, true), (131073, true)] {
+            let mut saves = StateManager::new(dir.path(), dir.path());
+            std::fs::write(saves.sram_path(), vec![7; size]).unwrap();
+            assert!(saves.load_sram(Some(&mut vec![0; 131072]), gba).is_err());
+        }
+    }
+
+    #[test]
+    fn a_failed_write_leaves_the_change_pending() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut saves = StateManager::new(dir.path(), dir.path());
+        std::fs::write(saves.sram_path(), [7; 4]).unwrap();
+        let mut ram = [0; 4];
+        saves.load_sram(Some(&mut ram), false).unwrap();
+        assert_eq!(ram, [7; 4]);
+        ram[0] = 9;
+        let tmp = saves.sram_path().with_extension("tmp");
+        std::fs::create_dir(&tmp).unwrap();
+        assert!(!saves.flush_region(&ram));
+        assert_eq!(std::fs::read(saves.sram_path()).unwrap(), [7; 4]);
+        std::fs::remove_dir(tmp).unwrap();
+        assert!(saves.flush_region(&ram));
+        assert_eq!(std::fs::read(saves.sram_path()).unwrap(), ram);
+        assert!(!saves.flush_region(&ram));
+    }
+
+    #[test]
     fn incompatible_saves_are_left_untouched() {
         let dir = tempfile::tempdir().unwrap();
         for size in [2, 8] {
             let mut saves = StateManager::new(dir.path(), dir.path());
             std::fs::write(saves.sram_path(), [7; 4]).unwrap();
-            assert!(saves.load_sram(Some(&mut vec![0; size])).is_err());
+            assert!(saves.load_sram(Some(&mut vec![0; size]), false).is_err());
             assert!(!saves.flush_region(&[1; 4]));
             assert_eq!(std::fs::read(saves.sram_path()).unwrap(), [7; 4]);
         }
@@ -224,7 +350,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut saves = StateManager::new(dir.path(), dir.path());
         std::fs::create_dir(saves.sram_path()).unwrap();
-        assert!(saves.load_sram(Some(&mut [0; 4])).is_err());
+        assert!(saves.load_sram(Some(&mut [0; 4]), false).is_err());
         std::fs::remove_dir(saves.sram_path()).unwrap();
         assert!(!saves.flush_region(&[1; 4]));
     }
@@ -233,10 +359,10 @@ mod tests {
     fn late_save_ram_can_create_a_save_but_cannot_replace_one_it_never_loaded() {
         let dir = tempfile::tempdir().unwrap();
         let mut saves = StateManager::new(dir.path(), dir.path());
-        saves.load_sram(None).unwrap();
+        saves.load_sram(None, false).unwrap();
         assert!(saves.flush_region(&[7; 4]));
         let mut saves = StateManager::new(dir.path(), dir.path());
-        saves.load_sram(None).unwrap();
+        saves.load_sram(None, false).unwrap();
         assert!(!saves.flush_region(&[1; 4]));
         assert_eq!(std::fs::read(saves.sram_path()).unwrap(), [7; 4]);
     }
