@@ -8,7 +8,6 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 const LOCK: &str = "romp.lock";
-const SOCKET: &str = "romp.sock";
 /// How long a launch keeps trying a RomP that is still starting, or is quitting.
 const PATIENCE: Duration = Duration::from_secs(15);
 const RETRY: Duration = Duration::from_millis(100);
@@ -44,11 +43,11 @@ fn claim_within(data: &Path, link: Option<&str>, patience: Duration) -> io::Resu
         .truncate(false)
         .write(true)
         .open(data.join(LOCK))?;
+    let socket = socket_path(data);
     let deadline = Instant::now() + patience;
     loop {
         match lock.try_lock() {
             Ok(()) => {
-                let socket = socket_path(data);
                 return Ok(Launch::First(Instance {
                     listener: listen(&socket),
                     socket,
@@ -59,7 +58,7 @@ fn claim_within(data: &Path, link: Option<&str>, patience: Duration) -> io::Resu
             Err(TryLockError::Error(e)) => return Err(e),
         }
         let left = deadline.saturating_duration_since(Instant::now());
-        match hand_over(&socket_path(data), link, left.max(RETRY)) {
+        match hand_over(&socket, link, left.max(RETRY)) {
             Ok(()) => return Ok(Launch::HandedOver),
             Err(e) if left.is_zero() => {
                 return Err(io::Error::new(io::ErrorKind::ResourceBusy, e));
@@ -69,28 +68,26 @@ fn claim_within(data: &Path, link: Option<&str>, patience: Duration) -> io::Resu
     }
 }
 
-// Leave the socket next to the lock when possible. A long path or an
-// unrelated file there must not prevent later launches from reaching us.
+// Every launch must find the same socket, even through a short alias for a
+// long folder, or if someone moves a file in that folder while RomP runs.
 fn socket_path(data: &Path) -> PathBuf {
-    let path = data.join(SOCKET);
-    // macOS has 104 bytes including the terminator, Linux and Windows have 108.
-    if path.as_os_str().len() < 104 && (path.symlink_metadata().is_err() || is_socket(&path)) {
-        return path;
-    }
     let canonical = data.canonicalize().unwrap_or_else(|_| data.to_owned());
     let key = crate::cores::sha256_hex(canonical.as_os_str().as_encoded_bytes());
-    match socket_dir() {
-        Ok(dir) => dir.join(format!("romp-{}.sock", &key[..24])),
-        Err(e) => {
-            eprintln!("RomP can't use a shorter socket path: {e}");
-            path
-        }
-    }
+    let dir = socket_dir().unwrap_or_else(|e| {
+        eprintln!("RomP can't use the temporary socket folder: {e}");
+        canonical
+    });
+    dir.join(format!("romp-{}.sock", &key[..24]))
 }
 
 #[cfg(windows)]
 fn socket_dir() -> io::Result<PathBuf> {
-    Ok(std::env::temp_dir())
+    // A desktop shortcut and a terminal can have different TEMP settings.
+    let dir = dirs::data_local_dir()
+        .unwrap_or_else(std::env::temp_dir)
+        .join("Temp");
+    std::fs::create_dir_all(&dir)?;
+    Ok(dir)
 }
 
 #[cfg(unix)]
@@ -298,13 +295,40 @@ mod tests {
         assert_eq!(ran, 1);
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn a_short_alias_reaches_the_same_long_data_folder() {
+        let data = tempfile::tempdir().unwrap();
+        let long = data.path().join("a".repeat(110));
+        let short = data.path().join("short");
+        let mut open = first(&long);
+        std::os::unix::fs::symlink(&long, &short).unwrap();
+        open.on_visit(Visit::taken);
+        assert!(matches!(claim(&short, None).unwrap(), Launch::HandedOver));
+    }
+
+    #[test]
+    fn moving_a_file_in_the_data_folder_does_not_change_the_socket() {
+        let data = tempfile::tempdir().unwrap();
+        let path = data.path().join("romp.sock");
+        std::fs::write(&path, "keep").unwrap();
+        let mut open = first(data.path());
+        open.on_visit(Visit::taken);
+        std::fs::rename(path, data.path().join("moved")).unwrap();
+        assert!(matches!(
+            claim(data.path(), None).unwrap(),
+            Launch::HandedOver
+        ));
+    }
+
     #[test]
     fn a_regular_file_at_the_socket_path_survives_startup_and_shutdown() {
         let data = tempfile::tempdir().unwrap();
-        let path = data.path().join(SOCKET);
+        let path = socket_path(data.path());
         std::fs::write(&path, "keep").unwrap();
-        check_handoff(data.path());
-        assert_eq!(std::fs::read_to_string(path).unwrap(), "keep");
+        drop(first(data.path()));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "keep");
+        std::fs::remove_file(path).unwrap();
     }
 
     #[cfg(unix)]
@@ -316,14 +340,15 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         std::fs::write(&path, "keep").unwrap();
         drop(open);
-        assert_eq!(std::fs::read_to_string(path).unwrap(), "keep");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "keep");
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]
     fn a_socket_left_by_a_crash_is_replaced() {
         let data = tempfile::tempdir().unwrap();
-        drop(UnixListener::bind(data.path().join(SOCKET)).unwrap());
-        assert!(data.path().join(SOCKET).symlink_metadata().is_ok());
+        drop(UnixListener::bind(socket_path(data.path())).unwrap());
+        assert!(socket_path(data.path()).symlink_metadata().is_ok());
         assert!(first(data.path()).listener.is_some());
     }
 
