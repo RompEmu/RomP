@@ -967,6 +967,10 @@ msgid "Version {}"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+msgid "User guide"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "What’s new"
 msgstr ""
 

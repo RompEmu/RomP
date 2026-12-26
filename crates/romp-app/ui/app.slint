@@ -54,6 +54,7 @@ component PadBadge inherits Rectangle {
 
 export global Brand {
     out property <string> name: "RomP";
+    out property <string> user-guide: "https://rompemu.github.io/RomP/";
     out property <string> website: "https://github.com/RompEmu/RomP";
     out property <string> website-label: "github.com/RompEmu/RomP";
     out property <string> author: "Beshr Kayali Reinholdsson";
@@ -3583,6 +3584,8 @@ component AboutDialog inherits Rectangle {
                 Text { text: @tr("Version {}", root.version); font-size: Theme.font-small; color: Theme.text-muted; horizontal-alignment: center; }
                 Row {
                     alignment: center;
+                    spacing: 16px;
+                    LinkButton { text: @tr("User guide"); clicked => { root.open-link(Brand.user-guide); } }
                     LinkButton { text: @tr("What’s new"); clicked => { root.open-whats-new(); } }
                 }
                 if root.update-version != "": Row {
@@ -4016,6 +4019,10 @@ export component AppWindow inherits Window {
         }
         Menu {
             title: @tr("Help");
+            MenuItem {
+                title: @tr("User guide");
+                activated => { root.open-url(Brand.user-guide); }
+            }
             MenuItem {
                 title: @tr("About {}", Brand.name);
                 activated => {
