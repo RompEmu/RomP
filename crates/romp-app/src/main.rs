@@ -101,6 +101,16 @@ struct Args {
 
 fn main() -> anyhow::Result<()> {
     let args = Args::parse();
+    let game = match args.link.as_deref() {
+        Some(link) => {
+            let Some(id) = url_scheme::game_in(link) else {
+                eprintln!("Ignoring an invalid RomM link");
+                return Ok(());
+            };
+            Some(id)
+        }
+        None => None,
+    };
     // The old data folder only moves into a data folder that isn't there yet, so the lock and
     // the log folder inside it come after. An open RomP has its folder, so nothing moves then.
     let adopted = paths::adopt_legacy_data(&paths::data_dir());
@@ -108,7 +118,7 @@ fn main() -> anyhow::Result<()> {
     let instance = if args.core.is_some() {
         None
     } else {
-        match instance::claim(&paths::data_dir(), args.link.as_deref()) {
+        match instance::claim(&paths::data_dir(), game) {
             Ok(instance::Launch::First(instance)) => Some(Ok(instance)),
             Ok(instance::Launch::HandedOver) => return Ok(()),
             Err(e) if e.kind() == std::io::ErrorKind::ResourceBusy => {
@@ -157,7 +167,7 @@ fn main() -> anyhow::Result<()> {
                     .ok()
             });
             url_scheme::register();
-            let updated = app::run(args.link.as_deref(), instance.as_mut())?;
+            let updated = app::run(game, instance.as_mut())?;
             // Or the updated RomP would hand over to this one.
             drop(instance);
             // Started only now, with this RomP's window, store and background work all gone.

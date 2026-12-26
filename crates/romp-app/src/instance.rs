@@ -3,7 +3,7 @@
 
 use romp_proto::socket::{UnixListener, UnixStream};
 use std::fs::{File, TryLockError};
-use std::io::{self, BufRead, BufReader, Read, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -13,7 +13,6 @@ const PATIENCE: Duration = Duration::from_secs(15);
 const RETRY: Duration = Duration::from_millis(100);
 /// How long the open RomP waits for a launch to say what it wants.
 const READ_TIMEOUT: Duration = Duration::from_secs(2);
-const LONGEST_LINK: u64 = 4096;
 const TAKEN: u8 = b'+';
 
 pub enum Launch {
@@ -31,12 +30,12 @@ pub struct Instance {
     _lock: File,
 }
 
-/// Claims the data folder for this RomP, or hands `link` to the RomP that has it.
-pub fn claim(data: &Path, link: Option<&str>) -> io::Result<Launch> {
-    claim_within(data, link, PATIENCE)
+/// Claims the data folder for this RomP, or hands `game` to the RomP that has it.
+pub fn claim(data: &Path, game: Option<i64>) -> io::Result<Launch> {
+    claim_within(data, game, PATIENCE)
 }
 
-fn claim_within(data: &Path, link: Option<&str>, patience: Duration) -> io::Result<Launch> {
+fn claim_within(data: &Path, game: Option<i64>, patience: Duration) -> io::Result<Launch> {
     std::fs::create_dir_all(data)?;
     let lock = File::options()
         .create(true)
@@ -58,7 +57,7 @@ fn claim_within(data: &Path, link: Option<&str>, patience: Duration) -> io::Resu
             Err(TryLockError::Error(e)) => return Err(e),
         }
         let left = deadline.saturating_duration_since(Instant::now());
-        match hand_over(&socket, link, left.max(RETRY)) {
+        match hand_over(&socket, game, left.max(RETRY)) {
             Ok(()) => return Ok(Launch::HandedOver),
             Err(e) if left.is_zero() => {
                 return Err(io::Error::new(io::ErrorKind::ResourceBusy, e));
@@ -158,10 +157,11 @@ fn listen(socket: &Path) -> Option<UnixListener> {
         .ok()
 }
 
-fn hand_over(socket: &Path, link: Option<&str>, wait: Duration) -> io::Result<()> {
+fn hand_over(socket: &Path, game: Option<i64>, wait: Duration) -> io::Result<()> {
     let mut stream = UnixStream::connect(socket)?;
     stream.set_read_timeout(Some(wait))?;
-    stream.write_all(format!("{}\n", link.unwrap_or_default()).as_bytes())?;
+    // Zero asks only to raise the window. Never send the URL or its query.
+    stream.write_all(&game.unwrap_or_default().to_le_bytes())?;
     let mut answer = [0];
     stream.read_exact(&mut answer)?;
     if answer[0] == TAKEN {
@@ -174,7 +174,7 @@ fn hand_over(socket: &Path, link: Option<&str>, wait: Duration) -> io::Result<()
 /// A later launch, waiting to hear that its link was taken.
 pub struct Visit {
     /// None when RomP was only started again.
-    pub link: Option<String>,
+    pub game: Option<i64>,
     stream: UnixStream,
 }
 
@@ -185,17 +185,16 @@ impl Visit {
     }
 }
 
-fn receive(stream: UnixStream) -> io::Result<Visit> {
+fn receive(mut stream: UnixStream) -> io::Result<Visit> {
     stream.set_read_timeout(Some(READ_TIMEOUT))?;
-    let mut line = String::new();
-    BufReader::new((&stream).take(LONGEST_LINK)).read_line(&mut line)?;
-    let Some(link) = line.strip_suffix('\n') else {
-        return Err(io::ErrorKind::InvalidData.into());
+    let mut bytes = [0; 8];
+    stream.read_exact(&mut bytes)?;
+    let game = match i64::from_le_bytes(bytes) {
+        0 => None,
+        id if id > 0 => Some(id),
+        _ => return Err(io::ErrorKind::InvalidData.into()),
     };
-    Ok(Visit {
-        link: (!link.is_empty()).then(|| link.to_string()),
-        stream,
-    })
+    Ok(Visit { game, stream })
 }
 
 impl Instance {
@@ -255,15 +254,15 @@ mod tests {
         let mut open = first(data);
         let (tx, rx) = mpsc::channel();
         open.on_visit(move |visit| {
-            tx.send(visit.link.clone()).unwrap();
+            tx.send(visit.game).unwrap();
             visit.taken();
         });
-        for link in [Some("romm://play/123"), None] {
+        for game in [Some(123), Some(i64::MAX), None] {
             assert!(matches!(
-                claim_within(data, link, PATIENCE).unwrap(),
+                claim_within(data, game, PATIENCE).unwrap(),
                 Launch::HandedOver
             ));
-            assert_eq!(rx.recv().unwrap().as_deref(), link);
+            assert_eq!(rx.recv().unwrap(), game);
         }
     }
 
@@ -274,16 +273,16 @@ mod tests {
         let launches: Vec<_> = (0..8)
             .map(|_| {
                 let (data, tx) = (data.path().to_path_buf(), tx.clone());
-                std::thread::spawn(move || {
-                    match claim_within(&data, Some("romm://play/1"), PATIENCE).unwrap() {
+                std::thread::spawn(
+                    move || match claim_within(&data, Some(1), PATIENCE).unwrap() {
                         Launch::First(mut open) => {
                             open.on_visit(Visit::taken);
                             tx.send(open).unwrap();
                             true
                         }
                         Launch::HandedOver => false,
-                    }
-                })
+                    },
+                )
             })
             .collect();
         let _open = rx.recv().unwrap();
@@ -359,9 +358,8 @@ mod tests {
         let (tx, rx) = mpsc::channel();
         open.on_visit(move |visit| tx.send(visit).unwrap());
         let folder = data.path().to_path_buf();
-        let later =
-            std::thread::spawn(move || claim_within(&folder, Some("romm://play/1"), PATIENCE));
-        // While saves are syncing, the UI declines the visit and still owns the lock.
+        let later = std::thread::spawn(move || claim_within(&folder, Some(1), PATIENCE));
+        // During an update the old UI can decline visits while it still owns the lock.
         drop(rx.recv_timeout(PATIENCE).unwrap());
         let visit = rx.recv_timeout(PATIENCE).unwrap();
         drop(open);

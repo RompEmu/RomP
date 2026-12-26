@@ -3,19 +3,6 @@ use super::{Controller, SCREEN_GAME, SCREEN_LIBRARY, SCREEN_SETTINGS};
 use slint::winit_030::{winit::window::UserAttentionType, WinitWindowAccessor};
 use slint::ComponentHandle;
 
-/// The game a link names. Any website can open a link, so RomP reads only an id from it.
-fn game_in(link: &str) -> Option<i64> {
-    let url = url::Url::parse(link).ok()?;
-    if url.scheme() != "romm" || url.host_str() != Some("play") {
-        return None;
-    }
-    let id = url.path().strip_prefix('/')?;
-    if !id.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    id.parse().ok().filter(|&id| id > 0)
-}
-
 /// The game a link asked for, kept until RomP can show it.
 #[derive(Clone, Copy)]
 pub(super) struct LinkedGame {
@@ -26,18 +13,8 @@ pub(super) struct LinkedGame {
 
 impl Controller {
     /// Shows the page of the game a link names, leaving Play to the player.
-    pub(super) fn open_romm_link(&self, link: &str) {
-        let Some(id) = game_in(link) else {
-            tracing::warn!("ignoring a link RomP doesn't know");
-            return;
-        };
-        // AppKit delivers links directly, with no second launch to retry them.
-        // Keep syncing saves, but stay open for the new game.
-        if self.quitting.replace(false) {
-            if let Some(ui) = self.ui() {
-                ui.set_quit_waiting(false);
-            }
-        }
+    pub(super) fn open_linked_game(&self, id: i64) {
+        self.resume_window();
         self.linked_game.set(Some(LinkedGame {
             id,
             sync_again: false,
@@ -108,12 +85,15 @@ impl Controller {
 
     /// Answers a later launch of RomP: brings the window forward, and opens the link if it has one.
     pub(super) fn take_visit(&self, visit: crate::instance::Visit) {
-        // Dropping the visit without answering lets the next launch retry
-        // until we release the lock after syncing saves.
-        if self.quitting.get() || self.restart_into.borrow().is_some() {
+        // A restart is committed. Leave the visit for the updated RomP.
+        if self.restart_into.borrow().is_some() {
             return;
         }
-        self.show_window();
+        if let Some(id) = visit.game {
+            self.open_linked_game(id);
+        } else {
+            self.resume_window();
+        }
         if let Some(ui) = self.ui() {
             ui.window().with_winit_window(|w| {
                 w.focus_window();
@@ -121,10 +101,18 @@ impl Controller {
                 w.request_user_attention(Some(UserAttentionType::Informational));
             });
         }
-        if let Some(link) = &visit.link {
-            self.open_romm_link(link);
-        }
         visit.taken();
+    }
+
+    // Reopening RomP while it waits for saves cancels only the quit, even
+    // when the sync takes longer than the other launch's handoff timeout.
+    fn resume_window(&self) {
+        if self.quitting.replace(false) {
+            if let Some(ui) = self.ui() {
+                ui.set_quit_waiting(false);
+            }
+        }
+        self.show_window();
     }
 
     fn show_window(&self) {
@@ -135,37 +123,6 @@ impl Controller {
         }
         if ui.window().is_minimized() {
             ui.window().set_minimized(false);
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::game_in;
-
-    #[test]
-    fn reads_the_game_from_a_play_link() {
-        assert_eq!(game_in("romm://play/123"), Some(123));
-        assert_eq!(game_in("romm://play/123?save_id=456"), Some(123));
-    }
-
-    #[test]
-    fn ignores_anything_else() {
-        for link in [
-            "",
-            "123",
-            "https://play/123",
-            "romm://install/123",
-            "romm://play",
-            "romm://play/",
-            "romm://play/0",
-            "romm://play/-1",
-            "romm://play/+1",
-            "romm://play/12/3",
-            "romm://play/../123x",
-            "romm://play/99999999999999999999",
-        ] {
-            assert_eq!(game_in(link), None, "{link}");
         }
     }
 }

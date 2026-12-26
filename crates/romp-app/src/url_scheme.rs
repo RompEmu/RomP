@@ -4,6 +4,23 @@
 #[cfg(any(windows, test))]
 use std::path::Path;
 
+/// Read only the game id. Match the authority and path before URL normalization
+/// so credentials, ports and paths such as /other/../123 cannot become play links.
+pub fn game_in(link: &str) -> Option<i64> {
+    const PREFIX: &str = "romm://play/";
+    let (prefix, rest) = link.split_at_checked(PREFIX.len())?;
+    if !prefix.eq_ignore_ascii_case(PREFIX)
+        || link.chars().any(|c| c.is_control() || c.is_whitespace())
+    {
+        return None;
+    }
+    let id = rest.split(['?', '#']).next()?;
+    if !id.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    id.parse().ok().filter(|&id| id > 0)
+}
+
 /// Points `romm://` links at this RomP, for this user only. Done at each start, as the folder
 /// can move.
 #[cfg(windows)]
@@ -69,6 +86,43 @@ fn may_replace(current: Option<&str>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_the_game_from_a_play_link() {
+        assert_eq!(game_in("ROMM://PLAY/123"), Some(123));
+        assert_eq!(game_in("romm://play/123"), Some(123));
+        assert_eq!(game_in("romm://play/123?save_id=456"), Some(123));
+    }
+
+    #[test]
+    fn ignores_anything_else() {
+        for link in [
+            "",
+            "123",
+            "https://play/123",
+            "romm://install/123",
+            "romm://play",
+            "romm://play/",
+            "romm://play/0",
+            "romm://play/-1",
+            "romm://play/+1",
+            "romm://play/12/3",
+            "romm://play/../123x",
+            "romm://play/../123",
+            "romm://play/4/%2e%2e/123",
+            "romm://user:pass@play/123",
+            "romm://@play/123",
+            "romm://play:80/123",
+            "romm://play:/123",
+            "romm://play/123/",
+            "romm://play/1\n23",
+            "romm://play/123?x=\r",
+            "romm://play/123 ",
+            "romm://play/99999999999999999999",
+        ] {
+            assert_eq!(game_in(link), None, "{link}");
+        }
+    }
 
     #[test]
     fn the_link_is_only_ever_an_argument() {
