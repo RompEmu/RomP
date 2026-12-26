@@ -83,11 +83,11 @@ pub(super) fn configure_link_app(
 }
 
 impl Controller {
-    pub(super) fn open_linked_game(&self, id: i64) {
-        self.resume_window();
-        if let Some(ui) = self.ui() {
-            ui.set_link_notice("".into());
-        }
+    pub(super) fn reopen(&self, game: Option<i64>) {
+        let Some(ui) = self.ui() else { return };
+        resume_window(&ui, &self.quitting, self.running.borrow().is_some());
+        let Some(id) = game else { return };
+        ui.set_link_notice("".into());
         self.linked_game.set(Some(LinkedGame {
             id,
             generation: self.sync_generation.get(),
@@ -150,11 +150,7 @@ impl Controller {
         if self.restart_into.borrow().is_some() {
             return;
         }
-        if let Some(id) = visit.game {
-            self.open_linked_game(id);
-        } else {
-            self.resume_window();
-        }
+        self.reopen(visit.game);
         if let Some(ui) = self.ui() {
             ui.window().with_winit_window(|w| {
                 w.focus_window();
@@ -164,23 +160,20 @@ impl Controller {
         }
         visit.taken();
     }
+}
 
-    // Reopening RomP while it waits for saves cancels only the quit, even
-    // when the sync takes longer than the other launch's handoff timeout.
-    fn resume_window(&self) {
-        if self.quitting.replace(false) {
-            if let Some(ui) = self.ui() {
-                ui.set_quit_waiting(false);
-            }
-        }
-        let Some(ui) = self.ui() else { return };
-        // The library window can be closed while a game keeps RomP running.
-        if self.running.borrow().is_some() {
-            let _ = ui.show();
-        }
-        if ui.window().is_minimized() {
-            ui.window().set_minimized(false);
-        }
+// Reopening RomP while it waits for saves cancels only the quit, even
+// when the sync takes longer than the other launch's handoff timeout.
+fn resume_window(ui: &crate::AppWindow, quitting: &std::cell::Cell<bool>, running: bool) {
+    if quitting.replace(false) {
+        ui.set_quit_waiting(false);
+    }
+    // The library window can be closed while a game keeps RomP running.
+    if running {
+        let _ = ui.show();
+    }
+    if ui.window().is_minimized() {
+        ui.window().set_minimized(false);
     }
 }
 
@@ -255,6 +248,17 @@ mod tests {
             LINK.action(Some(true), Some(42), false, Refresh::Pending),
             Action::AlreadyOpen
         );
+    }
+
+    #[test]
+    fn reopening_during_a_slow_save_sync_cancels_the_pending_quit() {
+        crate::test_display();
+        let ui = crate::AppWindow::new().unwrap();
+        let quitting = std::cell::Cell::new(true);
+        ui.set_quit_waiting(true);
+        super::resume_window(&ui, &quitting, false);
+        assert!(!quitting.get());
+        assert!(!ui.get_quit_waiting());
     }
 
     #[test]

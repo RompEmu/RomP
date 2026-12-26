@@ -374,7 +374,7 @@ pub fn run(
     )));
     crate::dock::route_links(|link| {
         if let Some(id) = crate::url_scheme::game_in(&link) {
-            on_ui(move |c| c.open_linked_game(id));
+            on_ui(move |c| c.reopen(Some(id)));
         }
     });
     if let Some(instance) = instance {
@@ -382,7 +382,7 @@ pub fn run(
     }
     controller.start_navigation();
     if let Some(id) = game {
-        controller.open_linked_game(id);
+        controller.reopen(Some(id));
     }
     controller.start();
     crate::scale::set_factor(prefs.scale_factor());
