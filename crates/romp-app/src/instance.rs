@@ -69,9 +69,49 @@ fn claim_within(data: &Path, link: Option<&str>, patience: Duration) -> io::Resu
     }
 }
 
+fn remove_socket(path: &Path) {
+    if is_socket(path) {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+#[cfg(unix)]
+fn is_socket(path: &Path) -> bool {
+    use std::os::unix::fs::FileTypeExt;
+    path.symlink_metadata()
+        .is_ok_and(|m| m.file_type().is_socket())
+}
+
+#[cfg(windows)]
+fn is_socket(path: &Path) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::{
+        Foundation::INVALID_HANDLE_VALUE,
+        Storage::FileSystem::{
+            FindClose, FindFirstFileW, FILE_ATTRIBUTE_REPARSE_POINT, WIN32_FIND_DATAW,
+        },
+        System::SystemServices::IO_REPARSE_TAG_AF_UNIX,
+    };
+
+    // Windows marks Unix sockets with a specific reparse tag. Check the entry
+    // itself so we never remove a symlink, junction or ordinary file.
+    let name: Vec<_> = path.as_os_str().encode_wide().chain([0]).collect();
+    let mut entry = WIN32_FIND_DATAW::default();
+    // SAFETY: name is NUL-terminated, entry is writable and we close only a valid handle.
+    unsafe {
+        let handle = FindFirstFileW(name.as_ptr(), &mut entry);
+        if handle == INVALID_HANDLE_VALUE {
+            return false;
+        }
+        FindClose(handle);
+    }
+    entry.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
+        && entry.dwReserved0 == IO_REPARSE_TAG_AF_UNIX
+}
+
 /// Only for the holder of the lock, as it replaces the socket an earlier RomP left.
 fn listen(socket: &Path) -> Option<UnixListener> {
-    let _ = std::fs::remove_file(socket);
+    remove_socket(socket);
     UnixListener::bind(socket)
         .inspect_err(|e| eprintln!("RomP can't take links from later launches: {e}"))
         .ok()
@@ -138,7 +178,7 @@ impl Instance {
 impl Drop for Instance {
     fn drop(&mut self) {
         // Before the lock goes, so it can't be the next RomP's socket.
-        let _ = std::fs::remove_file(&self.socket);
+        remove_socket(&self.socket);
     }
 }
 
@@ -200,6 +240,17 @@ mod tests {
             .filter(|&ran| ran)
             .count();
         assert_eq!(ran, 1);
+    }
+
+    #[test]
+    fn a_regular_file_at_the_socket_path_survives_startup_and_shutdown() {
+        let data = tempfile::tempdir().unwrap();
+        let path = data.path().join(SOCKET);
+        std::fs::write(&path, "keep").unwrap();
+        let open = first(data.path());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "keep");
+        drop(open);
+        assert_eq!(std::fs::read_to_string(path).unwrap(), "keep");
     }
 
     #[test]
