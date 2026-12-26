@@ -219,7 +219,9 @@ mod tests {
         let folder = data.path().to_path_buf();
         let later =
             std::thread::spawn(move || claim_within(&folder, Some("romm://play/1"), PATIENCE));
-        let visit = rx.recv().unwrap();
+        // While saves are syncing, the UI declines the visit and still owns the lock.
+        drop(rx.recv_timeout(PATIENCE).unwrap());
+        let visit = rx.recv_timeout(PATIENCE).unwrap();
         drop(open);
         drop(visit);
         assert!(matches!(later.join().unwrap().unwrap(), Launch::First(_)));

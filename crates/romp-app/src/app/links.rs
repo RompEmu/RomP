@@ -31,6 +31,13 @@ impl Controller {
             tracing::warn!("ignoring a link RomP doesn't know");
             return;
         };
+        // AppKit delivers links directly, with no second launch to retry them.
+        // Keep syncing saves, but stay open for the new game.
+        if self.quitting.replace(false) {
+            if let Some(ui) = self.ui() {
+                ui.set_quit_waiting(false);
+            }
+        }
         self.linked_game.set(Some(LinkedGame {
             id,
             sync_again: false,
@@ -101,6 +108,11 @@ impl Controller {
 
     /// Answers a later launch of RomP: brings the window forward, and opens the link if it has one.
     pub(super) fn take_visit(&self, visit: crate::instance::Visit) {
+        // Dropping the visit without answering lets the next launch retry
+        // until we release the lock after syncing saves.
+        if self.quitting.get() || self.restart_into.borrow().is_some() {
+            return;
+        }
         self.show_window();
         if let Some(ui) = self.ui() {
             ui.window().with_winit_window(|w| {
