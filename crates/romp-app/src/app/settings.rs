@@ -955,6 +955,9 @@ impl Controller {
             _ if self.library_folder_refused.take() => tr!(
                 "That folder holds RomP's own files, so it can't be RomM's library. Nothing was changed."
             ),
+            Some(folder) if !folder.is_dir() && in_flatpak() => tr!(
+                "Flatpak can't open folders from a typed path. Choose it with the folder button instead."
+            ),
             Some(folder) if !folder.is_dir() => tr!(
                 "This folder can't be opened right now. Until it can, RomP downloads games as if no folder was set."
             ),
@@ -1001,6 +1004,9 @@ impl Controller {
             .as_deref()
             .is_some_and(|p| crate::pico8::executable(p).is_some());
         let note = match &set {
+            Some(_) if !usable && in_flatpak() => tr!(
+                "Flatpak can't open programs from a typed path. Choose PICO-8 with the program button instead."
+            ),
             Some(_) if !usable => {
                 tr!("RomP can't find PICO-8 there. Until it can, PICO-8 games play in FAKE-08.")
             }
@@ -1109,6 +1115,10 @@ impl Controller {
         };
         ui.set_about_log_note(note.into());
     }
+}
+
+fn in_flatpak() -> bool {
+    std::path::Path::new("/.flatpak-info").is_file()
 }
 
 /// A picked index, kept within `list`.

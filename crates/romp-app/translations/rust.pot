@@ -631,11 +631,19 @@ msgid "That folder holds RomP's own files, so it can't be RomM's library. Nothin
 msgstr ""
 
 #: crates/romp-app/src/app/settings.rs
+msgid "Flatpak can't open folders from a typed path. Choose it with the folder button instead."
+msgstr ""
+
+#: crates/romp-app/src/app/settings.rs
 msgid "This folder can't be opened right now. Until it can, RomP downloads games as if no folder was set."
 msgstr ""
 
 #: crates/romp-app/src/app/settings.rs
 msgid "This folder doesn't look like RomM's library: it has no roms folder."
+msgstr ""
+
+#: crates/romp-app/src/app/settings.rs
+msgid "Flatpak can't open programs from a typed path. Choose PICO-8 with the program button instead."
 msgstr ""
 
 #: crates/romp-app/src/app/settings.rs

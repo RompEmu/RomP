@@ -19,7 +19,13 @@ cargo build --release
 
 On Apple silicon, use `make build` for a release build with MoltenVK and libusb. If you build with Cargo directly, run `make macos-frameworks` once after a clean checkout or `cargo clean`. Both debug and release runners load these libraries from `target/Frameworks` for Wii U games.
 
-`make dist` packages the app into `dist/`: `RomP.app` and a zip on macOS, a zip on Windows, an AppImage, a .deb, an .rpm and a tarball on Linux (Make downloads a pinned [appimagetool](https://github.com/AppImage/appimagetool) and [nfpm](https://nfpm.goreleaser.com) and checks them). On Windows, run it from Git Bash with Make and 7-Zip installed.
+`make dist` packages the app into `dist/`: `RomP.app` and a zip on macOS, a zip on Windows, an AppImage, a .deb, an .rpm and a tarball on Linux (Make downloads a pinned [appimagetool](https://github.com/AppImage/appimagetool) and [nfpm](https://nfpm.goreleaser.com) and checks them). Flatpak bundles (`.flatpak`) for Linux are built by `./packaging/flatpak/build.sh`. On Windows, run it from Git Bash with Make and 7-Zip installed.
+
+### Flatpak
+
+`./packaging/flatpak/build.sh [version]` writes `dist/RomP-<version>-x86_64.flatpak` and its `.sha512`. It needs `flatpak`, `flatpak-builder`, `appstreamcli`, `git`, and the Freedesktop SDK 26.08 with its Rust extension installed for the current user (`flatpak install flathub org.freedesktop.Sdk//26.08 org.freedesktop.Sdk.Extension.rust-stable//26.08`). Before building, it stages the git-visible sources (`git ls-files --cached --others --exclude-standard`, so `target/` and `dist/` are left out while uncommitted edits are kept) into `dist/flatpak-state/src` and feeds them to flatpak-builder as a local git commit with a fixed timestamp. Only source edits change that commit hash and rebuild the Rust module; unchanged rebuilds reuse flatpak-builder's module cache and finish in seconds. State and caches live under `dist/flatpak-state/`, which can be deleted to start fresh.
+
+CI and `build.sh` build offline from `packaging/flatpak/cargo-sources.json`. Whenever `Cargo.lock` changes, regenerate that file by running `./packaging/flatpak/update-cargo-sources.sh` (it needs `python3` with `aiohttp`, `PyYAML` and `tomlkit`, plus `cargo`). This also vendors `cubeb-sys`'s inner `cubeb-pulse-rs` crate dependencies, which aren't in the root `Cargo.lock` — running `flatpak-cargo-generator.py` on its own isn't enough for them.
 
 ## How the code is laid out
 
