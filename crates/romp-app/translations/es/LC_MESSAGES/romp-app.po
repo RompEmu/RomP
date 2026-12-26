@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
-"PO-Revision-Date: 2026-12-21 12:22\n"
+"PO-Revision-Date: 2026-12-26 16:48\n"
 "Last-Translator: \n"
 "Language-Team: Spanish\n"
 "Language: es_ES\n"
@@ -240,27 +240,27 @@ msgstr "Borrar búsqueda"
 
 #: crates/romp-app/ui/app.slint
 msgid "Show games for any number of players"
-msgstr ""
+msgstr "Mostrar juegos para cualquier número de jugadores"
 
 #: crates/romp-app/ui/app.slint
 msgid "Show games for at least 2 players"
-msgstr ""
+msgstr "Mostrar juegos para al menos 2 jugadores"
 
 #: crates/romp-app/ui/app.slint
 msgid "Show games for at least 4 players"
-msgstr ""
+msgstr "Mostrar juegos para al menos 4 jugadores"
 
 #: crates/romp-app/ui/app.slint
 msgid "Sort by name (A–Z)"
-msgstr ""
+msgstr "Ordenar por nombre (A–Z)"
 
 #: crates/romp-app/ui/app.slint
 msgid "Sort by date added (newest first)"
-msgstr ""
+msgstr "Ordenar por fecha agregada (más reciente primero)"
 
 #: crates/romp-app/ui/app.slint
 msgid "Sort by last played (most recent first)"
-msgstr ""
+msgstr "Ordenar por última vez jugado (más reciente primero)"
 
 #: crates/romp-app/ui/app.slint
 msgid "Recently played games are always sorted by last played"
@@ -272,11 +272,11 @@ msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "Show all games"
-msgstr ""
+msgstr "Mostrar todos los juegos"
 
 #: crates/romp-app/ui/app.slint
 msgid "Show only downloaded games"
-msgstr ""
+msgstr "Mostrar solo juegos descargados"
 
 #: crates/romp-app/ui/app.slint
 msgid "Surprise me: open a random game from this list"
@@ -427,7 +427,7 @@ msgstr "Borrar"
 
 #: crates/romp-app/ui/app.slint
 msgid "Translation patches and hacks"
-msgstr ""
+msgstr "Parches de traducción y hacks"
 
 #: crates/romp-app/ui/app.slint
 msgid "Playthrough"
@@ -439,7 +439,7 @@ msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "Create"
-msgstr ""
+msgstr "Crear"
 
 #: crates/romp-app/ui/app.slint
 msgid "History"
@@ -447,11 +447,11 @@ msgstr "Historial"
 
 #: crates/romp-app/ui/app.slint
 msgid "Steam achievements"
-msgstr ""
+msgstr "Logros de Steam"
 
 #: crates/romp-app/ui/app.slint
 msgid "Reveal hidden achievement"
-msgstr ""
+msgstr "Revelar logro oculto"
 
 #: crates/romp-app/ui/app.slint crates/romp-app/ui/game.slint
 msgid "Achievements"
@@ -592,6 +592,18 @@ msgstr "Más antiguos primero"
 #: crates/romp-app/ui/app.slint
 msgid "Newest first"
 msgstr "Más nuevos primero"
+
+#: crates/romp-app/ui/app.slint
+msgid "RomM links"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Choose which app opens romm:// links in Windows Default Apps."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Choose app…"
+msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "Check for updates"
@@ -852,7 +864,7 @@ msgstr "Para controladores que dicen que son de otro tipo."
 
 #: crates/romp-app/ui/app.slint
 msgid "{} bound to {}"
-msgstr ""
+msgstr "{} vinculado a {}"
 
 #: crates/romp-app/ui/app.slint
 #: crates/romp-app/ui/app.slint
@@ -861,15 +873,15 @@ msgstr "Presiona…"
 
 #: crates/romp-app/ui/app.slint
 msgid "Choose a button on the controller"
-msgstr ""
+msgstr "Elige un botón en el control"
 
 #: crates/romp-app/ui/app.slint
 msgid "Show list"
-msgstr ""
+msgstr "Mostrar lista"
 
 #: crates/romp-app/ui/app.slint
 msgid "Show controller"
-msgstr ""
+msgstr "Mostrar control"
 
 #: crates/romp-app/ui/app.slint
 msgid "Reset to default"
@@ -910,6 +922,10 @@ msgstr "Licencias"
 #: crates/romp-app/ui/app.slint
 msgid "Version {}"
 msgstr "Versión {}"
+
+#: crates/romp-app/ui/app.slint
+msgid "User guide"
+msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "What’s new"
@@ -982,6 +998,22 @@ msgstr "Acerca de {}"
 #: crates/romp-app/ui/app.slint
 msgid "{} on GitHub"
 msgstr "{} on GitHub"
+
+#: crates/romp-app/ui/app.slint
+msgid "Open RomM links in RomP?"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Another app handles RomM links. To switch, choose RomP for ROMM in Windows Default Apps. You can also do this later in General settings."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Keep current app"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Open Default Apps"
+msgstr ""
 
 #: crates/romp-app/ui/game.slint
 msgid "Paused"
@@ -1097,19 +1129,19 @@ msgstr "Esquina"
 
 #: crates/romp-app/ui/game.slint
 msgid "Emulator error"
-msgstr ""
+msgstr "Error de emulador"
 
 #: crates/romp-app/ui/game.slint
 msgid "Hide details"
-msgstr ""
+msgstr "Ocultar detalles"
 
 #: crates/romp-app/ui/game.slint
 msgid "Show details"
-msgstr ""
+msgstr "Mostrar los detalles"
 
 #: crates/romp-app/ui/game.slint
 msgid "Retry"
-msgstr ""
+msgstr "Reintentar"
 
 #: crates/romp-app/ui/slots.slint
 msgid "Empty"
