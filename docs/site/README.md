@@ -15,7 +15,7 @@ npm run build
 npm run preview
 ```
 
-The static site is in `dist/`. Only pages under `src/content/docs/` are part of the guide. Keep project notes outside that folder.
+The static site is in `dist/`. Guide pages live in `src/content/docs/`.
 
 ## Add a page
 
@@ -64,6 +64,4 @@ npm run pages
 python3 -m http.server 4322 --bind 127.0.0.1 --directory pages
 ```
 
-Open [the local guide](http://127.0.0.1:4322/RomP/). The home page opens the latest stable guide. Choose **Nightly** to see the working copy. Each version has its own search index. The development server previews just the working copy and shows the labels as written.
-
-To try a release without creating a tag, run `npm run pages -- 0.26.0` with the version you want to test. Run `npm run pages` again to remove the preview release.
+Open [the local guide](http://127.0.0.1:4322/RomP/). It opens the latest stable version. Choose **Nightly** to see your changes.

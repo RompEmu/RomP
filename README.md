@@ -111,7 +111,7 @@ The [questions page](https://rompemu.github.io/faq/) has short answers about wha
 - **Player count:** filter the library by games listed for at least two or four players, including offline.
 - **Steam achievements:** when RomM 5.5.2 or newer supplies them, a game’s page shows the achievement list and global unlock rates. Hidden achievements can be revealed individually.
 - **Sandboxed emulators:** emulators are native code downloaded from the internet, and games are files from anywhere. Each game runs in its own locked-down process that can only write to that game's saves and its own temporary files, so a buggy or malicious emulator or ROM can't touch your other files or take RomP down with it. xemu and RPCS3 run outside the sandbox.
-- **RetroAchievements:** popups, leaderboards, and an achievement list in the game menu and on each game's page. Hardcore mode comes once RetroAchievements approves RomP, which it considers after an emulator has been public for six months. Only the app talks to RetroAchievements, never the sandboxed emulator.
+- **RetroAchievements:** popups, leaderboards, and an achievement list in the game menu and on each game's page. RomP doesn't support Hardcore mode yet.
 - **Looks:** each console can be drawn with sharp pixels, smoothed pixel art, a CRT television's glow and scanlines over a clean or composite signal, a worn VHS tape, or a handheld's screen with its LCD's ghosting; 3D games can be sharpened and the Vectrex glows like its vector screen. Chosen in the Looks part of Settings or changed live from the game menu.
 - **Many systems:** from the Atari 2600 to the PS3 and original Xbox, plus arcade and home computers. See [supported systems](#supported-systems).
 - **Choices for each console:** where a console has more than one emulator you pick which one runs it, and for the 3D consoles you choose the resolution and whether to draw through Vulkan or OpenGL.
@@ -164,7 +164,7 @@ The `logs` folder there holds a log of each of the last five launches. Show log 
 
 If a game fails to start or the emulator stops unexpectedly, choose **Show details** in the game window to see the emulator's error and recent log messages.
 
-If a game stutters, look for `late runner frame` in the log. These entries show how long the emulator took, how long RomP waited for the previous image and how much audio was buffered. RomP uses asynchronous readback for Vulkan games so it can process the next frame while the previous one is being prepared for display.
+If a game stutters, look for `late runner frame` in the log around the time you noticed the problem.
 
 When you [open an issue](https://github.com/RompEmu/RomP/issues/new/choose), include the game log and mention when the problem occurred. Check the log for private information before sharing it.
 
@@ -176,15 +176,7 @@ RomP is free and always will be: no paid features, subscriptions, ads, tracking 
 
 ## Translations
 
-RomP is translated by the people who use it, on [Crowdin](https://crowdin.com/project/romp). You don't need to know any programming, and a free Crowdin account is enough:
-
-1. Open the [RomP project on Crowdin](https://crowdin.com/project/romp) and choose your language.
-2. Translate strings, or vote for the best suggestions others made.
-3. New translations reach the app within a day and ship in the next release.
-
-RomP is being translated into French, Spanish, German, Arabic and Brazilian Portuguese so far. To add another language, [open an issue](https://github.com/RompEmu/RomP/issues).
-
-A few things to keep in mind:
+Choose your language on [Crowdin](https://crowdin.com/project/romp) to translate RomP or vote on other people's suggestions. All you need is a free account. If your language is missing, [open an issue](https://github.com/RompEmu/RomP/issues).
 
 - Keep placeholders such as `{name}` or `{0}` exactly as they are. You can move them anywhere in the sentence.
 - Leave names as they are: RomP, RomM, RetroAchievements and console names.
