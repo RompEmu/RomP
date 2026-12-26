@@ -602,6 +602,18 @@ msgid "Newest first"
 msgstr ""
 
 #: crates/romp-app/ui/app.slint
+msgid "RomM links"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Choose which app opens romm:// links in Windows Default Apps."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Choose app…"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "Check for updates"
 msgstr ""
 
@@ -1025,6 +1037,24 @@ msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "{} on GitHub"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Open RomM links in RomP?"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid ""
+"Another app handles RomM links. To switch, choose RomP for ROMM in Windows "
+"Default Apps. You can also do this later in General settings."
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Keep current app"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
+msgid "Open Default Apps"
 msgstr ""
 
 #: crates/romp-app/ui/game.slint

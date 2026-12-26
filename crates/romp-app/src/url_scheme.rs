@@ -21,41 +21,11 @@ pub fn game_in(link: &str) -> Option<i64> {
     id.parse().ok().filter(|&id| id > 0)
 }
 
-/// Points `romm://` links at this RomP, for this user only. Done at each start, as the folder
-/// can move.
 #[cfg(windows)]
-pub fn register() {
-    if let Err(e) = std::env::current_exe()
-        .and_then(|exe| register_in(r"Software\Classes\romm", &exe).map_err(std::io::Error::other))
-    {
-        tracing::warn!("registering romm:// links: {e}");
-    }
-}
+pub mod windows;
 
-#[cfg(not(windows))]
-pub fn register() {}
-
-#[cfg(windows)]
-fn register_in(key: &str, exe: &Path) -> windows_registry::Result<()> {
-    use windows_registry::CURRENT_USER;
-
-    let open = format!(r"{key}\shell\open\command");
-    let current = CURRENT_USER
-        .open(&open)
-        .and_then(|command| command.get_string(""))
-        .ok();
-    let wanted = command(exe);
-    if current.as_deref() == Some(&*wanted) || !may_replace(current.as_deref()) {
-        return Ok(());
-    }
-    let scheme = CURRENT_USER.create(key)?;
-    scheme.set_string("", "URL:RomM")?;
-    scheme.set_string("URL Protocol", "")?;
-    CURRENT_USER
-        .create(format!(r"{key}\DefaultIcon"))?
-        .set_string("", format!("\"{}\",0", exe.display()))?;
-    CURRENT_USER.create(open)?.set_string("", wanted)
-}
+#[cfg(any(windows, test))]
+const PROG_ID: &str = "RomP.romm";
 
 /// `--` keeps a link with quotes in it from adding options, such as a core to load.
 #[cfg(any(windows, test))]
@@ -63,24 +33,51 @@ fn command(exe: &Path) -> String {
     format!("\"{}\" -- \"%1\"", exe.display())
 }
 
-/// Whether RomP may take the links over: from no app, a RomP, or an app that's gone. Another
-/// RomM app that has them keeps them.
+/// An existing command belongs to RomP only if it matches the command we
+/// write. A missing or inaccessible program may be on a disconnected drive.
 #[cfg(any(windows, test))]
-fn may_replace(current: Option<&str>) -> bool {
-    let Some(current) = current.map(str::trim).filter(|c| !c.is_empty()) else {
+fn ours(current: &str, exe: &Path) -> bool {
+    if current == command(exe) {
         return true;
-    };
-    let Some((program, _)) = current
+    }
+    let Some(program) = current
         .strip_prefix('"')
-        .and_then(|rest| rest.split_once('"'))
+        .and_then(|s| s.strip_suffix(r#"" -- "%1""#))
     else {
         return false;
     };
-    let program = Path::new(program);
-    program
-        .file_name()
-        .is_some_and(|name| name.eq_ignore_ascii_case("romp.exe"))
-        || !program.exists()
+    !program.contains('"')
+        && Path::new(program)
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case("romp.exe"))
+}
+
+#[cfg(any(windows, test))]
+#[derive(Debug, PartialEq)]
+enum Registration {
+    // No other handler. Maintain RomP's direct registration as the zip moves.
+    Direct,
+    // The player picked RomP in Windows Default Apps.
+    Selected,
+    // Leave the current app alone and offer to open Default Apps.
+    Ask,
+}
+
+#[cfg(any(windows, test))]
+fn registration(current: Option<&str>, choice: Option<&str>, exe: &Path) -> Registration {
+    if let Some(id) = choice {
+        if id.eq_ignore_ascii_case(PROG_ID) {
+            return Registration::Selected;
+        }
+        if !id.eq_ignore_ascii_case("romm") {
+            return Registration::Ask;
+        }
+    }
+    match current {
+        None => Registration::Direct,
+        Some(cmd) if ours(cmd, exe) => Registration::Direct,
+        _ => Registration::Ask,
+    }
 }
 
 #[cfg(test)]
@@ -133,38 +130,35 @@ mod tests {
     }
 
     #[test]
-    fn links_are_taken_only_from_a_romp_or_an_app_that_is_gone() {
-        let dir = tempfile::tempdir().unwrap();
-        let app = |name: &str| format!("\"{}\" \"%1\"", dir.path().join(name).display());
-        for name in ["other.exe", "romp.exe"] {
-            std::fs::write(dir.path().join(name), "").unwrap();
+    fn only_a_romp_command_follows_a_moved_folder() {
+        let exe = Path::new("D:/Games/romp.exe");
+        let old = command(Path::new("C:/Old/romp.exe"));
+        assert_eq!(registration(None, None, exe), Registration::Direct);
+        assert_eq!(registration(Some(&old), None, exe), Registration::Direct);
+        for other in [
+            "",
+            "other.exe %1",
+            r#""C:/Other/romp.exe" "%1""#,
+            r#""E:/Other/app.exe" -- "%1""#,
+        ] {
+            assert_eq!(registration(Some(other), None, exe), Registration::Ask);
         }
-        assert!(may_replace(None));
-        assert!(may_replace(Some("")));
-        assert!(may_replace(Some(&app("romp.exe"))));
-        assert!(may_replace(Some(&app("gone.exe"))));
-        assert!(!may_replace(Some(&app("other.exe"))));
-        assert!(!may_replace(Some("other.exe %1")));
     }
 
-    #[cfg(windows)]
     #[test]
-    fn the_registry_follows_a_moved_folder() {
-        use windows_registry::CURRENT_USER;
-
-        let key = format!(r"Software\Classes\romp-test-{}", std::process::id());
-        let registered = || {
-            CURRENT_USER
-                .open(format!(r"{key}\shell\open\command"))
-                .and_then(|k| k.get_string(""))
-                .unwrap()
-        };
-        for exe in [r"C:\RomP\romp.exe", r"D:\My Games\romp.exe"] {
-            register_in(&key, Path::new(exe)).unwrap();
-            assert_eq!(registered(), command(Path::new(exe)));
-        }
-        let scheme = CURRENT_USER.open(&key).unwrap();
-        assert_eq!(scheme.get_string("URL Protocol").unwrap(), "");
-        CURRENT_USER.remove_tree(&key).unwrap();
+    fn a_windows_choice_takes_precedence_over_the_scheme() {
+        let exe = Path::new("D:/Games/romp.exe");
+        assert_eq!(
+            registration(Some(&command(exe)), Some("Other.App"), exe),
+            Registration::Ask
+        );
+        assert_eq!(
+            registration(None, Some("Other.App"), exe),
+            Registration::Ask
+        );
+        assert_eq!(
+            registration(Some("other.exe %1"), Some(PROG_ID), exe),
+            Registration::Selected
+        );
     }
 }

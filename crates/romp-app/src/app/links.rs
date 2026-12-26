@@ -50,6 +50,38 @@ impl LinkedGame {
     }
 }
 
+#[cfg(any(windows, test))]
+pub(super) fn configure_link_app(
+    ui: &crate::AppWindow,
+    store: std::sync::Arc<std::sync::Mutex<crate::store::Store>>,
+    registration: std::io::Result<bool>,
+    choose: impl Fn() -> std::io::Result<()> + 'static,
+) {
+    const ASKED: &str = "asked_link_app";
+    ui.set_can_choose_link_app(true);
+    match registration {
+        Ok(true) => ui.set_offer_link_app(store.lock().unwrap().get(ASKED).is_none()),
+        Ok(false) => {}
+        Err(e) => tracing::warn!("registering romm:// links: {e}"),
+    }
+    let weak = ui.as_weak();
+    ui.on_link_app_choice(move |switch| {
+        let Some(ui) = weak.upgrade() else { return };
+        ui.set_offer_link_app(false);
+        if switch {
+            if let Err(e) = choose() {
+                tracing::warn!("opening Default Apps: {e}");
+                ui.set_link_notice(
+                    tr!("Couldn't open Windows Default Apps. Try again in General settings.")
+                        .into(),
+                );
+                return;
+            }
+        }
+        store.lock().unwrap().set(ASKED, "yes");
+    });
+}
+
 impl Controller {
     pub(super) fn open_linked_game(&self, id: i64) {
         self.resume_window();
@@ -223,5 +255,40 @@ mod tests {
             LINK.action(Some(true), Some(42), false, Refresh::Pending),
             Action::AlreadyOpen
         );
+    }
+
+    #[test]
+    fn windows_asks_once_and_only_opens_settings_on_request() {
+        use std::{
+            cell::Cell,
+            rc::Rc,
+            sync::{Arc, Mutex},
+        };
+
+        crate::test_display();
+        let store = Arc::new(Mutex::new(crate::store::Store::open_in_memory().unwrap()));
+        let opens = Rc::new(Cell::new(0));
+        let launch = |other_app| {
+            let ui = crate::AppWindow::new().unwrap();
+            let opens = opens.clone();
+            super::configure_link_app(&ui, store.clone(), Ok(other_app), move || {
+                opens.set(opens.get() + 1);
+                Ok(())
+            });
+            ui.set_screen(super::SCREEN_LIBRARY);
+            ui
+        };
+
+        assert!(!launch(false).get_asking_link_app());
+        let ui = launch(true);
+        assert!(ui.get_asking_link_app());
+        ui.invoke_link_app_choice(false);
+        assert!(!ui.get_asking_link_app());
+        assert_eq!(opens.get(), 0);
+
+        let next = launch(true);
+        assert!(!next.get_asking_link_app());
+        next.invoke_link_app_choice(true);
+        assert_eq!(opens.get(), 1);
     }
 }

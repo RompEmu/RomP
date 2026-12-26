@@ -76,6 +76,7 @@ impl Controller {
     pub(super) fn mouse_back(&self, window: slint::winit_030::winit::window::WindowId) {
         let Some(ui) = self.ui() else { return };
         if crate::mouse::window_id(ui.window()) != Some(window)
+            || ui.get_asking_link_app()
             || ui.get_dialog_open()
             || ui.get_remap_open()
         {
@@ -89,6 +90,12 @@ impl Controller {
     fn nav_button(&self, button: u32) {
         let button = crate::mapping::as_seen(button, crate::i18n::rtl());
         let Some(ui) = self.ui() else { return };
+        if ui.get_asking_link_app() {
+            if button == B {
+                ui.invoke_link_app_choice(false);
+            }
+            return;
+        }
         if ui.get_dialog_open() {
             if button == B {
                 self.close_dialog();

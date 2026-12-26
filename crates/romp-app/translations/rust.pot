@@ -363,6 +363,10 @@ msgid "{0} couldn't download"
 msgstr ""
 
 #: crates/romp-app/src/app/links.rs
+msgid "Couldn't open Windows Default Apps. Try again in General settings."
+msgstr ""
+
+#: crates/romp-app/src/app/links.rs
 msgid "Couldn't find this game in your library. Check that RomP is connected to the right RomM server."
 msgstr ""
 

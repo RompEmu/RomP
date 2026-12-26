@@ -354,6 +354,13 @@ pub fn run(
     ui.set_rows(ModelRc::from(controller.library.borrow().rows.clone()));
     CONTROLLER.with(|c| *c.borrow_mut() = Some(controller.clone()));
     controller.wire(&ui);
+    #[cfg(windows)]
+    links::configure_link_app(
+        &ui,
+        controller.shared.store.clone(),
+        crate::url_scheme::windows::register(),
+        crate::url_scheme::windows::choose,
+    );
     ui.set_app_version(env!("CARGO_PKG_VERSION").into());
     ui.set_about_licenses(ModelRc::new(VecModel::from(
         crate::licenses::notices()

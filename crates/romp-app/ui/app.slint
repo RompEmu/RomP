@@ -2453,6 +2453,8 @@ component LinkButton inherits Rectangle {
 }
 
 component SettingsPage inherits FocusScope {
+    in property <bool> can-choose-link-app;
+    callback choose-link-app();
     callback open-link(string);
     in property <string> back-label;
     in property <bool> remap-open;
@@ -2664,6 +2666,13 @@ component SettingsPage inherits FocusScope {
                                     current-index <=> root.console-order;
                                     selected => { root.prefs-changed(); }
                                 }
+                            }
+                        }
+                        if root.can-choose-link-app: Panel {
+                            SettingRow {
+                                label: @tr("RomM links");
+                                detail: @tr("Choose which app opens romm:// links in Windows Default Apps.");
+                                Button { text: @tr("Choose app…"); clicked => { root.choose-link-app(); } }
                             }
                         }
                         Panel {
@@ -3311,6 +3320,7 @@ component Dialog inherits Rectangle {
     in property <string> message;
     in property <bool> asks-name;
     in-out property <string> value;
+    in property <string> cancel-label: @tr("Cancel");
     in property <string> confirm-label;
     in property <bool> destructive;
     callback accepted(string);
@@ -3348,7 +3358,7 @@ component Dialog inherits Rectangle {
                 Row {
                     alignment: end;
                     spacing: 10px;
-                    Button { text: @tr("Cancel"); clicked => { root.cancelled(); } }
+                    Button { text: root.cancel-label; clicked => { root.cancelled(); } }
                     Button {
                         text: root.confirm-label;
                         primary: !root.destructive;
@@ -3953,6 +3963,10 @@ export component AppWindow inherits Window {
     in property <float> grid-focus-top;
     in property <float> grid-focus-bottom;
     in property <[PadHint]> pad-hints;
+    in property <bool> can-choose-link-app;
+    in property <bool> offer-link-app;
+    out property <bool> asking-link-app: root.offer-link-app && root.in-library && !root.whats-new-open && !root.about-open && !root.dialog-open && !root.quit-waiting;
+    callback link-app-choice(bool);
     in-out property <string> link-notice;
     in property <bool> dialog-open;
     in property <bool> quit-waiting;
@@ -4206,6 +4220,8 @@ export component AppWindow inherits Window {
             choose-file(index) => { root.choose-game-file(index); }
         }
         if root.screen == 4: SettingsPage {
+            can-choose-link-app: root.can-choose-link-app;
+            choose-link-app => { root.link-app-choice(true); }
             back-label: root.heading;
             open-link(url) => { root.open-url(url); }
             remap-open: root.remap-open;
@@ -4371,6 +4387,14 @@ export component AppWindow inherits Window {
         show-after-updates-toggled(on) => { root.whats-new-after-updates-toggled(on); }
         open-changelog => { root.open-url("https://github.com/RompEmu/RomP/blob/main/CHANGELOG.md"); }
         close => { root.whats-new-open = false; }
+    }
+    if root.asking-link-app: Dialog {
+        title: @tr("Open RomM links in RomP?");
+        message: @tr("Another app handles RomM links. To switch, choose RomP for ROMM in Windows Default Apps. You can also do this later in General settings.");
+        cancel-label: @tr("Keep current app");
+        confirm-label: @tr("Open Default Apps");
+        accepted(value) => { root.link-app-choice(true); }
+        cancelled => { root.link-app-choice(false); }
     }
     if root.dialog-open: Dialog {
         title: root.dialog-title;

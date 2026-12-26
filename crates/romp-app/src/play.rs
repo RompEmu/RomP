@@ -2242,19 +2242,7 @@ pub fn split_frame(rgba: &[u8], width: u32, height: u32) -> Option<(&[u8], &[u8]
 mod tests {
     #[test]
     fn shutdown_keeps_the_load_error_and_the_entire_log_tail() {
-        struct Display;
-        impl slint::platform::Platform for Display {
-            fn create_window_adapter(
-                &self,
-            ) -> Result<Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
-                Ok(
-                    slint::platform::software_renderer::MinimalSoftwareWindow::new(
-                        Default::default(),
-                    ),
-                )
-            }
-        }
-        slint::platform::set_platform(Box::new(Display)).unwrap();
+        crate::test_display();
         let ui = GameWindow::new().unwrap();
         let started = RefCell::new(None);
         let finish: Rc<dyn Fn()> = Rc::new(|| panic!("dismissed the error"));

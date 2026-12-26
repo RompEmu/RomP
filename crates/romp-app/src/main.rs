@@ -166,7 +166,6 @@ fn main() -> anyhow::Result<()> {
                     .inspect_err(|e| tracing::warn!("can't tell whether RomP is already open: {e}"))
                     .ok()
             });
-            url_scheme::register();
             let updated = app::run(game, instance.as_mut())?;
             // Or the updated RomP would hand over to this one.
             drop(instance);
@@ -179,4 +178,17 @@ fn main() -> anyhow::Result<()> {
             Ok(())
         }
     }
+}
+
+#[cfg(test)]
+fn test_display() {
+    struct Display;
+    impl slint::platform::Platform for Display {
+        fn create_window_adapter(
+            &self,
+        ) -> Result<std::rc::Rc<dyn slint::platform::WindowAdapter>, slint::PlatformError> {
+            Ok(slint::platform::software_renderer::MinimalSoftwareWindow::new(Default::default()))
+        }
+    }
+    slint::platform::set_platform(Box::new(Display)).unwrap();
 }
