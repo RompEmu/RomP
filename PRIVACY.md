@@ -22,9 +22,9 @@ Emulators run in a sandbox. On macOS it also stops them reaching the internet. O
 - **Sign-in tokens** for your RomM server and RetroAchievements, in your system's keychain or credential store. RomP never stores your passwords.
 - **A log of what RomP did**, for the last five launches, in the `logs` folder inside the folder below. It can include your server's address, game names and folder paths, never your sign-in tokens or passwords, and RomP never sends it anywhere. About RomP → Show log opens it, so you can attach it to a bug report if you choose to.
 - **Your library list, downloaded games, saves, save states, screenshots and settings**, in `~/Library/Application Support/Romp` on macOS, `%LOCALAPPDATA%\Romp` on Windows and `~/.local/share/Romp` on Linux.
-- **On Windows, a registry entry** that opens `romm://` links in RomP, in `HKEY_CURRENT_USER\Software\Classes\romm`.
+- **On Windows, registry entries for `romm://` links.** If no other app handles these links, RomP registers itself under `HKEY_CURRENT_USER\Software\Classes\romm`. If another app handles them, RomP asks before opening Default Apps. To list RomP there, it adds `Classes\RomP.romm`, `RomP\Capabilities` and a `RomP` entry in `RegisteredApplications`, all under `HKEY_CURRENT_USER\Software`. You choose which app to use in Windows.
 
-They stay until you remove them. Signing out of RomM in Settings removes its token and the library list. Signing out of RetroAchievements removes its token. Deleting the folder above, and on Windows the registry entry, removes everything else.
+They stay until you remove them. Signing out of RomM in Settings removes its token and the library list. Signing out of RetroAchievements removes its token. Deleting the folder above removes the rest of RomP's files. On Windows, the registry entries stay until you remove them.
 
 ## Your rights
 
