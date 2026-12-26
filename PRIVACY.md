@@ -2,6 +2,8 @@
 
 RomP is a desktop app. It has no servers of its own, no accounts of its own, no analytics, no crash reporting and no ads. Nothing about you or how you use RomP is sent to its developers.
 
+The RomP website and user guide use [GoatCounter](https://www.goatcounter.com/) to count page views in your browser.
+
 ## What RomP sends, and where
 
 RomP only talks to these services, and only to do what you ask of it:

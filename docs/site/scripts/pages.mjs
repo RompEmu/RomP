@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { compareVersions, versionPattern } from '../src/versions.mjs';
 import { validate } from './validate.mjs';
@@ -39,6 +39,17 @@ function extract(ref, temp) {
   return site;
 }
 
+// Include archived guides without changing their tagged Astro layouts.
+function addGoatCounter(dir) {
+  const script = '<script data-goatcounter="https://romp.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>';
+  for (const file of readdirSync(dir, { recursive: true })) {
+    if (!file.endsWith('.html')) continue;
+    const path = join(dir, file);
+    const html = readFileSync(path, 'utf8');
+    writeFileSync(path, html.replace('</body>', script + '</body>'));
+  }
+}
+
 function build(edition, ref) {
   const temp = mkdtempSync(resolve('pages/.build-'));
   try {
@@ -53,6 +64,7 @@ function build(edition, ref) {
         ROMP_DOCS_FEATURES: JSON.stringify(Object.fromEntries(features)),
       },
     });
+    addGoatCounter(out);
     const keys = validate(out, edition, latest);
     for (const key of keys) {
       if (!features.has(key)) features.set(key, edition);
