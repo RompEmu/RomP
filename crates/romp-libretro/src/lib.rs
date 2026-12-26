@@ -418,6 +418,9 @@ impl Core {
         (self.syms.get_memory_data, self.syms.get_memory_size)
     }
 
+    /// A core can report an empty region for erased save RAM. Only a null
+    /// pointer means the region itself is unavailable.
+    ///
     /// # Safety
     /// The slice aliases core-owned memory and must not outlive the loaded game.
     pub unsafe fn memory_region<F: Frontend>(
@@ -427,9 +430,6 @@ impl Core {
     ) -> Option<&mut [u8]> {
         let _g = FrontendGuard::install(frontend);
         let size = unsafe { (self.syms.get_memory_size)(kind) };
-        if size == 0 {
-            return None;
-        }
         let ptr = unsafe { (self.syms.get_memory_data)(kind) };
         if ptr.is_null() {
             return None;

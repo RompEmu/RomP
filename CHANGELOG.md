@@ -17,7 +17,8 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
-- Game Boy Advance games now load smaller in-game saves correctly. RomP could replace them with a blank or shortened save and upload it to RomM.
+- Game Boy Advance, Genesis, Master System, Game Gear and SG-1000 games now load smaller in-game saves correctly. RomP could replace them with a blank or shortened save and upload it to RomM.
+- When you erase a save in a Sega 32X game, the old progress no longer comes back the next time you play.
 - If RomP can't read an in-game save or its size is incompatible with the emulator, it stops the game from starting and keeps the original file.
 
 ## [0.25.0] - 2026-12-20

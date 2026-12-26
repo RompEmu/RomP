@@ -42,37 +42,89 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
     })
 }
 
-// mGBA can expose 128 KiB during detection, then 512 bytes of EEPROM, then
-// 8 KiB when the game first accesses a higher address. Keep the whole baseline
-// so a temporary shrink never loses bytes or counts as an in-game write.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SramLayout {
+    Fixed,
+    Gba,
+    GenesisPlusGx,
+    PicoDrive,
+}
+
+impl SramLayout {
+    pub fn for_game(core: &str, rom: &Path) -> Self {
+        let ext = rom.extension().unwrap_or_default();
+        match core {
+            "mGBA" if ext.eq_ignore_ascii_case("gba") => Self::Gba,
+            "Genesis Plus GX" => Self::GenesisPlusGx,
+            "PicoDrive" => Self::PicoDrive,
+            _ => Self::Fixed,
+        }
+    }
+
+    fn accepts(self, len: usize, capacity: usize) -> bool {
+        if len >= capacity {
+            return len == capacity;
+        }
+        match self {
+            Self::Gba => matches!(len, 512 | 8192 | 32768 | 65536),
+            Self::GenesisPlusGx => len > 0 && capacity == 65536,
+            Self::Fixed | Self::PicoDrive => false,
+        }
+    }
+
+    // Genesis Plus GX omits trailing erased bytes. PicoDrive reports zero
+    // length only when the entire save is zero. Other cores can temporarily
+    // hide bytes that are still part of the save, e.g. mGBA detecting EEPROM.
+    fn erased_tail(self, len: usize) -> Option<u8> {
+        match self {
+            Self::GenesisPlusGx => Some(0xff),
+            Self::PicoDrive if len == 0 => Some(0),
+            _ => None,
+        }
+    }
+}
+
 struct Sram {
+    layout: SramLayout,
     baseline: Vec<u8>,
-    gba_file_len: Option<usize>,
+    file_len: usize,
 }
 
 impl Sram {
     fn updated(&self, region: &[u8]) -> Option<Self> {
-        let baseline = if self.gba_file_len.is_some() && region.len() < self.baseline.len() {
-            if self.baseline.starts_with(region) {
-                return None;
-            }
-            let mut merged = self.baseline.clone();
-            merged[..region.len()].copy_from_slice(region);
-            merged
+        let erased = self.layout.erased_tail(region.len());
+        if region.is_empty() && (erased.is_none() || self.file_len == 0) {
+            return None;
+        }
+        let tail = self.baseline.get(region.len()..).unwrap_or_default();
+        if self.baseline.starts_with(region)
+            && erased.is_none_or(|byte| tail.iter().all(|&b| b == byte))
+        {
+            return None;
+        }
+
+        let capacity = self.baseline.len().max(region.len());
+        let mut baseline = Vec::with_capacity(capacity);
+        baseline.extend_from_slice(region);
+        if let Some(byte) = erased {
+            baseline.resize(capacity, byte);
         } else {
-            if self.baseline == region {
-                return None;
-            }
-            region.to_vec()
-        };
+            baseline.extend_from_slice(tail);
+        }
         Some(Self {
+            layout: self.layout,
             baseline,
-            gba_file_len: self.gba_file_len.map(|len| len.max(region.len())),
+            // Cores expecting an exact size must be able to reload even the
+            // first save if they temporarily expose a shorter region.
+            file_len: match self.layout {
+                SramLayout::Fixed | SramLayout::PicoDrive => capacity,
+                SramLayout::GenesisPlusGx | SramLayout::Gba => self.file_len.max(region.len()),
+            },
         })
     }
 
     fn file_bytes(&self) -> &[u8] {
-        &self.baseline[..self.gba_file_len.unwrap_or(self.baseline.len())]
+        &self.baseline[..self.file_len]
     }
 }
 
@@ -101,20 +153,21 @@ impl StateManager {
         &mut self,
         core: &mut lr::Core,
         frontend: &mut Frontend,
-        mgba_gba: bool,
+        layout: SramLayout,
     ) -> anyhow::Result<()> {
         let region = unsafe { core.memory_region(lr::RETRO_MEMORY_SAVE_RAM, frontend) };
-        self.load_sram(region, mgba_gba)
+        self.load_sram(region, layout)
     }
 
-    fn load_sram(&mut self, region: Option<&mut [u8]>, mgba_gba: bool) -> anyhow::Result<()> {
-        let Some(region) = region else {
+    fn load_sram(&mut self, region: Option<&mut [u8]>, layout: SramLayout) -> anyhow::Result<()> {
+        let Some(region) = region.filter(|r| !r.is_empty()) else {
             // Some cores manage their own files. If save RAM appears later, only
             // allow a new save when there was no existing file to load.
             if !self.sram_path().try_exists().unwrap_or(true) {
                 self.last_saved_sram = Some(Sram {
                     baseline: Vec::new(),
-                    gba_file_len: mgba_gba.then_some(0),
+                    layout,
+                    file_len: 0,
                 });
             } else {
                 warn!("Save RAM unavailable at launch, leaving game.srm alone");
@@ -124,13 +177,14 @@ impl StateManager {
         let file_len = match std::fs::read(self.sram_path()) {
             Ok(bytes) => {
                 ensure!(
-                    bytes.len() == region.len()
-                        || (mgba_gba && bytes.len() < region.len()
-                            && matches!(bytes.len(), 512 | 8192 | 32768 | 65536)),
+                    layout.accepts(bytes.len(), region.len()),
                     "The in-game save is {} bytes, but the emulator expects {} bytes. Your save was left untouched.",
                     bytes.len(), region.len()
                 );
                 region[..bytes.len()].copy_from_slice(&bytes);
+                if layout == SramLayout::GenesisPlusGx {
+                    region[bytes.len()..].fill(0xff);
+                }
                 info!(len = bytes.len(), "SRAM loaded");
                 bytes.len()
             }
@@ -139,7 +193,8 @@ impl StateManager {
         };
         self.last_saved_sram = Some(Sram {
             baseline: region.to_vec(),
-            gba_file_len: mgba_gba.then_some(file_len),
+            layout,
+            file_len,
         });
         Ok(())
     }
@@ -251,6 +306,93 @@ mod tests {
     use super::*;
 
     #[test]
+    fn save_layout_follows_the_core_and_the_unpacked_game() {
+        use SramLayout::*;
+        for (core, file, expected) in [
+            ("Genesis Plus GX", "test.md", GenesisPlusGx),
+            ("Genesis Plus GX", "test.sms", GenesisPlusGx),
+            ("Genesis Plus GX", "test.gg", GenesisPlusGx),
+            ("Genesis Plus GX", "test.sg", GenesisPlusGx),
+            ("PicoDrive", "test.32x", PicoDrive),
+            ("mGBA", "test.GBA", Gba),
+            ("mGBA", "test.gbc", Fixed),
+            ("melonDS DS", "test.nds", Fixed),
+        ] {
+            assert_eq!(SramLayout::for_game(core, Path::new(file)), expected);
+        }
+    }
+
+    #[test]
+    fn genesis_plus_gx_reopens_short_saves_and_leaves_padding_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        for len in [1, 258, 65536] {
+            let mut saves = StateManager::new(dir.path(), dir.path());
+            let mut ram = vec![0; 65536];
+            let mut original = vec![0xff; len];
+            original[0] = 7;
+            std::fs::write(saves.sram_path(), &original).unwrap();
+            saves
+                .load_sram(Some(&mut ram), SramLayout::GenesisPlusGx)
+                .unwrap();
+            assert_eq!(ram[0], 7);
+            assert!(ram[1..].iter().all(|&b| b == 0xff));
+            assert!(!saves.flush_region(&ram[..1]));
+            assert_eq!(std::fs::read(saves.sram_path()).unwrap(), original);
+        }
+        assert!(!SramLayout::GenesisPlusGx.accepts(0, 65536));
+        assert!(!SramLayout::GenesisPlusGx.accepts(65537, 65536));
+        assert!(!SramLayout::Fixed.accepts(258, 65536));
+    }
+
+    #[test]
+    fn genesis_plus_gx_persists_partial_and_complete_erases() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut saves = StateManager::new(dir.path(), dir.path());
+        let mut ram = vec![0xff; 65536];
+        saves
+            .load_sram(Some(&mut ram), SramLayout::GenesisPlusGx)
+            .unwrap();
+        assert!(!saves.flush_region(&[]));
+        assert!(!saves.sram_path().exists());
+        assert!(saves.flush_region(&[1, 2, 3]));
+        assert_eq!(std::fs::read(saves.sram_path()).unwrap(), [1, 2, 3]);
+        assert!(saves.flush_region(&[1]));
+        assert_eq!(std::fs::read(saves.sram_path()).unwrap(), [1, 0xff, 0xff]);
+        assert!(saves.flush_region(&[]));
+        assert_eq!(std::fs::read(saves.sram_path()).unwrap(), [0xff; 3]);
+        assert!(!saves.flush_region(&[]));
+    }
+
+    #[test]
+    fn picodrive_reports_a_zeroed_save_as_an_empty_region() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut saves = StateManager::new(dir.path(), dir.path());
+        saves
+            .load_sram(Some(&mut [0; 4]), SramLayout::PicoDrive)
+            .unwrap();
+        assert!(!saves.flush_region(&[]));
+        assert!(saves.flush_region(&[1, 2, 3, 4]));
+        assert!(saves.flush_region(&[]));
+        assert_eq!(std::fs::read(saves.sram_path()).unwrap(), [0; 4]);
+        assert!(!saves.flush_region(&[]));
+        assert!(!SramLayout::PicoDrive.accepts(2, 4));
+    }
+
+    #[test]
+    fn a_temporary_shrink_keeps_the_rest_of_a_fixed_size_save() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut saves = StateManager::new(dir.path(), dir.path());
+        saves
+            .load_sram(Some(&mut [1, 2, 3, 4]), SramLayout::Fixed)
+            .unwrap();
+        assert!(!saves.flush_region(&[1, 2]));
+        assert!(saves.flush_region(&[1, 9]));
+        assert!(!saves.flush_region(&[]));
+        assert_eq!(std::fs::read(saves.sram_path()).unwrap(), [1, 9, 3, 4]);
+        assert!(!saves.flush_region(&[1, 9, 3, 4]));
+    }
+
+    #[test]
     fn gba_detection_leaves_the_file_and_unused_memory_alone() {
         let dir = tempfile::tempdir().unwrap();
         for size in [512, 8192, 32768, 65536, 131072] {
@@ -258,7 +400,7 @@ mod tests {
             let original = vec![7; size];
             std::fs::write(saves.sram_path(), &original).unwrap();
             let mut ram = vec![0xff; 131072];
-            saves.load_sram(Some(&mut ram), true).unwrap();
+            saves.load_sram(Some(&mut ram), SramLayout::Gba).unwrap();
             assert_eq!(ram[..size], original);
             assert!(ram[size..].iter().all(|&b| b == 0xff));
             assert!(!saves.flush_region(&ram[..512]));
@@ -275,7 +417,7 @@ mod tests {
         expected[1024] = 42;
         std::fs::write(saves.sram_path(), &expected).unwrap();
         let mut ram = vec![0xff; 131072];
-        saves.load_sram(Some(&mut ram), true).unwrap();
+        saves.load_sram(Some(&mut ram), SramLayout::Gba).unwrap();
         ram[0] = 1;
         expected[0] = 1;
         assert!(saves.flush_region(&ram[..512]));
@@ -292,7 +434,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut saves = StateManager::new(dir.path(), dir.path());
         let mut ram = vec![0xff; 131072];
-        saves.load_sram(Some(&mut ram), true).unwrap();
+        saves.load_sram(Some(&mut ram), SramLayout::Gba).unwrap();
         assert!(!saves.flush_region(&ram[..512]));
         assert!(!saves.sram_path().exists());
         ram[1] = 1;
@@ -307,10 +449,14 @@ mod tests {
     #[test]
     fn only_known_gba_sizes_can_load_into_a_larger_region() {
         let dir = tempfile::tempdir().unwrap();
-        for (size, gba) in [(512, false), (513, true), (131073, true)] {
+        for (size, layout) in [
+            (512, SramLayout::Fixed),
+            (513, SramLayout::Gba),
+            (131073, SramLayout::Gba),
+        ] {
             let mut saves = StateManager::new(dir.path(), dir.path());
             std::fs::write(saves.sram_path(), vec![7; size]).unwrap();
-            assert!(saves.load_sram(Some(&mut vec![0; 131072]), gba).is_err());
+            assert!(saves.load_sram(Some(&mut vec![0; 131072]), layout).is_err());
         }
     }
 
@@ -320,7 +466,7 @@ mod tests {
         let mut saves = StateManager::new(dir.path(), dir.path());
         std::fs::write(saves.sram_path(), [7; 4]).unwrap();
         let mut ram = [0; 4];
-        saves.load_sram(Some(&mut ram), false).unwrap();
+        saves.load_sram(Some(&mut ram), SramLayout::Fixed).unwrap();
         assert_eq!(ram, [7; 4]);
         ram[0] = 9;
         let tmp = saves.sram_path().with_extension("tmp");
@@ -339,7 +485,9 @@ mod tests {
         for size in [2, 8] {
             let mut saves = StateManager::new(dir.path(), dir.path());
             std::fs::write(saves.sram_path(), [7; 4]).unwrap();
-            assert!(saves.load_sram(Some(&mut vec![0; size]), false).is_err());
+            assert!(saves
+                .load_sram(Some(&mut vec![0; size]), SramLayout::Fixed)
+                .is_err());
             assert!(!saves.flush_region(&[1; 4]));
             assert_eq!(std::fs::read(saves.sram_path()).unwrap(), [7; 4]);
         }
@@ -350,7 +498,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut saves = StateManager::new(dir.path(), dir.path());
         std::fs::create_dir(saves.sram_path()).unwrap();
-        assert!(saves.load_sram(Some(&mut [0; 4]), false).is_err());
+        assert!(saves
+            .load_sram(Some(&mut [0; 4]), SramLayout::Fixed)
+            .is_err());
         std::fs::remove_dir(saves.sram_path()).unwrap();
         assert!(!saves.flush_region(&[1; 4]));
     }
@@ -359,10 +509,10 @@ mod tests {
     fn late_save_ram_can_create_a_save_but_cannot_replace_one_it_never_loaded() {
         let dir = tempfile::tempdir().unwrap();
         let mut saves = StateManager::new(dir.path(), dir.path());
-        saves.load_sram(None, false).unwrap();
+        saves.load_sram(None, SramLayout::Fixed).unwrap();
         assert!(saves.flush_region(&[7; 4]));
         let mut saves = StateManager::new(dir.path(), dir.path());
-        saves.load_sram(None, false).unwrap();
+        saves.load_sram(None, SramLayout::Fixed).unwrap();
         assert!(!saves.flush_region(&[1; 4]));
         assert_eq!(std::fs::read(saves.sram_path()).unwrap(), [7; 4]);
     }
