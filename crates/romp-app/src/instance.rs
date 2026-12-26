@@ -39,7 +39,6 @@ pub fn claim(data: &Path, link: Option<&str>) -> io::Result<Launch> {
 
 fn claim_within(data: &Path, link: Option<&str>, patience: Duration) -> io::Result<Launch> {
     std::fs::create_dir_all(data)?;
-    let socket = data.join(SOCKET);
     let lock = File::options()
         .create(true)
         .truncate(false)
@@ -49,17 +48,18 @@ fn claim_within(data: &Path, link: Option<&str>, patience: Duration) -> io::Resu
     loop {
         match lock.try_lock() {
             Ok(()) => {
+                let socket = socket_path(data);
                 return Ok(Launch::First(Instance {
                     listener: listen(&socket),
                     socket,
                     _lock: lock,
-                }))
+                }));
             }
             Err(TryLockError::WouldBlock) => {}
             Err(TryLockError::Error(e)) => return Err(e),
         }
         let left = deadline.saturating_duration_since(Instant::now());
-        match hand_over(&socket, link, left.max(RETRY)) {
+        match hand_over(&socket_path(data), link, left.max(RETRY)) {
             Ok(()) => return Ok(Launch::HandedOver),
             Err(e) if left.is_zero() => {
                 return Err(io::Error::new(io::ErrorKind::ResourceBusy, e));
@@ -67,6 +67,50 @@ fn claim_within(data: &Path, link: Option<&str>, patience: Duration) -> io::Resu
             Err(_) => std::thread::sleep(RETRY),
         }
     }
+}
+
+// Leave the socket next to the lock when possible. A long path or an
+// unrelated file there must not prevent later launches from reaching us.
+fn socket_path(data: &Path) -> PathBuf {
+    let path = data.join(SOCKET);
+    // macOS has 104 bytes including the terminator, Linux and Windows have 108.
+    if path.as_os_str().len() < 104 && (path.symlink_metadata().is_err() || is_socket(&path)) {
+        return path;
+    }
+    let canonical = data.canonicalize().unwrap_or_else(|_| data.to_owned());
+    let key = crate::cores::sha256_hex(canonical.as_os_str().as_encoded_bytes());
+    match socket_dir() {
+        Ok(dir) => dir.join(format!("romp-{}.sock", &key[..24])),
+        Err(e) => {
+            eprintln!("RomP can't use a shorter socket path: {e}");
+            path
+        }
+    }
+}
+
+#[cfg(windows)]
+fn socket_dir() -> io::Result<PathBuf> {
+    Ok(std::env::temp_dir())
+}
+
+#[cfg(unix)]
+fn socket_dir() -> io::Result<PathBuf> {
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+
+    // TMPDIR itself can exceed the socket limit. Use a private directory
+    // under /tmp and never follow a link another user put there.
+    let uid = unsafe { libc::geteuid() };
+    let dir = PathBuf::from(format!("/tmp/romp-{uid}"));
+    if let Err(e) = std::fs::DirBuilder::new().mode(0o700).create(&dir) {
+        if e.kind() != io::ErrorKind::AlreadyExists {
+            return Err(e);
+        }
+    }
+    let meta = dir.symlink_metadata()?;
+    if !meta.is_dir() || meta.uid() != uid || meta.mode() & 0o077 != 0 {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+    Ok(dir)
 }
 
 fn remove_socket(path: &Path) {
@@ -199,7 +243,19 @@ mod tests {
     #[test]
     fn a_later_launch_hands_over_its_link() {
         let data = tempfile::tempdir().unwrap();
-        let mut open = first(data.path());
+        check_handoff(data.path());
+    }
+
+    #[test]
+    fn long_data_paths_keep_separate_sockets() {
+        let data = tempfile::tempdir().unwrap();
+        let long = data.path().join("a".repeat(110));
+        let _other = first(&long.join("one"));
+        check_handoff(&long.join("two"));
+    }
+
+    fn check_handoff(data: &Path) {
+        let mut open = first(data);
         let (tx, rx) = mpsc::channel();
         open.on_visit(move |visit| {
             tx.send(visit.link.clone()).unwrap();
@@ -207,7 +263,7 @@ mod tests {
         });
         for link in [Some("romm://play/123"), None] {
             assert!(matches!(
-                claim_within(data.path(), link, PATIENCE).unwrap(),
+                claim_within(data, link, PATIENCE).unwrap(),
                 Launch::HandedOver
             ));
             assert_eq!(rx.recv().unwrap().as_deref(), link);
@@ -247,8 +303,18 @@ mod tests {
         let data = tempfile::tempdir().unwrap();
         let path = data.path().join(SOCKET);
         std::fs::write(&path, "keep").unwrap();
+        check_handoff(data.path());
+        assert_eq!(std::fs::read_to_string(path).unwrap(), "keep");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn shutdown_leaves_a_file_that_replaced_the_socket() {
+        let data = tempfile::tempdir().unwrap();
         let open = first(data.path());
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "keep");
+        let path = open.socket.clone();
+        std::fs::remove_file(&path).unwrap();
+        std::fs::write(&path, "keep").unwrap();
         drop(open);
         assert_eq!(std::fs::read_to_string(path).unwrap(), "keep");
     }
