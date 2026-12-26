@@ -1,4 +1,5 @@
 use crate::frontend::Frontend;
+use anyhow::{ensure, Context};
 use romp_libretro as lr;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -62,25 +63,41 @@ impl StateManager {
         self.save_dir.join("game.srm")
     }
 
-    pub fn load_initial_sram(&mut self, core: &mut lr::Core, frontend: &mut Frontend) {
-        let Some(region) = (unsafe { core.memory_region(lr::RETRO_MEMORY_SAVE_RAM, frontend) })
-        else {
-            return;
+    pub fn load_initial_sram(
+        &mut self,
+        core: &mut lr::Core,
+        frontend: &mut Frontend,
+    ) -> anyhow::Result<()> {
+        let region = unsafe { core.memory_region(lr::RETRO_MEMORY_SAVE_RAM, frontend) };
+        self.load_sram(region)
+    }
+
+    fn load_sram(&mut self, region: Option<&mut [u8]>) -> anyhow::Result<()> {
+        let Some(region) = region else {
+            // Some cores manage their own files. If save RAM appears later, only
+            // allow a new save when there was no existing file to load.
+            if !self.sram_path().try_exists().unwrap_or(true) {
+                self.last_saved_sram = Some(Vec::new());
+            } else {
+                warn!("Save RAM unavailable at launch, leaving game.srm alone");
+            }
+            return Ok(());
         };
         match std::fs::read(self.sram_path()) {
-            Ok(bytes) if bytes.len() == region.len() => {
+            Ok(bytes) => {
+                ensure!(
+                    bytes.len() == region.len(),
+                    "The in-game save is {} bytes, but the emulator expects {} bytes. Your save was left untouched.",
+                    bytes.len(), region.len()
+                );
                 region.copy_from_slice(&bytes);
                 info!(len = bytes.len(), "SRAM loaded");
             }
-            Ok(bytes) => warn!(
-                file = bytes.len(),
-                core = region.len(),
-                "SRAM size mismatch; ignoring file"
-            ),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => warn!("read SRAM: {e}"),
+            Err(e) => return Err(e).context("Could not read the in-game save"),
         }
         self.last_saved_sram = Some(region.to_vec());
+        Ok(())
     }
 
     pub fn tick_sram(&mut self, core: &mut lr::Core, frontend: &mut Frontend) -> bool {
@@ -92,14 +109,21 @@ impl StateManager {
     }
 
     pub fn flush_sram(&mut self, core: &mut lr::Core, frontend: &mut Frontend) -> bool {
-        let Some(snapshot) = (unsafe { core.memory_region(lr::RETRO_MEMORY_SAVE_RAM, frontend) })
-            .map(|r| r.to_vec())
+        let Some(region) = (unsafe { core.memory_region(lr::RETRO_MEMORY_SAVE_RAM, frontend) })
         else {
             return false;
         };
-        if self.last_saved_sram.as_deref() == Some(&snapshot[..]) {
+        self.flush_region(region)
+    }
+
+    fn flush_region(&mut self, region: &[u8]) -> bool {
+        let Some(previous) = &self.last_saved_sram else {
+            return false;
+        };
+        if previous == region {
             return false;
         }
+        let snapshot = region.to_vec();
         match write_atomic(&self.sram_path(), &snapshot) {
             Ok(()) => {
                 self.last_saved_sram = Some(snapshot);
@@ -182,6 +206,40 @@ fn padded(mut data: Vec<u8>, size: usize) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn incompatible_saves_are_left_untouched() {
+        let dir = tempfile::tempdir().unwrap();
+        for size in [2, 8] {
+            let mut saves = StateManager::new(dir.path(), dir.path());
+            std::fs::write(saves.sram_path(), [7; 4]).unwrap();
+            assert!(saves.load_sram(Some(&mut vec![0; size])).is_err());
+            assert!(!saves.flush_region(&[1; 4]));
+            assert_eq!(std::fs::read(saves.sram_path()).unwrap(), [7; 4]);
+        }
+    }
+
+    #[test]
+    fn a_read_error_is_not_a_missing_save() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut saves = StateManager::new(dir.path(), dir.path());
+        std::fs::create_dir(saves.sram_path()).unwrap();
+        assert!(saves.load_sram(Some(&mut [0; 4])).is_err());
+        std::fs::remove_dir(saves.sram_path()).unwrap();
+        assert!(!saves.flush_region(&[1; 4]));
+    }
+
+    #[test]
+    fn late_save_ram_can_create_a_save_but_cannot_replace_one_it_never_loaded() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut saves = StateManager::new(dir.path(), dir.path());
+        saves.load_sram(None).unwrap();
+        assert!(saves.flush_region(&[7; 4]));
+        let mut saves = StateManager::new(dir.path(), dir.path());
+        saves.load_sram(None).unwrap();
+        assert!(!saves.flush_region(&[1; 4]));
+        assert_eq!(std::fs::read(saves.sram_path()).unwrap(), [7; 4]);
+    }
 
     #[test]
     fn trailing_zeros_are_not_stored_and_come_back_on_load() {
