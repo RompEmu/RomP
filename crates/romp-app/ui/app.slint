@@ -3953,6 +3953,7 @@ export component AppWindow inherits Window {
     in property <float> grid-focus-top;
     in property <float> grid-focus-bottom;
     in property <[PadHint]> pad-hints;
+    in-out property <string> link-notice;
     in property <bool> dialog-open;
     in property <bool> quit-waiting;
     in property <string> quit-waiting-games;
@@ -4275,6 +4276,31 @@ export component AppWindow inherits Window {
             clear-pico8-program => { root.clear-pico8-program(); }
             show-folder => { root.show-folder(); }
             section-changed(i) => { root.settings-section-changed(i); }
+        }
+    }
+    if root.link-notice != "" && root.in-library: Rectangle {
+        width: min(460px, parent.width - 32px);
+        height: max(32px, notice.preferred-height) + 24px;
+        x: (parent.width - self.width) / 2;
+        y: 16px;
+        background: Theme.surface-raised;
+        border-width: 1px;
+        border-color: Theme.surface-selected;
+        border-radius: 10px;
+        TouchArea { }
+        notice := Text {
+            x: Locale.rtl ? 52px : 12px;
+            width: parent.width - 64px;
+            horizontal-alignment: Locale.start;
+            vertical-alignment: center;
+            text: root.link-notice;
+            wrap: word-wrap;
+        }
+        IconButton {
+            x: Locale.rtl ? 12px : parent.width - self.width - 12px;
+            icon: @image-url("icons/close.svg");
+            tooltip: @tr("Close");
+            clicked => { root.link-notice = ""; }
         }
     }
     if root.remap-open: RemapDialog {

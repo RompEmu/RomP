@@ -161,7 +161,7 @@ impl Controller {
         self.shared.rt.spawn(async move {
             let result = client.create_channel(choices.file, &name).await;
             on_ui(move |c| {
-                c.preparing.set(false);
+                c.finish_preparing();
                 if c.current_game_id() != Some(detail.id) || c.server() != client.base().as_str() {
                     return;
                 }

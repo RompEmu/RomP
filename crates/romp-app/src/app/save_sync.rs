@@ -697,8 +697,7 @@ impl Controller {
 
     pub(super) fn clear_conflict(&self) {
         if self.pending_launch.borrow_mut().take().is_some() {
-            self.preparing.set(false);
-            self.show_update();
+            self.finish_preparing();
         }
         if let Some(ui) = self.ui() {
             ui.set_save_conflict(false);
@@ -718,11 +717,14 @@ impl Controller {
         let Some(pending) = self.pending_launch.borrow_mut().take() else {
             return;
         };
+        if self.visible_game_id() != Some(pending.detail.id) {
+            self.clear_conflict();
+            return self.finish_preparing();
+        }
         let game = self.game_saves_for(&pending.detail, pending.core);
         let (Some(client), Some(device)) = (self.client.borrow().clone(), self.sync_device())
         else {
-            self.preparing.set(false);
-            self.show_update();
+            self.finish_preparing();
             if let Some(ui) = self.ui() {
                 ui.set_save_conflict(false);
             }

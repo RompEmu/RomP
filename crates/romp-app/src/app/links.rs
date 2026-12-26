@@ -2,85 +2,114 @@
 use super::{Controller, SCREEN_GAME, SCREEN_LIBRARY, SCREEN_SETTINGS};
 use slint::winit_030::{winit::window::UserAttentionType, WinitWindowAccessor};
 use slint::ComponentHandle;
+use tr::tr;
 
-/// The game a link asked for, kept until RomP can show it.
 #[derive(Clone, Copy)]
 pub(super) struct LinkedGame {
     id: i64,
-    /// Whether to sync once more, as the sync under way may have started before the game was added.
-    sync_again: bool,
+    // A sync already running when the link arrived may predate the game.
+    generation: u64,
+}
+
+pub(super) enum Refresh {
+    Pending,
+    Finished(u64),
+    Failed,
+}
+
+#[derive(Debug, PartialEq)]
+enum Action {
+    Wait,
+    AlreadyOpen,
+    Open,
+    Sync,
+    Missing,
+    Failed,
+}
+
+impl LinkedGame {
+    // None means we can't check the library until the player signs in.
+    fn action(
+        self,
+        cached: Option<bool>,
+        visible: Option<i64>,
+        preparing: bool,
+        refresh: Refresh,
+    ) -> Action {
+        match cached {
+            None => Action::Wait,
+            Some(_) if visible == Some(self.id) => Action::AlreadyOpen,
+            Some(true) if preparing => Action::Wait,
+            Some(true) => Action::Open,
+            Some(false) => match refresh {
+                Refresh::Failed => Action::Failed,
+                Refresh::Finished(generation) if generation > self.generation => Action::Missing,
+                _ => Action::Sync,
+            },
+        }
+    }
 }
 
 impl Controller {
-    /// Shows the page of the game a link names, leaving Play to the player.
     pub(super) fn open_linked_game(&self, id: i64) {
         self.resume_window();
+        if let Some(ui) = self.ui() {
+            ui.set_link_notice("".into());
+        }
         self.linked_game.set(Some(LinkedGame {
             id,
-            sync_again: false,
+            generation: self.sync_generation.get(),
         }));
-        self.show_linked_game();
+        self.show_linked_game(Refresh::Pending);
     }
 
-    /// Shows the linked game once RomP is signed in and has it in the library.
-    pub(super) fn show_linked_game(&self) {
-        if !self.shows_library() {
-            return;
-        }
-        let Some(LinkedGame { id, .. }) = self.linked_game.get() else {
+    /// Keep the latest request through pairing, library sync and save prompts.
+    pub(super) fn show_linked_game(&self, refresh: Refresh) {
+        let Some(link) = self.linked_game.get() else {
             return;
         };
-        if self.shared.store.lock().unwrap().game(id).is_some() {
-            self.linked_game.set(None);
-            self.open_linked_page(id);
-        } else {
-            // The game may be newer than the last sync. `settle_linked_game` runs after this one.
-            let sync_again = self.ui().is_some_and(|ui| ui.get_syncing());
-            self.linked_game.set(Some(LinkedGame { id, sync_again }));
-            self.sync();
+        let Some(ui) = self.ui() else { return };
+        // A device signed out by the server keeps its client while pairing again.
+        let signed_in = self.client.borrow().is_some()
+            && matches!(
+                ui.get_screen(),
+                SCREEN_LIBRARY | SCREEN_GAME | SCREEN_SETTINGS
+            );
+        let cached = signed_in.then(|| self.shared.store.lock().unwrap().game(link.id).is_some());
+        let action = link.action(
+            cached,
+            self.visible_game_id(),
+            self.preparing.get(),
+            refresh,
+        );
+        match action {
+            Action::Wait => return,
+            // sync() joins a refresh already in progress.
+            Action::Sync => return self.sync(),
+            _ => self.linked_game.set(None),
         }
-    }
 
-    /// After a sync, shows the linked game, or gives up on it if the library still doesn't have it.
-    pub(super) fn settle_linked_game(&self) {
-        if !self.shows_library() {
-            return;
+        ui.set_about_open(false);
+        ui.set_whats_new_open(false);
+        ui.set_notifications_open(false);
+        match action {
+            Action::Open => {
+                self.close_dialog();
+                self.close_settings();
+                self.open_game(link.id);
+            }
+            Action::Missing => {
+                tracing::warn!(
+                    id = link.id,
+                    "a link names a game that isn't in the library"
+                );
+                ui.set_link_notice(tr!("Couldn't find this game in your library. Check that RomP is connected to the right RomM server.").into());
+            }
+            Action::Failed => {
+                ui.set_link_notice(tr!("Couldn't refresh your library to open this game. Check your connection to RomM and try again.").into());
+            }
+            _ => {}
         }
-        let Some(LinkedGame { id, sync_again }) = self.linked_game.take() else {
-            return;
-        };
-        if self.shared.store.lock().unwrap().game(id).is_some() {
-            self.open_linked_page(id);
-        } else if sync_again {
-            self.linked_game.set(Some(LinkedGame {
-                id,
-                sync_again: false,
-            }));
-            self.sync();
-        } else {
-            tracing::warn!(id, "a link names a game that isn't in the library");
-        }
-    }
-
-    /// Whether RomP is past signing in. A device the server signed out keeps its client while
-    /// it asks to pair again, so having one isn't enough.
-    fn shows_library(&self) -> bool {
-        self.client.borrow().is_some()
-            && self.ui().is_some_and(|ui| {
-                matches!(
-                    ui.get_screen(),
-                    SCREEN_LIBRARY | SCREEN_GAME | SCREEN_SETTINGS
-                )
-            })
-    }
-
-    /// Opens the page from wherever the player is. An open dialog can act on the current game,
-    /// so it can't stay open over another one.
-    fn open_linked_page(&self, id: i64) {
-        self.close_dialog();
-        self.close_settings();
-        self.open_game(id);
-        self.show_window();
     }
 
     /// Answers a later launch of RomP: brings the window forward, and opens the link if it has one.
@@ -112,10 +141,6 @@ impl Controller {
                 ui.set_quit_waiting(false);
             }
         }
-        self.show_window();
-    }
-
-    fn show_window(&self) {
         let Some(ui) = self.ui() else { return };
         // The library window can be closed while a game keeps RomP running.
         if self.running.borrow().is_some() {
@@ -124,5 +149,79 @@ impl Controller {
         if ui.window().is_minimized() {
             ui.window().set_minimized(false);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Action, LinkedGame, Refresh};
+
+    const LINK: LinkedGame = LinkedGame {
+        id: 42,
+        generation: 3,
+    };
+
+    #[test]
+    fn a_link_waits_for_sign_in_and_uses_the_first_refresh() {
+        assert_eq!(
+            LINK.action(None, None, false, Refresh::Pending),
+            Action::Wait
+        );
+        assert_eq!(
+            LINK.action(Some(false), None, false, Refresh::Pending),
+            Action::Sync
+        );
+        assert_eq!(
+            LINK.action(Some(true), None, false, Refresh::Finished(4)),
+            Action::Open
+        );
+        assert_eq!(
+            LINK.action(Some(false), None, false, Refresh::Finished(4)),
+            Action::Missing
+        );
+    }
+
+    #[test]
+    fn only_a_refresh_that_predates_the_link_needs_another_try() {
+        assert_eq!(
+            LINK.action(Some(false), None, false, Refresh::Finished(3)),
+            Action::Sync
+        );
+        assert_eq!(
+            LINK.action(Some(false), None, false, Refresh::Failed),
+            Action::Failed
+        );
+        assert_eq!(
+            LINK.action(Some(true), None, false, Refresh::Failed),
+            Action::Open
+        );
+    }
+
+    #[test]
+    fn another_game_waits_for_preparation_even_if_the_sync_just_found_it() {
+        assert_eq!(
+            LINK.action(Some(true), Some(7), true, Refresh::Pending),
+            Action::Wait
+        );
+        assert_eq!(
+            LINK.action(Some(true), Some(7), true, Refresh::Finished(4)),
+            Action::Wait
+        );
+        assert_eq!(
+            LINK.action(Some(true), Some(7), false, Refresh::Pending),
+            Action::Open
+        );
+    }
+
+    #[test]
+    fn the_visible_page_keeps_its_state_and_save_prompt() {
+        assert_eq!(
+            LINK.action(Some(true), Some(42), true, Refresh::Pending),
+            Action::AlreadyOpen
+        );
+        assert_eq!(
+            LINK.action(Some(true), Some(42), false, Refresh::Pending),
+            Action::AlreadyOpen
+        );
     }
 }

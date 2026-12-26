@@ -374,10 +374,10 @@ pub fn run(
         instance.on_visit(|visit| on_ui(move |c| c.take_visit(visit)));
     }
     controller.start_navigation();
-    controller.start();
     if let Some(id) = game {
         controller.open_linked_game(id);
     }
+    controller.start();
     crate::scale::set_factor(prefs.scale_factor());
     if let Some(p) = placement {
         p.apply(ui.window());
@@ -824,12 +824,14 @@ impl Controller {
                 .set(Some((top, Instant::now() + RESTORE_SCROLL_FOR)));
             self.scroll_to_game(top);
         }
-        if let Some(id) = restore.and_then(|v| v.game) {
-            self.open_game(id);
+        if self.linked_game.get().is_none() {
+            if let Some(id) = restore.and_then(|v| v.game) {
+                self.open_game(id);
+            }
+            self.show_whats_new_if_due();
         }
-        self.show_whats_new_if_due();
         self.sync();
-        self.show_linked_game();
+        self.show_linked_game(links::Refresh::Pending);
         self.shared.rt.spawn(async move {
             let me = client.me().await;
             on_ui(move |c| c.signed_in(me));
@@ -1028,6 +1030,7 @@ impl Controller {
         self.rebuild_rows();
         self.reload_sidebar();
         if let Some(ui) = self.ui() {
+            ui.set_link_notice("".into());
             ui.set_user_label("".into());
             ui.set_user_initial("".into());
             ui.set_has_user_avatar(false);
@@ -1360,6 +1363,7 @@ impl Controller {
         }
         let Some(ui) = self.ui() else { return };
         ui.set_syncing(false);
+        let synced = result.is_ok();
         match result {
             Ok(_) => {
                 self.set_offline(false);
@@ -1386,7 +1390,11 @@ impl Controller {
         if let Some(id) = self.current_game_id() {
             self.refresh_status_controls(id);
         }
-        self.settle_linked_game();
+        self.show_linked_game(if synced {
+            links::Refresh::Finished(generation)
+        } else {
+            links::Refresh::Failed
+        });
     }
 }
 

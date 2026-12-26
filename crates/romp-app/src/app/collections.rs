@@ -739,8 +739,7 @@ impl Controller {
     pub(super) fn close_dialog(&self) {
         let action = self.dialog.borrow_mut().take();
         if let Some(DialogAction::PlayUnsynced(launch)) = action {
-            self.preparing.set(false);
-            self.show_update();
+            self.finish_preparing();
             self.game_status(launch.detail.id, String::new());
         }
         if let Some(ui) = self.ui() {
@@ -773,6 +772,9 @@ impl Controller {
                     core,
                     core_path,
                 } = *launch;
+                if self.visible_game_id() != Some(detail.id) {
+                    return self.finish_preparing();
+                }
                 self.start_game(detail, rom, core, core_path);
             }
             _ => {}
