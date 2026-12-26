@@ -98,8 +98,8 @@ pub fn choose() -> io::Result<()> {
             SHCNF_IDLIST,
             std::ptr::null(),
             std::ptr::null(),
-        )
-    };
+        );
+    }
     open::that_detached("ms-settings:defaultapps?registeredAppUser=RomP")
 }
 
