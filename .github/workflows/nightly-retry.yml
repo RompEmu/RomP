@@ -1,6 +1,11 @@
 name: Retry Nightly
 
 on:
+  # Only read run metadata. Never check out code or download artifacts from the triggering run.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [Nightly]
+    branches: [main]
+    types: [completed]
   schedule:
     - cron: "11,41 * * * *"
   workflow_dispatch:
@@ -13,7 +18,11 @@ concurrency:
 
 jobs:
   retry:
-    if: github.repository == 'RompEmu/RomP' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'RompEmu/RomP' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+        (github.event.workflow_run.head_repository.full_name == github.repository &&
+         github.event.workflow_run.conclusion == 'failure'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -24,6 +33,8 @@ jobs:
       - name: Retry a Nightly job that could not get a macOS runner
         env:
           GH_TOKEN: ${{ github.token }}
+          TRIGGER_RUN: ${{ github.event.workflow_run.id }}
+          TRIGGER_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
         shell: bash
         run: |
           repo="repos/$GITHUB_REPOSITORY"
@@ -34,6 +45,12 @@ jobs:
           fi
 
           id=$(jq -r '.id' <<< "$run")
+          attempt=$(jq -r '.run_attempt' <<< "$run")
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_run" && "$id:$attempt" != "$TRIGGER_RUN:$TRIGGER_ATTEMPT" ]]; then
+            echo "A newer Nightly run or attempt has already started."
+            exit 0
+          fi
+
           # A missed runner fails the run but marks the job cancelled. Leave other failures alone.
           job=$(gh api "$repo/actions/runs/$id/jobs?filter=latest&per_page=100" --jq '
             .jobs | map(select(.conclusion != "success" and .conclusion != "skipped"))
