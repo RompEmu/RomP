@@ -7,7 +7,8 @@ on:
 
 concurrency:
   group: nightly
-  cancel-in-progress: true
+  # A retry must not cancel a newer build.
+  cancel-in-progress: ${{ github.run_attempt == 1 }}
 
 permissions: {}
 
@@ -44,6 +45,13 @@ jobs:
           PAGES: ${{ github.event.repository.has_pages }}
           GH_REPO: ${{ github.repository }}
         run: |
+          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            head=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')
+            if [[ "$head" != "$GITHUB_SHA" ]]; then
+              echo "::error::main has moved on. Keeping the current nightly release and guides."
+              exit 1
+            fi
+          fi
           gh release delete nightly --yes --cleanup-tag || true
           guide=""
           if [[ "$PAGES" == true ]]; then
