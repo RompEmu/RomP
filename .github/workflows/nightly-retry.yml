@@ -1,0 +1,65 @@
+name: Retry Nightly
+
+on:
+  schedule:
+    - cron: "11,41 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: nightly-retry
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    if: github.repository == 'RompEmu/RomP' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    steps:
+      - name: Retry a Nightly job that could not get a macOS runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          run=$(gh api "$repo/actions/workflows/nightly.yml/runs?branch=main&per_page=1" --jq '.workflow_runs[0]')
+          if ! jq -e '.status == "completed" and .conclusion == "failure"' <<< "$run" >/dev/null; then
+            echo "No failed Nightly run to retry."
+            exit 0
+          fi
+
+          id=$(jq -r '.id' <<< "$run")
+          # A missed runner fails the run but marks the job cancelled. Leave other failures alone.
+          job=$(gh api "$repo/actions/runs/$id/jobs?filter=latest&per_page=100" --jq '
+            .jobs | map(select(.conclusion != "success" and .conclusion != "skipped"))
+            | select(length == 1) | .[0]
+            | select(.conclusion == "cancelled" and (.steps | length) == 0
+              and (.runner_id // 0) == 0 and any(.labels[]; startswith("macos-")))')
+          if [[ -z "$job" ]]; then
+            echo "No isolated macOS runner failure."
+            exit 0
+          fi
+
+          check=$(jq -r '.check_run_url | split("/") | last' <<< "$job")
+          reason=$(gh api "$repo/check-runs/$check/annotations" --jq '
+            .[] | select(.annotation_level == "failure") | .message')
+          if [[ "$reason" != *"The job was not acquired by Runner of type hosted"* ]]; then
+            echo "GitHub did not report a runner allocation failure."
+            exit 0
+          fi
+
+          head=$(gh api "$repo/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$head" != "$(jq -r '.head_sha' <<< "$run")" ]]; then
+            echo "A newer commit is on main."
+            exit 0
+          fi
+
+          # Rerun the job and its dependents so a missed smoke test leaves the release alone.
+          job_id=$(jq -r '.id' <<< "$job")
+          echo "Retrying job $job_id in Nightly run $id for $head."
+          gh api --method POST "$repo/actions/jobs/$job_id/rerun"
