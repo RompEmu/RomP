@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
 "Report-Msgid-Bugs-To: \n"
-"PO-Revision-Date: 2026-12-21 12:22\n"
+"PO-Revision-Date: 2026-12-26 13:03\n"
 "Last-Translator: \n"
 "Language-Team: Portuguese, Brazilian\n"
 "Language: pt_BR\n"
@@ -361,6 +361,18 @@ msgstr "{0} está pronto para jogar"
 #: crates/romp-app/src/installs.rs
 msgid "{0} couldn't download"
 msgstr "Não foi possível baixar {0}"
+
+#: crates/romp-app/src/app/links.rs
+msgid "Couldn't open Windows Default Apps. Try again in General settings."
+msgstr ""
+
+#: crates/romp-app/src/app/links.rs
+msgid "Couldn't find this game in your library. Check that RomP is connected to the right RomM server."
+msgstr ""
+
+#: crates/romp-app/src/app/links.rs
+msgid "Couldn't refresh your library to open this game. Check your connection to RomM and try again."
+msgstr ""
 
 #: crates/romp-app/src/notifications.rs
 msgid "Library scan finished"
