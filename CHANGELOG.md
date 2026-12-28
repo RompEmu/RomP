@@ -7,18 +7,18 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 ### Added
 
 - Open the new [RomP user guide](https://rompemu.github.io/RomP/) from Help or About RomP.
-- Play ScummVM adventure games from folders, ZIP or 7z archives with a mouse, keyboard or controller. RomP installs the core and its system files, supports automatic game detection and `.scummvm` launchers, and syncs in-game saves with RomM.
-- Open a game's page in RomP from a `romm://play/<game id>` link. You still press Play to start the game. If another app opens these links on Windows, RomP asks if you want to switch. You can also choose the app later in General settings. On Linux you need the .deb or .rpm, or an AppImage added to your apps menu.
+- Play ScummVM adventure games from folders, ZIP files or 7z archives with a mouse, keyboard or controller. RomP installs ScummVM and its system files and syncs in-game saves with RomM. If ScummVM can't identify a game, you can use a .scummvm launcher.
+- Open a game's page in RomP from a romm:// link. If your RomM server offers **Open in app**, choose it in your browser, then press **Play** in RomP. On Windows you can choose which app opens these links in General settings. On Linux, install the .deb or .rpm or add the AppImage to your applications menu.
 - Adjust captured mouse speed from 10% to 300% in General settings or the in-game menu. The setting applies across systems in both windowed and full-screen play.
 
 ### Changed
 
-- RomP now shares save state slots with RomM and Argosy on RomM 5.5 or later. If two different states use the same slot, you can choose which one stays. RomP moves the other to a free slot.
+- On RomM 5.5 or later, RomP now shares save state slots with RomM and Argosy. RomP renames older slots automatically. If two different states use the same slot, choose which one stays. RomP moves the other to a free slot.
 - Starting RomP while it's already open brings its window forward instead of opening a second RomP.
 
 ### Fixed
 
-- RomP now keeps save states at their full size. Some emulators, including Genesis Plus GX, could reject shorter states synced from RomP. Older states still load in RomP.
+- RomP now keeps save states at their full size. If an older state loads in RomP but fails in Argosy, open it in RomP and save it again in a free slot.
 - Game Boy Advance, Genesis, Master System, Game Gear and SG-1000 games now load smaller in-game saves correctly. RomP could replace them with a blank or shortened save and upload it to RomM.
 - When you erase a save in a Sega 32X game, the old progress no longer comes back the next time you play.
 - If RomP can't read an in-game save or its size is incompatible with the emulator, it stops the game from starting and keeps the original file.
