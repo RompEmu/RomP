@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
-"PO-Revision-Date: 2026-12-26 16:48\n"
+"PO-Revision-Date: 2026-12-28 20:41\n"
 "Last-Translator: \n"
 "Language-Team: French\n"
 "Language: fr_FR\n"
@@ -382,12 +382,24 @@ msgid "New collection…"
 msgstr "Nouvelle collection…"
 
 #: crates/romp-app/ui/app.slint
+msgid "Which state should stay in Slot {}?"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "Your save changed on this computer and on the server."
 msgstr "Votre sauvegarde a été modifiée sur cet ordinateur et sur le serveur."
 
 #: crates/romp-app/ui/app.slint
+msgid "Keep slot-{}"
+msgstr ""
+
+#: crates/romp-app/ui/app.slint
 msgid "Use this computer's save"
 msgstr "Utiliser la sauvegarde de cet ordinateur"
+
+#: crates/romp-app/ui/app.slint
+msgid "Keep RomM slot {}"
+msgstr ""
 
 #: crates/romp-app/ui/app.slint
 msgid "Use the server's save"
