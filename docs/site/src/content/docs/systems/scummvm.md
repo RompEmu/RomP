@@ -18,13 +18,13 @@ Create a plain text file with the extension `.scummvm` in the game's folder. For
 scumm:atlantis
 ```
 
-Make sure your text editor didn't add `.txt` to the name. If you changed an archive, scan it again in RomM and download the new copy.
+Make sure your text editor didn't add `.txt` to the name. Keep only one `.scummvm` file in the archive. If you changed an archive, scan it again in RomM and download the new copy.
 
 ## Move the pointer
 
 Click inside the game to use the mouse. Press **F12** to release it and open the menu. If the pointer moves too fast, lower **Captured mouse speed** in that menu. This setting applies to all games that capture the mouse.
 
-On a controller, move with the D-pad or left stick. Hold **R2** for small movements and click with **L** or **R**. Press **Select** to open the on-screen keyboard.
+On a controller, move with the D-pad or left stick. Hold **R2** for small movements and click with **L** or **R**. Press **Select** to open the on-screen keyboard, **X** for the game's menu or **Start** for the ScummVM menu.
 
 ## Save your game
 

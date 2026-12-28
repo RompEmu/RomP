@@ -38,7 +38,7 @@ Get the [latest release](https://github.com/RompEmu/RomP/releases/latest), or th
 2. Approve RomP in RomM by scanning the code or opening the link.
 3. Open a game from your library. RomP downloads it, installs the emulator it needs, and fetches BIOS files from your server's firmware.
 
-If you prefer browsing in RomM, look for **Open in an installed app** under **User interface** in RomM's settings. Turn it on and choose **Open in app** on a game page. RomP opens that page and waits for you to choose **Play**.
+If your version of RomM offers **Open in an installed app**, turn it on under **User interface** in RomM's settings. Choose **Open in app** on a game page to open it in RomP, then choose **Play**.
 
 Downloaded games stay playable when the server is offline. In-game saves and save states sync with RomM before and after you play, so you can continue on another device. If a save changed in both places, RomP asks which to keep and backs up the other.
 
