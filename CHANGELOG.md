@@ -4,6 +4,8 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-28
+
 ### Added
 
 - Open the new [RomP user guide](https://rompemu.github.io/RomP/) from Help or About RomP.
@@ -470,7 +472,8 @@ First release, for macOS and Linux.
 - Two windows for Nintendo DS screens, and rotated screens for vertical arcade games.
 - Interface sizes of 1x, 1.5x and 2x, and the window, last view and scroll position remembered between runs.
 
-[Unreleased]: https://github.com/RompEmu/RomP/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/RompEmu/RomP/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/RompEmu/RomP/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/RompEmu/RomP/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/RompEmu/RomP/compare/v0.23.1...v0.24.0
 [0.23.1]: https://github.com/RompEmu/RomP/compare/v0.23.0...v0.23.1
