@@ -1105,10 +1105,11 @@ async fn sync_target(
 ) -> Result<Option<Outcome>, Error> {
     let game = run.game;
     let mut here = Local::read(game)?.content();
-    let replacements = match slot_names::migrate(run, &mut target, &here, &record, answer).await? {
-        slot_names::Migration::Ask(question) => return Ok(Some(Outcome::Conflict(question))),
-        slot_names::Migration::Continue(items) => items,
-    };
+    let replacements =
+        match slot_names::migrate(run, &mut target, &here, &mut record, answer).await? {
+            slot_names::Migration::Ask(question) => return Ok(Some(Outcome::Conflict(question))),
+            slot_names::Migration::Continue(items) => items,
+        };
     let target = &target;
     if !replacements.is_empty() {
         let current = target.current.as_ref().ok_or(Error::Conflict)?;
@@ -2880,6 +2881,73 @@ mod sync_tests {
         );
         assert_eq!(read(dir.path(), "slot-2.state").unwrap(), b"D");
         assert!(read(dir.path(), "slot-6.state").is_none());
+    }
+
+    #[tokio::test]
+    async fn a_slot_choice_does_not_silently_upload_a_third_offline_copy() {
+        let server = MockServer::start().await;
+        let old = snap(4, None, &[("slot-1", b"A"), ("0", b"B")]);
+        listed(&server, json!([channel("c1", "default", Some(old))])).await;
+        push_answers(&server, 201, snap(5, None, &[("0", b"A"), ("1", b"B")])).await;
+        serves(&server, b"B", 0).await;
+        let store = store();
+        let dir = tempfile::tempdir().unwrap();
+        held(&store, "c1", 3, None, &[("slot-1", b"A")]);
+        put(dir.path(), "slot-1.state", b"offline");
+        let Outcome::Conflict(question) = sync(&server, &store, dir.path()).await.unwrap() else {
+            panic!("expected a slot choice")
+        };
+        let result = answer_slot(
+            &server,
+            &store,
+            dir.path(),
+            &question,
+            crate::saves::Keep::Local,
+        )
+        .await;
+        assert!(
+            matches!(&result, Ok(Outcome::Conflict(c)) if c.renames.is_none()),
+            "{result:?}"
+        );
+        assert_eq!(pushes(&server).await.len(), 1);
+        assert_eq!(read(dir.path(), "slot-1.state").unwrap(), b"offline");
+    }
+
+    #[tokio::test]
+    async fn a_slot_choice_survives_a_failed_download_after_the_rename() {
+        let server = MockServer::start().await;
+        let old = snap(4, None, &[("slot-1", b"A"), ("0", b"B")]);
+        listed(&server, json!([channel("c1", "default", Some(old))])).await;
+        let new = snap(5, None, &[("0", b"A"), ("1", b"B")]);
+        push_answers(&server, 201, new.clone()).await;
+        let store = store();
+        let dir = tempfile::tempdir().unwrap();
+        held(&store, "c1", 3, None, &[("slot-1", b"A")]);
+        let Outcome::Conflict(question) = sync(&server, &store, dir.path()).await.unwrap() else {
+            panic!("expected a slot choice")
+        };
+        let result = answer_slot(
+            &server,
+            &store,
+            dir.path(),
+            &question,
+            crate::saves::Keep::Local,
+        )
+        .await;
+        assert!(matches!(result, Err(Error::Status(404))));
+        let retry = MockServer::start().await;
+        listed(&retry, json!([channel("c1", "default", Some(new))])).await;
+        serves(&retry, b"A", 1).await;
+        serves(&retry, b"B", 1).await;
+        holds(&retry, 5, 1).await;
+        no_push(&retry).await;
+        assert_eq!(
+            sync(&retry, &store, dir.path()).await.unwrap(),
+            Outcome::Downloaded
+        );
+        assert!(pushes(&retry).await.is_empty());
+        assert_eq!(read(dir.path(), "slot-1.state").unwrap(), b"A");
+        assert_eq!(read(dir.path(), "slot-2.state").unwrap(), b"B");
     }
 
     #[tokio::test]

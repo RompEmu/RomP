@@ -154,7 +154,7 @@ pub(super) async fn migrate(
     run: &Run<'_>,
     target: &mut Target,
     here: &Content,
-    record: &ChannelRecord,
+    record: &mut ChannelRecord,
     answer: Option<(&Renames, Keep)>,
 ) -> Result<Migration, Error> {
     let core = &run.game.emulator;
@@ -195,6 +195,24 @@ pub(super) async fn migrate(
         core_version: run.session.core_version.map(String::from),
         ..Manifest::default()
     };
+    // The chosen state can match our last sync even though the player has just
+    // chosen it over a local change. Drop that comparison before sending: RomM
+    // may accept the rename even if the reply or the next download is lost.
+    // A missing file then comes down, and a third offline copy needs a choice.
+    let mut changed = false;
+    for pair in &plan.pairs {
+        let slot = STATE_SLOTS[pair.number];
+        let chosen = &manifest.states[core][SHARED_SLOTS[pair.number]];
+        if record.states.get(core).and_then(|held| held.get(slot)) == Some(chosen)
+            && here.states.get(slot) != Some(chosen)
+        {
+            super::set_slot(record, core, slot, None);
+            changed = true;
+        }
+    }
+    if changed {
+        super::save_record(run.store, run.game, record);
+    }
     match run
         .client
         .push_snapshot(run.device_id, &manifest, Vec::new())
