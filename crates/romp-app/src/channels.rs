@@ -291,6 +291,8 @@ pub struct Session<'a> {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChannelConflict {
+    pub snapshot_id: Option<i64>,
+    pub local: Option<Box<Content>>,
     pub renames: Option<Box<slot_names::Renames>>,
     pub hardcore: bool,
     pub server_at: Option<String>,
@@ -513,6 +515,7 @@ fn set_slot(record: &mut ChannelRecord, core: &str, slot: &str, hash: Option<Str
 fn conflict(
     game: &GameSaves,
     current: Option<&Snapshot>,
+    here: &Content,
     items: &[Item],
     hardcore: bool,
 ) -> Outcome {
@@ -525,6 +528,8 @@ fn conflict(
         })
         .max();
     Outcome::Conflict(ChannelConflict {
+        snapshot_id: current.map(|s| s.id),
+        local: Some(Box::new(here.clone())),
         renames: None,
         hardcore,
         server_at: current.map(|c| c.created_at.clone()),
@@ -1130,6 +1135,7 @@ async fn sync_target(
         return Ok(Some(conflict(
             game,
             target.current.as_ref(),
+            &here,
             &decision.conflicts,
             false,
         )));
@@ -1211,7 +1217,13 @@ async fn carry_out(
             }))
         }
         Pushing::Branched => Ok(None),
-        Pushing::HardcoreRefused => Ok(Some(conflict(game, current, push_items, true))),
+        Pushing::HardcoreRefused => Ok(Some(conflict(
+            game,
+            current,
+            &local.content(),
+            push_items,
+            true,
+        ))),
     }
 }
 
@@ -1238,6 +1250,13 @@ pub async fn resolve_channel(
         Err(e) if unknown_file(&e) => return Ok(Outcome::UnknownFile),
         found => found?,
     };
+    // A follow-up question about an offline edit must not decide a newer
+    // conflict, or discard our sync record if the channel disappeared.
+    if conflict.snapshot_id.is_some()
+        && conflict.snapshot_id != target.current.as_ref().map(|s| s.id)
+    {
+        return Err(Error::Conflict);
+    }
     let mut record = load_record(store, game, &target.id);
     if let Some(renames) = conflict.renames.as_deref() {
         return sync_target(&run, target, record, Some((renames, keep)))
@@ -1255,7 +1274,15 @@ pub async fn resolve_channel(
             .ok_or(Error::Conflict);
     }
     let local = Local::read(game)?;
-    let decision = decision_for(game, &target, &record, &local.content());
+    let here = local.content();
+    if conflict
+        .local
+        .as_deref()
+        .is_some_and(|asked| asked != &here)
+    {
+        return Err(Error::Conflict);
+    }
+    let decision = decision_for(game, &target, &record, &here);
     let joined = |mut a: Vec<Item>, b: Vec<Item>| {
         a.extend(b);
         a.sort();
@@ -1529,7 +1556,13 @@ pub async fn restore(
     }
     let decision = decision_for(game, &target, &record, &here);
     if !decision.conflicts.is_empty() {
-        return Ok(conflict(game, Some(&restored), &decision.conflicts, false));
+        return Ok(conflict(
+            game,
+            Some(&restored),
+            &here,
+            &decision.conflicts,
+            false,
+        ));
     }
     let took = !decision.take.is_empty();
     match bring_down(
@@ -2796,6 +2829,12 @@ mod sync_tests {
         };
         assert_eq!(second.renames.as_ref().unwrap().next().unwrap().free, 7);
         assert!(pushes(&server).await.is_empty());
+        put(dir.path(), "slot-2.state", b"new edit");
+        assert!(matches!(
+            answer_slot(&server, &store, dir.path(), &second, Keep::Server).await,
+            Err(Error::Conflict)
+        ));
+        assert!(pushes(&server).await.is_empty());
         let next = MockServer::start().await;
         let mut newer = current;
         newer["id"] = json!(6);
@@ -2911,6 +2950,43 @@ mod sync_tests {
         );
         assert_eq!(pushes(&server).await.len(), 1);
         assert_eq!(read(dir.path(), "slot-1.state").unwrap(), b"offline");
+    }
+
+    #[tokio::test]
+    async fn a_state_changed_while_the_question_was_open_needs_a_fresh_choice() {
+        let server = MockServer::start().await;
+        let old = snap(4, None, &[("0", b"B")]);
+        listed(&server, json!([channel("c1", "default", Some(old))])).await;
+        let store = store();
+        let dir = tempfile::tempdir().unwrap();
+        held(&store, "c1", 3, None, &[("slot-1", b"A")]);
+        put(dir.path(), "slot-1.state", b"offline");
+        let Outcome::Conflict(question) = sync(&server, &store, dir.path()).await.unwrap() else {
+            panic!("expected a conflict")
+        };
+        let next = MockServer::start().await;
+        let newer = snap(5, None, &[("0", b"C")]);
+        listed(&next, json!([channel("c1", "default", Some(newer))])).await;
+        for keep in [crate::saves::Keep::Local, crate::saves::Keep::Server] {
+            assert!(matches!(
+                answer_slot(&next, &store, dir.path(), &question, keep).await,
+                Err(Error::Conflict)
+            ));
+        }
+        assert!(requests_after_listing(&next).await.is_empty());
+        put(dir.path(), "slot-1.state", b"second edit");
+        let result = answer_slot(
+            &server,
+            &store,
+            dir.path(),
+            &question,
+            crate::saves::Keep::Server,
+        )
+        .await;
+        assert!(matches!(result, Err(Error::Conflict)));
+        assert!(requests_after_listing(&server).await.is_empty());
+        assert_eq!(read(dir.path(), "slot-1.state").unwrap(), b"second edit");
+        assert_eq!(record(&store).unwrap().held_snapshot_id, Some(3));
     }
 
     #[tokio::test]
@@ -3361,6 +3437,8 @@ mod sync_tests {
         keep: crate::saves::Keep,
     ) -> Result<Outcome, Error> {
         let conflict = ChannelConflict {
+            snapshot_id: None,
+            local: None,
             renames: None,
             hardcore,
             server_at: Some(AT.into()),

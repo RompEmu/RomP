@@ -1254,6 +1254,8 @@ mod tests {
     #[test]
     fn rename_prompt_distinguishes_a_free_romp_slot_from_a_server_only_slot() {
         let mut conflict = ChannelConflict {
+            snapshot_id: None,
+            local: None,
             renames: None,
             hardcore: false,
             local_at: None,
@@ -1272,6 +1274,8 @@ mod tests {
     #[test]
     fn the_conflict_text_says_the_other_stays_in_history() {
         let text = channel_conflict_text(&ChannelConflict {
+            snapshot_id: None,
+            local: None,
             renames: None,
             hardcore: false,
             server_at: Some("2026-09-26T10:00:00+00:00".into()),
@@ -1292,6 +1296,8 @@ mod tests {
     #[test]
     fn a_hardcore_conflict_says_so() {
         let text = channel_conflict_text(&ChannelConflict {
+            snapshot_id: None,
+            local: None,
             renames: None,
             hardcore: true,
             server_at: None,

@@ -12,11 +12,11 @@ pub struct SlotChoice {
     pub number: usize,
     /// First unused number on RomM, possibly beyond RomP's five slots.
     pub free: usize,
+    local_hash: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Renames {
-    snapshot: i64,
     core: String,
     pairs: Vec<SlotChoice>,
     answers: Vec<Keep>,
@@ -67,11 +67,14 @@ impl Renames {
             while used.contains(&free.to_string()) {
                 free += 1;
             }
-            pairs.push(SlotChoice { number, free });
+            pairs.push(SlotChoice {
+                number,
+                free,
+                local_hash: here.states.get(local).cloned(),
+            });
             free += 1;
         }
         Self {
-            snapshot: current.id,
             core: core.into(),
             pairs,
             answers: Vec::new(),
@@ -88,6 +91,8 @@ impl Renames {
             ))
         };
         Some(ChannelConflict {
+            snapshot_id: Some(current.id),
+            local: None,
             hardcore: false,
             local_at: time(STATE_SLOTS[i]),
             server_at: time(SHARED_SLOTS[i]),
@@ -172,10 +177,7 @@ pub(super) async fn migrate(
     };
     let mut plan = Renames::plan(current, core, here, record);
     if let Some((previous, keep)) = answer {
-        if previous.snapshot != plan.snapshot
-            || previous.core != plan.core
-            || previous.pairs != plan.pairs
-        {
+        if previous.core != plan.core || previous.pairs != plan.pairs {
             return Err(Error::Conflict);
         }
         plan.answers.clone_from(&previous.answers);
