@@ -2630,6 +2630,277 @@ mod sync_tests {
     }
 
     #[tokio::test]
+    async fn old_and_identical_slots_are_renamed_in_one_snapshot_without_uploading_files() {
+        let server = MockServer::start().await;
+        let old = snap(
+            4,
+            Some(b"S"),
+            &[("slot-1", b"A"), ("slot-5", b"B"), ("4", b"B"), ("8", b"W")],
+        );
+        listed(&server, json!([channel("c1", "default", Some(old))])).await;
+        push_answers(
+            &server,
+            201,
+            snap(5, Some(b"S"), &[("0", b"A"), ("4", b"B"), ("8", b"W")]),
+        )
+        .await;
+        holds(&server, 5, 1).await;
+        let dir = tempfile::tempdir().unwrap();
+        let store = store();
+        put(dir.path(), SRAM_FILE, b"S");
+        put(dir.path(), "slot-1.state", b"A");
+        put(dir.path(), "slot-5.state", b"B");
+        held(
+            &store,
+            "c1",
+            4,
+            Some(b"S"),
+            &[("slot-1", b"A"), ("slot-5", b"B")],
+        );
+        sync(&server, &store, dir.path()).await.unwrap();
+        let sent = pushes(&server).await;
+        assert_eq!(sent.len(), 1);
+        assert!(sent[0].parts.is_empty());
+        assert_eq!(sent[0].manifest["expected_current_id"], 4);
+        assert!(sent[0].manifest.get("save").is_none());
+        assert_eq!(
+            sent[0].manifest["states"],
+            json!({CORE:{"0":h(b"A"),"4":h(b"B"),"8":h(b"W")}})
+        );
+        assert_eq!(record(&store).unwrap().held_snapshot_id, Some(5));
+        assert!(backups(dir.path()).is_empty());
+    }
+
+    async fn answer_slot(
+        server: &MockServer,
+        store: &Mutex<Store>,
+        dir: &Path,
+        question: &ChannelConflict,
+        keep: crate::saves::Keep,
+    ) -> Result<Outcome, Error> {
+        resolve_channel(
+            &client(server),
+            store,
+            "dev",
+            &game(dir),
+            Session::default(),
+            question,
+            keep,
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn either_choice_keeps_both_states_and_their_pictures() {
+        use crate::saves::Keep;
+        for keep in [Keep::Local, Keep::Server] {
+            let server = MockServer::start().await;
+            let mut old = snap(4, None, &[("slot-1", b"A"), ("0", b"B")]);
+            old["states"][CORE]["slot-1"]["file_name"] =
+                json!("Zelda [2026-11-06_01-02-03-456].state0");
+            listed(&server, json!([channel("c1", "default", Some(old))])).await;
+            let (first, second) = if keep == Keep::Local {
+                (b"A", b"B")
+            } else {
+                (b"B", b"A")
+            };
+            let mut new = snap(5, None, &[("0", first), ("1", second)]);
+            for (key, bytes) in [("0", first), ("1", second)] {
+                let pic = [b'P', bytes[0]];
+                new["states"][CORE][key]["screenshot"] =
+                    json!({"id":7,"download_path":format!("/api/dl/{}",h(&pic))});
+                let downloads = u64::from(key == "1" || keep == Keep::Server);
+                serves(&server, bytes, downloads).await;
+                serves(&server, &pic, downloads).await;
+            }
+            push_answers(&server, 201, new).await;
+            holds(&server, 5, 1).await;
+            let dir = tempfile::tempdir().unwrap();
+            let store = store();
+            put(dir.path(), "slot-1.state", b"A");
+            put(dir.path(), "slot-1.png", b"PA");
+            held(&store, "c1", 4, None, &[("slot-1", b"A")]);
+            let Outcome::Conflict(question) = sync(&server, &store, dir.path()).await.unwrap()
+            else {
+                panic!("expected a slot choice")
+            };
+            let pair = question.renames.as_ref().unwrap().next().unwrap();
+            assert_eq!((pair.number, pair.free), (1, 1));
+            assert_eq!(
+                question.local_at.as_deref(),
+                Some("2026-11-06T01:02:03+00:00")
+            );
+            assert!(pushes(&server).await.is_empty());
+            assert_eq!(
+                answer_slot(&server, &store, dir.path(), &question, keep)
+                    .await
+                    .unwrap(),
+                Outcome::Downloaded
+            );
+            let sent = pushes(&server).await;
+            assert_eq!(sent.len(), 1);
+            assert!(sent[0].parts.is_empty());
+            assert_eq!(
+                sent[0].manifest["states"],
+                json!({CORE:{"0":h(first),"1":h(second)}})
+            );
+            for (slot, bytes) in [(1, first), (2, second)] {
+                assert_eq!(
+                    read(dir.path(), &format!("slot-{slot}.state")).unwrap(),
+                    bytes
+                );
+                assert_eq!(
+                    read(dir.path(), &format!("slot-{slot}.png")).unwrap(),
+                    [b'P', bytes[0]]
+                );
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn several_collisions_reserve_distinct_slots_and_a_stale_answer_moves_nothing() {
+        use crate::saves::Keep;
+        let server = MockServer::start().await;
+        let current = snap(
+            4,
+            None,
+            &[
+                ("slot-1", b"A"),
+                ("0", b"B"),
+                ("slot-2", b"C"),
+                ("1", b"D"),
+                ("slot-3", b"E"),
+                ("5", b"F"),
+            ],
+        );
+        listed(
+            &server,
+            json!([channel("c1", "default", Some(current.clone()))]),
+        )
+        .await;
+        let store = store();
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), "slot-4.state", b"local");
+        held(&store, "c1", 4, None, &[("slot-5", b"deleted")]);
+        let Outcome::Conflict(first) = sync(&server, &store, dir.path()).await.unwrap() else {
+            panic!()
+        };
+        assert_eq!(first.renames.as_ref().unwrap().next().unwrap().free, 6);
+        let Outcome::Conflict(second) =
+            answer_slot(&server, &store, dir.path(), &first, Keep::Local)
+                .await
+                .unwrap()
+        else {
+            panic!()
+        };
+        assert_eq!(second.renames.as_ref().unwrap().next().unwrap().free, 7);
+        assert!(pushes(&server).await.is_empty());
+        let next = MockServer::start().await;
+        let mut newer = current;
+        newer["id"] = json!(6);
+        listed(&next, json!([channel("c1", "default", Some(newer))])).await;
+        assert!(matches!(
+            answer_slot(&next, &store, dir.path(), &second, Keep::Server).await,
+            Err(Error::Conflict)
+        ));
+        assert!(pushes(&next).await.is_empty());
+        assert_eq!(read(dir.path(), "slot-4.state").unwrap(), b"local");
+    }
+
+    #[tokio::test]
+    async fn a_full_bank_keeps_both_answers_in_one_snapshot() {
+        use crate::saves::Keep;
+        let server = MockServer::start().await;
+        let old = snap(
+            4,
+            None,
+            &[
+                ("slot-1", b"A"),
+                ("0", b"B"),
+                ("slot-2", b"C"),
+                ("1", b"D"),
+                ("2", b"E"),
+                ("3", b"F"),
+                ("4", b"G"),
+            ],
+        );
+        listed(&server, json!([channel("c1", "default", Some(old))])).await;
+        let new = snap(
+            5,
+            None,
+            &[
+                ("0", b"A"),
+                ("1", b"D"),
+                ("2", b"E"),
+                ("3", b"F"),
+                ("4", b"G"),
+                ("5", b"B"),
+                ("6", b"C"),
+            ],
+        );
+        push_answers(&server, 201, new).await;
+        holds(&server, 5, 1).await;
+        serves(&server, b"D", 1).await;
+        let dir = tempfile::tempdir().unwrap();
+        let store = store();
+        let local: &[(&str, &[u8])] = &[
+            ("slot-1", b"A"),
+            ("slot-2", b"C"),
+            ("slot-3", b"E"),
+            ("slot-4", b"F"),
+            ("slot-5", b"G"),
+        ];
+        for (slot, bytes) in local {
+            put(dir.path(), &format!("{slot}.state"), bytes);
+        }
+        held(&store, "c1", 4, None, local);
+        let Outcome::Conflict(first) = sync(&server, &store, dir.path()).await.unwrap() else {
+            panic!()
+        };
+        let Outcome::Conflict(second) =
+            answer_slot(&server, &store, dir.path(), &first, Keep::Local)
+                .await
+                .unwrap()
+        else {
+            panic!()
+        };
+        assert!(pushes(&server).await.is_empty());
+        assert_eq!(
+            answer_slot(&server, &store, dir.path(), &second, Keep::Server)
+                .await
+                .unwrap(),
+            Outcome::Downloaded
+        );
+        let sent = pushes(&server).await;
+        assert_eq!(sent.len(), 1);
+        assert!(sent[0].parts.is_empty());
+        assert_eq!(
+            sent[0].manifest["states"],
+            json!({CORE:{"0":h(b"A"),"1":h(b"D"),"2":h(b"E"),"3":h(b"F"),"4":h(b"G"),"5":h(b"B"),"6":h(b"C")}})
+        );
+        assert_eq!(read(dir.path(), "slot-2.state").unwrap(), b"D");
+        assert!(read(dir.path(), "slot-6.state").is_none());
+    }
+
+    #[tokio::test]
+    async fn an_incomplete_rename_response_does_not_remove_local_states() {
+        let server = MockServer::start().await;
+        let current = snap(3, None, &[("slot-1", b"A")]);
+        listed(&server, json!([channel("c1", "default", Some(current))])).await;
+        push_answers(&server, 201, snap(4, None, &[])).await;
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), "slot-1.state", b"A");
+        let store = store();
+        held(&store, "c1", 3, None, &[("slot-1", b"A")]);
+        assert!(matches!(
+            sync(&server, &store, dir.path()).await,
+            Err(Error::Conflict)
+        ));
+        assert_eq!(read(dir.path(), "slot-1.state").unwrap(), b"A");
+        assert_eq!(record(&store).unwrap().held_snapshot_id, Some(3));
+    }
+
+    #[tokio::test]
     async fn a_slot_outside_romps_range_survives_a_push() {
         let server = MockServer::start().await;
         let current = snap(4, Some(b"S"), &[("8", b"W"), ("auto", b"A")]);
@@ -3847,6 +4118,25 @@ mod sync_tests {
         );
         untouched(dir.path());
         assert_eq!(record(&store).unwrap().held_snapshot_id, Some(5));
+    }
+
+    #[tokio::test]
+    async fn restoring_a_mixed_bank_waits_for_a_slot_choice_before_replacing_files() {
+        let server = MockServer::start().await;
+        let (dir, store) = in_sync_at_five(&server).await;
+        push_answers(
+            &server,
+            201,
+            snap(6, Some(b"S0"), &[("slot-1", b"A"), ("0", b"B")]),
+        )
+        .await;
+        let Outcome::Conflict(question) = restore_to(&server, &store, dir.path(), 3).await.unwrap()
+        else {
+            panic!("expected a slot choice")
+        };
+        assert_eq!(question.renames.unwrap().next().unwrap().number, 1);
+        assert_eq!(pushes(&server).await.len(), 1);
+        untouched(dir.path());
     }
 
     #[tokio::test]
