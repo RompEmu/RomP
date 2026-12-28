@@ -242,7 +242,13 @@ impl StateManager {
                 return false;
             }
         };
-        match write_atomic(&self.states_dir.join(slot_file_name(slot)), trimmed(&data)) {
+        self.write_state(slot, &data)
+    }
+
+    fn write_state(&self, slot: u8, data: &[u8]) -> bool {
+        // Other players pass the file straight to the core. Genesis Plus GX, for
+        // example, rejects a state if even one trailing zero is missing.
+        match write_atomic(&self.states_dir.join(slot_file_name(slot)), data) {
             Ok(()) => true,
             Err(e) => {
                 warn!("write state: {e}");
@@ -287,13 +293,7 @@ impl StateManager {
     }
 }
 
-// Some cores report a fixed maximum size and leave the rest zeroed; the zeros are
-// not stored, and come back as padding when the state is loaded.
-fn trimmed(data: &[u8]) -> &[u8] {
-    let end = data.iter().rposition(|&b| b != 0).map_or(0, |i| i + 1);
-    &data[..end.max(1).min(data.len())]
-}
-
+// Older RomP releases removed trailing zeros from save states.
 fn padded(mut data: Vec<u8>, size: usize) -> Vec<u8> {
     if data.len() < size {
         data.resize(size, 0);
@@ -518,13 +518,21 @@ mod tests {
     }
 
     #[test]
-    fn trailing_zeros_are_not_stored_and_come_back_on_load() {
+    fn manual_and_auto_states_keep_the_full_buffer_for_other_players() {
+        let dir = tempfile::tempdir().unwrap();
+        let saves = StateManager::new(dir.path(), dir.path());
+        for (slot, file) in [(0, "auto.state"), (1, "slot-1.state")] {
+            let state = [slot, 0, 0, 0];
+            assert!(saves.write_state(slot, &state));
+            assert_eq!(std::fs::read(dir.path().join(file)).unwrap(), state);
+        }
+    }
+
+    #[test]
+    fn older_trimmed_states_still_load_without_shortening_larger_states() {
         let state = [7, 0, 3, 0, 0, 0, 0, 0];
-        let stored = trimmed(&state);
-        assert_eq!(stored, [7, 0, 3]);
-        assert_eq!(padded(stored.to_vec(), state.len()), state);
+        assert_eq!(padded(vec![7, 0, 3], state.len()), state);
         assert_eq!(padded(state.to_vec(), 4), state);
-        assert_eq!(trimmed(&[0, 0]), [0]);
     }
 
     #[test]
