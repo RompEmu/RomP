@@ -503,6 +503,26 @@ msgid "This computer: {0}. Server: {1}. The one you don't choose is kept as a ba
 msgstr ""
 
 #: crates/romp-app/src/app/save_sync.rs
+msgid "Two save states share a slot. Next time you play, you can choose which one to move."
+msgstr ""
+
+#: crates/romp-app/src/app/save_sync.rs
+msgid "The other state will move to Slot {0} in RomP (slot {1} on RomM)."
+msgstr ""
+
+#: crates/romp-app/src/app/save_sync.rs
+msgid "The other state will move to slot {0} on RomM. You can find it there, outside RomP's five slots."
+msgstr ""
+
+#: crates/romp-app/src/app/save_sync.rs
+msgid "RomP's slot-{0} ({1}) and RomM slot {2} ({3}) hold different states."
+msgstr ""
+
+#: crates/romp-app/src/app/save_sync.rs
+msgid "RomP's old slot-{0} and RomM slot {1} hold different states."
+msgstr ""
+
+#: crates/romp-app/src/app/save_sync.rs
 msgid "This computer: {0}. Server: {1}. The one you don't choose stays in this game's history."
 msgstr ""
 
@@ -540,6 +560,10 @@ msgstr ""
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "Pair again to keep RetroAchievements progress current in RomM"
+msgstr ""
+
+#: crates/romp-app/src/app/save_sync.rs
+msgid "The save states changed. Press Play to check the slots again."
 msgstr ""
 
 #: crates/romp-app/src/app/save_sync.rs

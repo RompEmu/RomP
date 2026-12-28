@@ -124,6 +124,7 @@ pub(super) fn restore_status(result: &Result<Outcome, RestoreError>) -> String {
         Ok(Outcome::InSync | Outcome::Uploaded | Outcome::Downloaded) => {
             tr!("Went back to the earlier save. What was here before is kept as a backup.")
         }
+        Ok(Outcome::Conflict(c)) if c.renames.is_some() => super::save_sync::slot_choice_status(),
         Ok(Outcome::Conflict(_) | Outcome::OldConflict(_)) => tr!(
             "The save here and the one on RomM differ. You'll be asked which to keep next time you play."
         ),

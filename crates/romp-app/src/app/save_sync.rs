@@ -159,7 +159,42 @@ pub(super) fn conflict_text(conflict: &SramConflict) -> String {
     )
 }
 
+pub(super) fn slot_choice_status() -> String {
+    tr!("Two save states share a slot. Next time you play, you can choose which one to move.")
+}
+
+fn rename_text(number: usize, free: usize, conflict: &ChannelConflict) -> String {
+    let move_to = if free < saves::STATE_SLOTS.len() - 1 {
+        tr!(
+            "The other state will move to Slot {0} in RomP (slot {1} on RomM).",
+            free + 1,
+            free
+        )
+    } else {
+        tr!("The other state will move to slot {0} on RomM. You can find it there, outside RomP's five slots.", free)
+    };
+    let names = if conflict.local_at.is_some() || conflict.server_at.is_some() {
+        tr!(
+            "RomP's slot-{0} ({1}) and RomM slot {2} ({3}) hold different states.",
+            number,
+            when(&conflict.local_at),
+            number - 1,
+            when(&conflict.server_at)
+        )
+    } else {
+        tr!(
+            "RomP's old slot-{0} and RomM slot {1} hold different states.",
+            number,
+            number - 1
+        )
+    };
+    format!("{names} {move_to}")
+}
+
 pub(super) fn channel_conflict_text(conflict: &ChannelConflict) -> String {
+    if let Some(pair) = conflict.renames.as_ref().and_then(|r| r.next()) {
+        return rename_text(pair.number, pair.free, conflict);
+    }
     let text = tr!(
         "This computer: {0}. Server: {1}. The one you don't choose stays in this game's history.",
         when(&conflict.local_at),
@@ -185,6 +220,7 @@ fn prompt_text(conflict: &Conflict) -> String {
 /// What a game's page says once the sync after playing it is done.
 pub(super) fn after_play_status(id: i64, result: Result<Synced, Error>) -> String {
     match result {
+        Ok(Synced::Channel(c)) if c.renames.is_some() => slot_choice_status(),
         Ok(Synced::Sram(SramOutcome::Conflict(_)) | Synced::Channel(_)) => {
             tr!("The save here and the one on RomM differ. You'll be asked which to keep next time you play.")
         }
@@ -706,6 +742,11 @@ impl Controller {
 
     pub(super) fn show_conflict(&self, pending: PendingLaunch) {
         if let Some(ui) = self.ui() {
+            let slot = match &pending.conflict {
+                Conflict::Channel(c) => c.renames.as_ref().and_then(|r| r.next()),
+                Conflict::Sram(_) => None,
+            };
+            ui.set_rename_slot(slot.map_or(0, |pair| pair.number as i32));
             ui.set_conflict_text(prompt_text(&pending.conflict).into());
             ui.set_save_conflict(true);
             ui.set_game_status("".into());
@@ -748,15 +789,26 @@ impl Controller {
                         channel_answer(&client, &store, &device, &game, session, &conflict, keep)
                             .await;
                     on_ui(move |c| {
-                        // RomM moved again, or refused the answer: asked again at the next sync.
+                        if c.visible_game_id() != Some(pending.detail.id) {
+                            return c.finish_preparing();
+                        }
                         match result {
+                            Err(e) if conflict.renames.is_some() => {
+                                c.finish_preparing();
+                                let text = if matches!(e, Error::Conflict) {
+                                    tr!("The save states changed. Press Play to check the slots again.")
+                                } else {
+                                    tr!("Couldn't sync saves: {e}.", e)
+                                };
+                                return c.game_status(pending.detail.id, text);
+                            }
                             Err(e) => tracing::warn!("resolving save conflict: {e}"),
                             Ok(Synced::Unreadable) => {
                                 c.game_status(pending.detail.id, unreadable_text());
                             }
                             Ok(other) => {
-                                if other.conflict().is_some() {
-                                    tracing::warn!("RomM refused the answer to a save conflict");
+                                if let Some(next) = other.conflict() {
+                                    return c.show_conflict(PendingLaunch { conflict: next, ..pending });
                                 }
                             }
                         }
@@ -1189,6 +1241,24 @@ mod tests {
                 .join("Disc 2")
                 .join("swanstation")
         );
+    }
+
+    #[test]
+    fn rename_prompt_distinguishes_a_free_romp_slot_from_a_server_only_slot() {
+        let mut conflict = ChannelConflict {
+            renames: None,
+            hardcore: false,
+            local_at: None,
+            server_at: None,
+        };
+        let text = rename_text(1, 2, &conflict);
+        assert!(text.contains("slot-1 and RomM slot 0"), "{text}");
+        assert!(text.contains("Slot 3 in RomP (slot 2 on RomM)"), "{text}");
+        conflict.local_at = Some("2026-09-26T10:00:00+00:00".into());
+        let text = rename_text(5, 6, &conflict);
+        assert!(text.contains("slot-5 (2026-09-26 10:00:00 UTC)"), "{text}");
+        assert!(text.contains("slot 6 on RomM"), "{text}");
+        assert!(text.contains("outside RomP"), "{text}");
     }
 
     #[test]

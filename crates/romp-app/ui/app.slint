@@ -1797,6 +1797,7 @@ component GamePage inherits FocusScope {
     in property <string> status;
     in property <bool> conflict;
     in property <string> conflict-text;
+    in property <int> rename-slot;
     callback keep-local();
     callback keep-server();
     callback back();
@@ -2043,13 +2044,26 @@ component GamePage inherits FocusScope {
                             VerticalLayout {
                                 padding: 14px;
                                 spacing: 10px;
-                                Text { horizontal-alignment: Locale.start; text: @tr("Your save changed on this computer and on the server."); font-weight: 700; wrap: word-wrap; }
+                                Text {
+                                    horizontal-alignment: Locale.start;
+                                    text: root.rename-slot > 0
+                                        ? @tr("Which state should stay in Slot {}?", root.rename-slot)
+                                        : @tr("Your save changed on this computer and on the server.");
+                                    font-weight: 700;
+                                    wrap: word-wrap;
+                                }
                                 Text { horizontal-alignment: Locale.start; text: root.conflict-text; color: Theme.text-secondary; wrap: word-wrap; }
                                 Row {
                                     alignment: start;
                                     spacing: 10px;
-                                    Button { text: @tr("Use this computer's save"); clicked => { root.keep-local(); } }
-                                    Button { text: @tr("Use the server's save"); clicked => { root.keep-server(); } }
+                                    Button {
+                                        text: root.rename-slot > 0 ? @tr("Keep slot-{}", root.rename-slot) : @tr("Use this computer's save");
+                                        clicked => { root.keep-local(); }
+                                    }
+                                    Button {
+                                        text: root.rename-slot > 0 ? @tr("Keep RomM slot {}", root.rename-slot - 1) : @tr("Use the server's save");
+                                        clicked => { root.keep-server(); }
+                                    }
                                 }
                             }
                         }
@@ -3904,6 +3918,7 @@ export component AppWindow inherits Window {
     callback delete-game();
     in property <bool> save-conflict;
     in property <string> conflict-text;
+    in property <int> rename-slot;
     callback keep-local-save();
     callback keep-server-save();
     in property <bool> needs-pairing;
@@ -4204,6 +4219,7 @@ export component AppWindow inherits Window {
             delete => { root.delete-game(); }
             conflict: root.save-conflict;
             conflict-text: root.conflict-text;
+            rename-slot: root.rename-slot;
             keep-local => { root.keep-local-save(); }
             keep-server => { root.keep-server-save(); }
             show-collections: root.show-collections;
