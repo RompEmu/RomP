@@ -563,7 +563,7 @@ msgid "Pair again to keep RetroAchievements progress current in RomM"
 msgstr ""
 
 #: crates/romp-app/src/app/save_sync.rs
-msgid "The save states changed. Press Play to check the slots again."
+msgid "Your saves changed. Press Play to check them again."
 msgstr ""
 
 #: crates/romp-app/src/app/save_sync.rs

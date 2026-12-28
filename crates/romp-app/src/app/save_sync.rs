@@ -344,20 +344,41 @@ async fn channel_sync(
     from_channel(outcome)
 }
 
-async fn channel_answer(
+async fn answer_conflict(
     client: &Client,
     store: &Mutex<Store>,
     device_id: &str,
     game: &GameSaves,
-    session: Session<'_>,
-    conflict: &ChannelConflict,
+    channels: bool,
+    conflict: &Conflict,
     keep: Keep,
 ) -> Result<Synced, Error> {
-    let outcome = on_channel_file(client, store, game, |game| async move {
-        channels::resolve_channel(client, store, device_id, &game, session, conflict, keep).await
-    })
-    .await?;
-    from_channel(outcome)
+    let version = store.lock().unwrap().get(&version_key(game));
+    let session = Session {
+        hardcore: false,
+        core_version: version.as_deref(),
+    };
+    match conflict {
+        Conflict::Sram(conflict) => {
+            let outcome = saves::resolve_sram(client, device_id, game, conflict, keep).await?;
+            saves::remember_outcome(store, game, &outcome);
+            // On first sync the old save routes can ask before we even see the
+            // channel. Finish checking its slots before starting the game.
+            if channels {
+                channel_sync(client, store, device_id, game, session).await
+            } else {
+                Ok(Synced::Sram(outcome))
+            }
+        }
+        Conflict::Channel(conflict) => {
+            let outcome = on_channel_file(client, store, game, |game| async move {
+                channels::resolve_channel(client, store, device_id, &game, session, conflict, keep)
+                    .await
+            })
+            .await?;
+            from_channel(outcome)
+        }
+    }
 }
 
 /// The default emulator's key is the one RomP used before a platform had a second emulator.
@@ -776,56 +797,43 @@ impl Controller {
             ui.set_game_status(tr!("Syncing your save…").into());
         }
         let store = self.shared.store.clone();
-        let conflict = match pending.conflict.clone() {
-            Conflict::Sram(conflict) => conflict,
-            Conflict::Channel(conflict) => {
-                let version = store.lock().unwrap().get(&version_key(&game));
-                self.shared.rt.spawn(async move {
-                    let session = Session {
-                        hardcore: false,
-                        core_version: version.as_deref(),
-                    };
-                    let result =
-                        channel_answer(&client, &store, &device, &game, session, &conflict, keep)
-                            .await;
-                    on_ui(move |c| {
-                        if c.visible_game_id() != Some(pending.detail.id) {
-                            return c.finish_preparing();
-                        }
-                        match result {
-                            Err(e) if conflict.renames.is_some() => {
-                                c.finish_preparing();
-                                let text = if matches!(e, Error::Conflict) {
-                                    tr!("The save states changed. Press Play to check the slots again.")
-                                } else {
-                                    tr!("Couldn't sync saves: {e}.", e)
-                                };
-                                return c.game_status(pending.detail.id, text);
-                            }
-                            Err(e) => tracing::warn!("resolving save conflict: {e}"),
-                            Ok(Synced::Unreadable) => {
-                                c.game_status(pending.detail.id, unreadable_text());
-                            }
-                            Ok(other) => {
-                                if let Some(next) = other.conflict() {
-                                    return c.show_conflict(PendingLaunch { conflict: next, ..pending });
-                                }
-                            }
-                        }
-                        c.start_game(pending.detail, pending.rom, pending.core, pending.core_path);
-                    });
-                });
-                return;
-            }
-        };
+        let channels = self.channels.get() == Some(true);
         self.shared.rt.spawn(async move {
-            let result = saves::resolve_sram(&client, &device, &game, &conflict, keep).await;
-            if let Ok(outcome) = &result {
-                saves::remember_outcome(&store, &game, outcome);
-            }
+            let result = answer_conflict(
+                &client,
+                &store,
+                &device,
+                &game,
+                channels,
+                &pending.conflict,
+                keep,
+            )
+            .await;
             on_ui(move |c| {
-                if let Err(e) = result {
-                    tracing::warn!("resolving save conflict: {e}");
+                if c.visible_game_id() != Some(pending.detail.id) {
+                    return c.finish_preparing();
+                }
+                match result {
+                    Err(e) => {
+                        c.finish_preparing();
+                        let text = if matches!(e, Error::Conflict) {
+                            tr!("Your saves changed. Press Play to check them again.")
+                        } else {
+                            tr!("Couldn't sync saves: {e}.", e)
+                        };
+                        return c.game_status(pending.detail.id, text);
+                    }
+                    Ok(Synced::Unreadable) => {
+                        c.game_status(pending.detail.id, unreadable_text());
+                    }
+                    Ok(other) => {
+                        if let Some(next) = other.conflict() {
+                            return c.show_conflict(PendingLaunch {
+                                conflict: next,
+                                ..pending
+                            });
+                        }
+                    }
                 }
                 c.start_game(pending.detail, pending.rom, pending.core, pending.core_path);
             });
@@ -1489,6 +1497,58 @@ mod tests {
             });
             assert_eq!(wrong.next(), None);
             assert!(paths(&server).await.contains(&"/api/states".to_string()));
+        }
+
+        #[tokio::test]
+        async fn an_in_game_save_answer_still_checks_for_slot_choices_on_snapshot_servers() {
+            for channels in [true, false] {
+                let server = MockServer::start().await;
+                let saved = json!({"id": 20, "rom_id": 5, "file_name": "Zelda.srm", "slot": "autosave",
+                    "updated_at": AT, "content_hash": h(b"S"), "emulator": "nestopia"});
+                Mock::given(method("POST"))
+                    .and(path("/api/saves"))
+                    .respond_with(ResponseTemplate::new(200).set_body_json(&saved))
+                    .expect(1)
+                    .mount(&server)
+                    .await;
+                if channels {
+                    Mock::given(method("GET"))
+                        .and(path("/api/saves"))
+                        .respond_with(ResponseTemplate::new(200).set_body_json(json!([saved])))
+                        .mount(&server)
+                        .await;
+                    listed(
+                        &server,
+                        snap(4, "nestopia", b"S", &[("slot-1", b"A"), ("0", b"B")]),
+                    )
+                    .await;
+                }
+                let dir = tempfile::tempdir().unwrap();
+                put(dir.path(), SRAM_FILE, b"S");
+                let game = game(dir.path(), "nestopia", Some(7));
+                let conflict = Conflict::Sram(SramConflict {
+                    local_updated_at: None,
+                    server_updated_at: Some(AT.into()),
+                    save_id: Some(19),
+                });
+                let result = answer_conflict(
+                    &client(&server),
+                    &store(),
+                    "dev",
+                    &game,
+                    channels,
+                    &conflict,
+                    Keep::Local,
+                )
+                .await
+                .unwrap();
+                if channels {
+                    assert!(matches!(result, Synced::Channel(c) if c.renames.is_some()));
+                } else {
+                    assert_eq!(result, Synced::Sram(SramOutcome::Uploaded));
+                    assert_eq!(paths(&server).await, ["/api/saves"]);
+                }
+            }
         }
 
         #[tokio::test]
