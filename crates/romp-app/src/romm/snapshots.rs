@@ -36,6 +36,8 @@ pub struct SnapshotSave {
 pub struct SnapshotState {
     pub id: i64,
     #[serde(default)]
+    pub file_name: String,
+    #[serde(default)]
     pub content_hash: Option<String>,
     pub download_path: String,
     #[serde(default)]

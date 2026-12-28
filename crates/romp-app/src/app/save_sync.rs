@@ -1194,6 +1194,7 @@ mod tests {
     #[test]
     fn the_conflict_text_says_the_other_stays_in_history() {
         let text = channel_conflict_text(&ChannelConflict {
+            renames: None,
             hardcore: false,
             server_at: Some("2026-09-26T10:00:00+00:00".into()),
             local_at: None,
@@ -1213,6 +1214,7 @@ mod tests {
     #[test]
     fn a_hardcore_conflict_says_so() {
         let text = channel_conflict_text(&ChannelConflict {
+            renames: None,
             hardcore: true,
             server_at: None,
             local_at: Some("2026-09-26T10:00:00+00:00".into()),
@@ -1682,7 +1684,7 @@ mod tests {
             let server = MockServer::start().await;
             listed(
                 &server,
-                snap(3, "nestopia", b"S", &[("auto", b"A"), ("slot-1", b"B")]),
+                snap(3, "nestopia", b"S", &[("auto", b"A"), ("0", b"B")]),
             )
             .await;
             Mock::given(method("POST"))

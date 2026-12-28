@@ -1,3 +1,5 @@
+mod slot_names;
+
 use crate::romm::client::{Client, Error};
 use crate::romm::snapshots::{
     Channel, Manifest, ManifestSave, Part, Pushed, Snapshot, SnapshotSave,
@@ -152,8 +154,8 @@ pub fn decide(
     out
 }
 
-/// With no held record, a differing save is a conflict; a differing state is pushed, as RomM's
-/// stays in the history.
+/// On first sync a shared manual slot may already hold another player's progress.
+/// Only the automatic resume point defaults to this computer's copy.
 pub fn decide_adoption(here: &Content, current: &Content) -> Decision {
     let mut out = Decision::default();
     for item in all_items() {
@@ -161,11 +163,31 @@ pub fn decide_adoption(here: &Content, current: &Content) -> Decision {
             (_, mine, theirs) if mine == theirs => {}
             (_, None, Some(_)) => out.take.push(item),
             (_, Some(_), None) => out.push.push(item),
-            (Item::Save, _, _) => out.conflicts.push(item),
-            _ => out.push.push(item),
+            (Item::State(slot), _, _) if slot == "auto" => out.push.push(item),
+            _ => out.conflicts.push(item),
         }
     }
     out
+}
+
+// Local files and sync records stay one-based. Only snapshot keys use RomM's numbering.
+const SHARED_SLOTS: [&str; STATE_SLOTS.len()] = ["auto", "0", "1", "2", "3", "4"];
+
+fn shared_slot(local: &str) -> &str {
+    STATE_SLOTS
+        .iter()
+        .position(|&s| s == local)
+        .map_or(local, |i| SHARED_SLOTS[i])
+}
+
+fn remote_state<'a>(
+    snapshot: &'a Snapshot,
+    core: &str,
+    local: &str,
+) -> Option<&'a crate::romm::snapshots::SnapshotState> {
+    let bank = snapshot.states.get(core)?;
+    // Save history can still contain slots written by earlier RomP releases.
+    bank.get(shared_slot(local)).or_else(|| bank.get(local))
 }
 
 /// The bank to send for RomP's core: `current`'s slots with RomP's own (`STATE_SLOTS`) replaced by `here`.
@@ -175,12 +197,14 @@ pub fn merged_bank(
 ) -> BTreeMap<String, String> {
     let mut bank: BTreeMap<String, String> = current
         .iter()
-        .filter(|(slot, _)| !STATE_SLOTS.contains(&slot.as_str()))
+        .filter(|(slot, _)| {
+            !STATE_SLOTS.contains(&slot.as_str()) && !SHARED_SLOTS.contains(&slot.as_str())
+        })
         .map(|(k, v)| (k.clone(), v.clone()))
         .collect();
     for slot in STATE_SLOTS {
         if let Some(hash) = here.get(slot) {
-            bank.insert(slot.to_string(), hash.clone());
+            bank.insert(shared_slot(slot).to_string(), hash.clone());
         }
     }
     bank
@@ -243,17 +267,16 @@ pub fn content_of(snapshot: Option<&Snapshot>, core: &str) -> Content {
     let Some(snapshot) = snapshot else {
         return Content::default();
     };
-    let states = snapshot
-        .states
-        .get(core)
-        .map(|slots| {
-            slots
-                .iter()
-                .filter(|(slot, _)| STATE_SLOTS.contains(&slot.as_str()))
-                .map(|(slot, s)| (slot.clone(), s.content_hash.clone().unwrap_or_default()))
-                .collect()
+    let states = STATE_SLOTS
+        .into_iter()
+        .filter_map(|slot| {
+            let state = remote_state(snapshot, core, slot)?;
+            Some((
+                slot.to_string(),
+                state.content_hash.clone().unwrap_or_default(),
+            ))
         })
-        .unwrap_or_default();
+        .collect();
     Content {
         save: snapshot.save.as_ref().and_then(|s| s.content_hash.clone()),
         states,
@@ -268,6 +291,7 @@ pub struct Session<'a> {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChannelConflict {
+    pub renames: Option<Box<slot_names::Renames>>,
     pub hardcore: bool,
     pub server_at: Option<String>,
     pub local_at: Option<String>,
@@ -501,6 +525,7 @@ fn conflict(
         })
         .max();
     Outcome::Conflict(ChannelConflict {
+        renames: None,
         hardcore,
         server_at: current.map(|c| c.created_at.clone()),
         local_at,
@@ -563,7 +588,7 @@ async fn take(
             Item::State(slot) => {
                 let file = format!("{slot}.state");
                 let picture = dir.join(format!("{slot}.png"));
-                let remote = current.states.get(core).and_then(|bank| bank.get(slot));
+                let remote = remote_state(current, core, slot);
                 let hash = match remote {
                     Some(state) => {
                         let bytes = client.download_path(&state.download_path).await?;
@@ -682,7 +707,7 @@ fn settle(
 }
 
 fn state_part(core: &str, slot: &str) -> String {
-    format!("state:{core}:{slot}")
+    format!("state:{core}:{}", shared_slot(slot))
 }
 
 /// The parts that carry one item from here, or none for a slot removed here.
@@ -733,9 +758,8 @@ fn item_of_part(game: &GameSaves, name: &str) -> Option<Item> {
         return Some(Item::Save);
     }
     let slot = name.strip_prefix(&format!("state:{}:", game.emulator))?;
-    STATE_SLOTS
-        .contains(&slot)
-        .then(|| Item::State(slot.to_string()))
+    let index = SHARED_SLOTS.iter().position(|&s| s == slot)?;
+    Some(Item::State(STATE_SLOTS[index].to_string()))
 }
 
 fn manifest(
@@ -989,7 +1013,7 @@ pub async fn sync_channel(
             old_synced = true;
             continue;
         }
-        match sync_target(&run, &target, record).await? {
+        match sync_target(&run, target, record, None).await? {
             Some(outcome) => return Ok(outcome),
             // The channel moved between reading and pushing; RomM kept the push as a branch.
             None if !read_again => read_again = true,
@@ -1075,11 +1099,31 @@ fn adopt(store: &Mutex<Store>, game: &GameSaves, record: &mut ChannelRecord, out
 /// One sync against the channel as read; None when the push landed as a branch.
 async fn sync_target(
     run: &Run<'_>,
-    target: &Target,
+    mut target: Target,
     mut record: ChannelRecord,
+    answer: Option<(&slot_names::Renames, crate::saves::Keep)>,
 ) -> Result<Option<Outcome>, Error> {
     let game = run.game;
-    let here = Local::read(game)?.content();
+    let mut here = Local::read(game)?.content();
+    let replacements = match slot_names::migrate(run, &mut target, &here, &record, answer).await? {
+        slot_names::Migration::Ask(question) => return Ok(Some(Outcome::Conflict(question))),
+        slot_names::Migration::Continue(items) => items,
+    };
+    let target = &target;
+    if !replacements.is_empty() {
+        let current = target.current.as_ref().ok_or(Error::Conflict)?;
+        take(
+            run.client,
+            run.store,
+            run.device_id,
+            game,
+            current,
+            &replacements,
+            &mut record,
+        )
+        .await?;
+        here = Local::read(game)?.content();
+    }
     let decision = decision_for(game, target, &record, &here);
     if !decision.conflicts.is_empty() {
         return Ok(Some(conflict(
@@ -1089,7 +1133,10 @@ async fn sync_target(
             false,
         )));
     }
-    let outcome = carry_out(run, target, decision, &mut record, false).await?;
+    let mut outcome = carry_out(run, target, decision, &mut record, false).await?;
+    if !replacements.is_empty() && matches!(outcome, Some(Outcome::InSync)) {
+        outcome = Some(Outcome::Downloaded);
+    }
     if let Some(outcome) = &outcome {
         adopt(run.store, game, &mut record, outcome);
     }
@@ -1191,6 +1238,21 @@ pub async fn resolve_channel(
         found => found?,
     };
     let mut record = load_record(store, game, &target.id);
+    if let Some(renames) = conflict.renames.as_deref() {
+        return sync_target(&run, target, record, Some((renames, keep)))
+            .await?
+            .ok_or(Error::Conflict);
+    }
+    // An older client may have written a new slot while the question was open.
+    if target
+        .current
+        .as_ref()
+        .is_some_and(|s| slot_names::has_legacy(s, &game.emulator))
+    {
+        return sync_target(&run, target, record, None)
+            .await?
+            .ok_or(Error::Conflict);
+    }
     let local = Local::read(game)?;
     let decision = decision_for(game, &target, &record, &local.content());
     let joined = |mut a: Vec<Item>, b: Vec<Item>| {
@@ -1458,6 +1520,12 @@ pub async fn restore(
         ..target
     };
     let here = Local::read(game)?.content();
+    if slot_names::has_legacy(&restored, &game.emulator) {
+        let plan = slot_names::Renames::plan(&restored, &game.emulator, &here, &record);
+        if let Some(question) = plan.question(&restored) {
+            return Ok(Outcome::Conflict(question));
+        }
+    }
     let decision = decision_for(game, &target, &record, &here);
     if !decision.conflicts.is_empty() {
         return Ok(conflict(game, Some(&restored), &decision.conflicts, false));
@@ -1696,7 +1764,13 @@ mod tests {
                 d(vec![], vec![], vec![Item::Save]),
             ),
             (
-                "differing state pushes",
+                "differing manual state conflicts",
+                c(None, &[("slot-1", "x")]),
+                c(None, &[("slot-1", "y")]),
+                d(vec![], vec![], vec![st("slot-1")]),
+            ),
+            (
+                "differing automatic state pushes",
                 c(Some("a"), &[("auto", "x")]),
                 c(Some("a"), &[("auto", "y")]),
                 d(vec![], vec![st("auto")], vec![]),
@@ -1745,10 +1819,10 @@ mod tests {
                 .collect()
         };
         let got = merged_bank(
-            &map(&[("0", "a"), ("auto", "b"), ("slot-1", "c")]),
+            &map(&[("8", "a"), ("auto", "b"), ("slot-1", "c"), ("1", "d")]),
             &map(&[("auto", "x")]),
         );
-        assert_eq!(got, map(&[("0", "a"), ("auto", "x")]));
+        assert_eq!(got, map(&[("8", "a"), ("auto", "x")]));
     }
 
     fn channel(id: &str, label: &str, own: bool, at: &str) -> Channel {
@@ -1955,6 +2029,7 @@ mod tests {
     fn content_of_takes_only_our_slots_of_the_core() {
         let mut s = snap(None, None, None);
         let state = |h: Option<&str>| SnapshotState {
+            file_name: String::new(),
             id: 1,
             content_hash: h.map(String::from),
             download_path: String::new(),
@@ -1964,7 +2039,7 @@ mod tests {
             "mgba".into(),
             BTreeMap::from([
                 ("auto".into(), state(Some("a"))),
-                ("slot-1".into(), state(None)),
+                ("slot-2".into(), state(None)),
                 ("0".into(), state(Some("z"))),
             ]),
         );
@@ -1973,7 +2048,10 @@ mod tests {
             BTreeMap::from([("auto".into(), state(Some("q")))]),
         );
         let got = content_of(Some(&s), "mgba");
-        assert_eq!(got, c(Some("h"), &[("auto", "a"), ("slot-1", "")]));
+        assert_eq!(
+            got,
+            c(Some("h"), &[("auto", "a"), ("slot-1", "z"), ("slot-2", "")])
+        );
         assert_eq!(content_of(None, "mgba"), Content::default());
     }
 }
@@ -2402,8 +2480,8 @@ mod sync_tests {
     #[tokio::test]
     async fn a_change_on_romm_comes_down_with_a_backup() {
         let server = MockServer::start().await;
-        let mut current = snap(4, Some(b"S1"), &[("slot-2", b"B1")]);
-        current["states"][CORE]["slot-2"]["screenshot"] =
+        let mut current = snap(4, Some(b"S1"), &[("1", b"B1")]);
+        current["states"][CORE]["1"]["screenshot"] =
             json!({"id": 9, "download_path": "/api/dl/shot"});
         listed(&server, json!([channel("c1", "default", Some(current))])).await;
         serves(&server, b"S1", 1).await;
@@ -2552,18 +2630,14 @@ mod sync_tests {
     }
 
     #[tokio::test]
-    async fn the_web_players_slot_survives_a_push() {
+    async fn a_slot_outside_romps_range_survives_a_push() {
         let server = MockServer::start().await;
-        let current = snap(4, Some(b"S"), &[("0", b"W"), ("auto", b"A")]);
+        let current = snap(4, Some(b"S"), &[("8", b"W"), ("auto", b"A")]);
         listed(&server, json!([channel("c1", "default", Some(current))])).await;
         push_answers(
             &server,
             201,
-            snap(
-                5,
-                Some(b"S"),
-                &[("0", b"W"), ("auto", b"A"), ("slot-1", b"N")],
-            ),
+            snap(5, Some(b"S"), &[("8", b"W"), ("auto", b"A"), ("0", b"N")]),
         )
         .await;
         let dir = tempfile::tempdir().unwrap();
@@ -2579,44 +2653,44 @@ mod sync_tests {
         let pushes = pushes(&server).await;
         assert_eq!(
             pushes[0].manifest["states"],
-            json!({CORE: {"0": h(b"W"), "auto": h(b"A"), "slot-1": h(b"N")}})
+            json!({CORE: {"8": h(b"W"), "auto": h(b"A"), "0": h(b"N")}})
         );
-        assert_eq!(pushes[0].parts, ["state:nestopia:slot-1"]);
+        assert_eq!(pushes[0].parts, ["state:nestopia:0"]);
         assert!(pushes[0].manifest.get("save").is_none());
     }
 
     #[tokio::test]
     async fn missing_content_is_sent_on_the_second_try() {
         let server = MockServer::start().await;
-        let current = snap(4, Some(b"S"), &[("auto", b"A")]);
+        let current = snap(4, Some(b"S"), &[("4", b"A")]);
         listed(&server, json!([channel("c1", "default", Some(current))])).await;
-        first_push_answers(&server, 400, json!({"missing": ["state:nestopia:auto"]})).await;
+        first_push_answers(&server, 400, json!({"missing": ["state:nestopia:4"]})).await;
         push_answers(
             &server,
             201,
-            snap(5, Some(b"S"), &[("auto", b"A"), ("slot-1", b"N")]),
+            snap(5, Some(b"S"), &[("4", b"A"), ("0", b"N")]),
         )
         .await;
         let dir = tempfile::tempdir().unwrap();
         put(dir.path(), SRAM_FILE, b"S");
-        put(dir.path(), "auto.state", b"A");
-        put(dir.path(), "auto.png", b"PA");
+        put(dir.path(), "slot-5.state", b"A");
+        put(dir.path(), "slot-5.png", b"PA");
         put(dir.path(), "slot-1.state", b"N");
         let store = store();
-        held(&store, "c1", 4, Some(b"S"), &[("auto", b"A")]);
+        held(&store, "c1", 4, Some(b"S"), &[("slot-5", b"A")]);
         assert_eq!(
             sync(&server, &store, dir.path()).await.unwrap(),
             Outcome::Uploaded
         );
         let pushes = pushes(&server).await;
         assert_eq!(pushes.len(), 2);
-        assert_eq!(pushes[0].parts, ["state:nestopia:slot-1"]);
+        assert_eq!(pushes[0].parts, ["state:nestopia:0"]);
         assert_eq!(
             pushes[1].parts,
             [
-                "state:nestopia:slot-1",
-                "state:nestopia:auto",
-                "state:nestopia:auto:screenshot"
+                "state:nestopia:0",
+                "state:nestopia:4",
+                "state:nestopia:4:screenshot"
             ]
         );
         assert_eq!(pushes[1].manifest, pushes[0].manifest);
@@ -2634,7 +2708,7 @@ mod sync_tests {
         push_answers(
             &server,
             201,
-            snap(5, Some(b"S1"), &[("auto", b"A"), ("slot-1", b"N")]),
+            snap(5, Some(b"S1"), &[("auto", b"A"), ("0", b"N")]),
         )
         .await;
         let dir = tempfile::tempdir().unwrap();
@@ -2656,7 +2730,7 @@ mod sync_tests {
         );
         let pushes = pushes(&server).await;
         assert_eq!(pushes.len(), 2);
-        assert_eq!(pushes[1].parts, ["state:nestopia:slot-1"]);
+        assert_eq!(pushes[1].parts, ["state:nestopia:0"]);
         assert!(pushes[1].manifest.get("save").is_none());
         assert_eq!(pushes[1].manifest["expected_current_id"], 4);
         assert_eq!(record(&store).unwrap().held_snapshot_id, Some(5));
@@ -2665,7 +2739,7 @@ mod sync_tests {
     #[tokio::test]
     async fn a_failed_state_download_leaves_the_record_behind() {
         let server = MockServer::start().await;
-        let current = snap(4, None, &[("auto", b"A1"), ("slot-1", b"B1")]);
+        let current = snap(4, None, &[("auto", b"A1"), ("0", b"B1")]);
         listed(&server, json!([channel("c1", "default", Some(current))])).await;
         serves(&server, b"A1", 1).await;
         Mock::given(method("GET"))
@@ -2948,6 +3022,7 @@ mod sync_tests {
         keep: crate::saves::Keep,
     ) -> Result<Outcome, Error> {
         let conflict = ChannelConflict {
+            renames: None,
             hardcore,
             server_at: Some(AT.into()),
             local_at: None,
@@ -2980,14 +3055,14 @@ mod sync_tests {
     #[tokio::test]
     async fn keeping_this_computers_pushes_onto_the_current() {
         let server = MockServer::start().await;
-        let current = snap(4, Some(b"S2"), &[("0", b"W"), ("auto", b"A2")]);
+        let current = snap(4, Some(b"S2"), &[("8", b"W"), ("auto", b"A2")]);
         listed(&server, json!([channel("c1", "default", Some(current))])).await;
         serves(&server, b"S2", 0).await;
         serves(&server, b"A2", 0).await;
         push_answers(
             &server,
             201,
-            snap(5, Some(b"S1"), &[("0", b"W"), ("auto", b"A1")]),
+            snap(5, Some(b"S1"), &[("8", b"W"), ("auto", b"A1")]),
         )
         .await;
         let dir = tempfile::tempdir().unwrap();
@@ -3015,7 +3090,7 @@ mod sync_tests {
         assert!(m.get("parent_snapshot_id").is_none());
         assert_eq!(m["approve_hardcore_downgrade"], false);
         assert_eq!(m["save"]["hash"], h(b"S1"));
-        assert_eq!(m["states"], json!({CORE: {"0": h(b"W"), "auto": h(b"A1")}}));
+        assert_eq!(m["states"], json!({CORE: {"8": h(b"W"), "auto": h(b"A1")}}));
         assert_eq!(pushes[0].parts, ["save", "state:nestopia:auto"]);
         assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), b"S1");
         assert_eq!(read(dir.path(), "auto.state").unwrap(), b"A1");
@@ -3147,7 +3222,7 @@ mod sync_tests {
     #[tokio::test]
     async fn a_failed_branch_push_does_not_stop_the_download() {
         let server = MockServer::start().await;
-        let current = snap(4, Some(b"S2"), &[("slot-1", b"B2")]);
+        let current = snap(4, Some(b"S2"), &[("0", b"B2")]);
         listed(&server, json!([channel("c1", "default", Some(current))])).await;
         push_answers(&server, 500, json!({})).await;
         serves(&server, b"S2", 1).await;
@@ -3220,12 +3295,12 @@ mod sync_tests {
     #[tokio::test]
     async fn keeping_this_computers_still_takes_what_only_romm_changed() {
         let server = MockServer::start().await;
-        let current = snap(4, Some(b"S2"), &[("slot-2", b"B2")]);
+        let current = snap(4, Some(b"S2"), &[("1", b"B2")]);
         listed(&server, json!([channel("c1", "default", Some(current))])).await;
         serves(&server, b"S2", 0).await;
         serves(&server, b"B2", 1).await;
         holds(&server, 4, 1).await;
-        push_answers(&server, 201, snap(5, Some(b"S1"), &[("slot-2", b"B2")])).await;
+        push_answers(&server, 201, snap(5, Some(b"S1"), &[("1", b"B2")])).await;
         let dir = tempfile::tempdir().unwrap();
         put(dir.path(), SRAM_FILE, b"S1");
         put(dir.path(), "slot-2.state", b"B0");
@@ -3254,7 +3329,7 @@ mod sync_tests {
         let m = &pushes[0].manifest;
         assert_eq!(m["expected_current_id"], 4);
         assert_eq!(m["save"]["hash"], h(b"S1"));
-        assert_eq!(m["states"], json!({CORE: {"slot-2": h(b"B2")}}));
+        assert_eq!(m["states"], json!({CORE: {"1": h(b"B2")}}));
         assert_eq!(pushes[0].parts, ["save"]);
         let record = record(&store).unwrap();
         assert_eq!(record.held_snapshot_id, Some(5));
@@ -3276,10 +3351,10 @@ mod sync_tests {
         first_push_answers(
             &server,
             409,
-            json!({"branch": snap(7, Some(b"S1"), &[("slot-3", b"C1")]), "current": current, "reason": "moved"}),
+            json!({"branch": snap(7, Some(b"S1"), &[("2", b"C1")]), "current": current, "reason": "moved"}),
         )
         .await;
-        push_answers(&server, 201, snap(5, Some(b"S2"), &[("slot-3", b"C1")])).await;
+        push_answers(&server, 201, snap(5, Some(b"S2"), &[("2", b"C1")])).await;
         serves(&server, b"S2", 1).await;
         holds(&server, 4, 1).await;
         let dir = tempfile::tempdir().unwrap();
@@ -3321,8 +3396,8 @@ mod sync_tests {
         assert_eq!(m["expected_current_id"], 4);
         assert!(m.get("parent_snapshot_id").is_none());
         assert!(m.get("save").is_none());
-        assert_eq!(m["states"], json!({CORE: {"slot-3": h(b"C1")}}));
-        assert_eq!(pushes[1].parts, ["state:nestopia:slot-3"]);
+        assert_eq!(m["states"], json!({CORE: {"2": h(b"C1")}}));
+        assert_eq!(pushes[1].parts, ["state:nestopia:2"]);
         let record = record(&store).unwrap();
         assert_eq!(record.held_snapshot_id, Some(5));
         assert_eq!(record.held_save_hash, Some(h(b"S2")));
@@ -3541,7 +3616,7 @@ mod sync_tests {
     }
 
     #[tokio::test]
-    async fn adoption_pushes_states_that_differ_without_asking() {
+    async fn adoption_pushes_an_auto_state_that_differs_without_asking() {
         let server = MockServer::start().await;
         old_routes(&server, json!([old_save(20, b"S")])).await;
         let current = snap(4, Some(b"S"), &[("auto", b"A0")]);
@@ -3660,7 +3735,7 @@ mod sync_tests {
         let server = MockServer::start().await;
         old_routes(&server, json!([old_save(20, b"S")])).await;
         listed(&server, json!([])).await;
-        push_answers(&server, 201, snap(6, Some(b"S"), &[("slot-1", b"N")])).await;
+        push_answers(&server, 201, snap(6, Some(b"S"), &[("0", b"N")])).await;
         let dir = tempfile::tempdir().unwrap();
         put(dir.path(), SRAM_FILE, b"S");
         put(dir.path(), "slot-1.state", b"N");
@@ -3675,7 +3750,7 @@ mod sync_tests {
         assert!(pushes[0].parts.is_empty());
         let m = &pushes[0].manifest;
         assert_eq!(m["save"]["hash"], h(b"S"));
-        assert_eq!(m["states"], json!({CORE: {"slot-1": h(b"N")}}));
+        assert_eq!(m["states"], json!({CORE: {"0": h(b"N")}}));
         let record = record(&store).unwrap();
         assert!(record.adopted);
         assert_eq!(record.held_snapshot_id, Some(6));
