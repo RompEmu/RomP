@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: romp\n"
 "Report-Msgid-Bugs-To: \n"
-"PO-Revision-Date: 2026-12-26 13:03\n"
+"PO-Revision-Date: 2026-12-28 20:41\n"
 "Last-Translator: \n"
 "Language-Team: Portuguese, Brazilian\n"
 "Language: pt_BR\n"
@@ -503,6 +503,26 @@ msgid "This computer: {0}. Server: {1}. The one you don't choose is kept as a ba
 msgstr "Este computador: {0}. Servidor: {1}. O que você não escolher fica guardado como backup."
 
 #: crates/romp-app/src/app/save_sync.rs
+msgid "Two save states share a slot. Next time you play, you can choose which one to move."
+msgstr ""
+
+#: crates/romp-app/src/app/save_sync.rs
+msgid "The other state will move to Slot {0} in RomP (slot {1} on RomM)."
+msgstr ""
+
+#: crates/romp-app/src/app/save_sync.rs
+msgid "The other state will move to slot {0} on RomM. You can find it there, outside RomP's five slots."
+msgstr ""
+
+#: crates/romp-app/src/app/save_sync.rs
+msgid "RomP's slot-{0} ({1}) and RomM slot {2} ({3}) hold different states."
+msgstr ""
+
+#: crates/romp-app/src/app/save_sync.rs
+msgid "RomP's old slot-{0} and RomM slot {1} hold different states."
+msgstr ""
+
+#: crates/romp-app/src/app/save_sync.rs
 msgid "This computer: {0}. Server: {1}. The one you don't choose stays in this game's history."
 msgstr "Este computador: {0}. Servidor: {1}. O que você não escolher permanece no histórico deste jogo."
 
@@ -541,6 +561,10 @@ msgstr "Pareie novamente para ver por quanto tempo você jogou"
 #: crates/romp-app/src/app/save_sync.rs
 msgid "Pair again to keep RetroAchievements progress current in RomM"
 msgstr "Pareie novamente para manter o progresso do RetroAchievements atualizado no RomM"
+
+#: crates/romp-app/src/app/save_sync.rs
+msgid "Your saves changed. Press Play to check them again."
+msgstr ""
 
 #: crates/romp-app/src/app/save_sync.rs
 msgid "Save sync is off. Choose \"{}\" in the library."
