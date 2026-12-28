@@ -13,6 +13,7 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ### Changed
 
+- RomP now shares save state slots with RomM and Argosy on RomM 5.5 or later. If two different states use the same slot, you can choose which one stays. RomP moves the other to a free slot.
 - Starting RomP while it's already open brings its window forward instead of opening a second RomP.
 
 ### Fixed

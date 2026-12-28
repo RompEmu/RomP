@@ -3,6 +3,8 @@ title: How saves sync
 description: What happens to your progress when you switch computers or play offline.
 ---
 
+import Change from '../../../components/Change.astro';
+
 The game makes an **in-game save** when you reach a checkpoint or use its save menu. The emulator makes a **save state** that lets you return to the exact moment you saved, even halfway through a jump.
 
 If you plan to switch emulators, save inside the game first. The new emulator may not be able to load your save states.
@@ -18,6 +20,16 @@ If you played offline on your laptop, reopen RomP there once you're back online.
 If both copies changed, RomP asks which save to keep and backs up the other one.
 
 With RomM 5.5 or later, the game page also shows your save history. You can [restore an older save](../../guides/history/) or pin one you want to keep. A [separate playthrough](../../guides/playthroughs/) lets you start over without sharing saves or states with your first run.
+
+## Sharing save states with RomM and Argosy
+
+<Change changed="unreleased" feature="shared-state-slots" />
+
+With RomM 5.5 or later, **Slot 1** in RomP uses slot 0 on RomM, **Slot 2** uses slot 1, and so on. To load a state in Argosy, use the same emulator core you used in RomP.
+
+RomP renames older slots when you sync the game. If `slot-1` and slot 0 hold the same state, RomP keeps one copy. If they're different, RomP asks which one you want in **Slot 1** before you play.
+
+The other state moves to the first free slot. If all five slots are in use, you can find it on RomM. The prompt tells you the slot number.
 
 ## Which saves stay on this computer?
 
