@@ -9,12 +9,17 @@ on:
       release:
         type: string
         default: ''
+    outputs:
+      artifact_name:
+        value: ${{ jobs.docs.outputs.artifact_name }}
 
 permissions: {}
 
 jobs:
   docs:
     runs-on: ubuntu-latest
+    outputs:
+      artifact_name: ${{ steps.pages.outputs.artifact_name }}
     permissions:
       contents: read
     defaults:
@@ -62,7 +67,13 @@ jobs:
           else
             npm run pages
           fi
+      # A deploy-only retry must use the name from the build that actually ran.
+      - name: Name the Pages artifact
+        if: inputs.upload
+        id: pages
+        run: echo "artifact_name=github-pages-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v5.0.1
         if: inputs.upload
         with:
+          name: ${{ steps.pages.outputs.artifact_name }}
           path: docs/site/pages/RomP

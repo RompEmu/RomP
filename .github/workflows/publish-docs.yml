@@ -37,3 +37,5 @@ jobs:
       - name: Publish the guides
         id: deployment
         uses: actions/deploy-pages@v5.0.1
+        with:
+          artifact_name: ${{ needs.docs.outputs.artifact_name }}
