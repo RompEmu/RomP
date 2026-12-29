@@ -12,6 +12,8 @@ on:
     outputs:
       artifact_name:
         value: ${{ jobs.docs.outputs.artifact_name }}
+      checksums:
+        value: ${{ jobs.docs.outputs.checksums }}
 
 permissions: {}
 
@@ -20,6 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       artifact_name: ${{ steps.pages.outputs.artifact_name }}
+      checksums: ${{ steps.pages.outputs.checksums }}
     permissions:
       contents: read
     defaults:
@@ -68,10 +71,20 @@ jobs:
             npm run pages
           fi
       # A deploy-only retry must use the name from the build that actually ran.
-      - name: Name the Pages artifact
+      - name: Identify the build and record the guide homepages
         if: inputs.upload
         id: pages
-        run: echo "artifact_name=github-pages-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+        working-directory: docs/site/pages/RomP
+        run: |
+          name="github-pages-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          # The redirect can otherwise be identical across many nightly builds.
+          echo "<!-- $name -->" >> index.html
+          {
+            echo "artifact_name=$name"
+            echo "checksums<<EOF"
+            sha256sum -- index.html */index.html
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v5.0.1
         if: inputs.upload
         with:

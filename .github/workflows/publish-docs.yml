@@ -39,3 +39,28 @@ jobs:
         uses: actions/deploy-pages@v5.0.1
         with:
           artifact_name: ${{ needs.docs.outputs.artifact_name }}
+      - name: Check that Pages serves this build
+        timeout-minutes: 10
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          CHECKSUMS: ${{ needs.docs.outputs.checksums }}
+        shell: bash
+        run: |
+          : "${PAGE_URL:?Missing Pages URL}" "${CHECKSUMS:?Missing guide checksums}"
+          check_guides() {
+            while read -r expected file; do
+              url="${PAGE_URL%/}/${file%index.html}"
+              actual=$(curl -fsSL --max-time 10 "$url?run=$GITHUB_RUN_ID&try=$attempt" | sha256sum) || return 1
+              [[ "${actual%% *}" == "$expected" ]] || return 1
+            done <<< "$CHECKSUMS"
+          }
+          for attempt in {1..20}; do
+            if check_guides; then
+              echo "Verified the public redirect and all guide homepages at $PAGE_URL"
+              exit 0
+            fi
+            echo "Waiting for $url to serve the uploaded page"
+            sleep 15
+          done
+          echo "::error::The page at $url still differs from the uploaded guide."
+          exit 1
