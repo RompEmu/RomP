@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { compareVersions, versionPattern } from '../src/versions.mjs';
+import { writeRedirects } from './redirects.mjs';
 import { validate } from './validate.mjs';
 
 // The first release predates the guide. This commit contains its reviewed backport.
@@ -79,7 +80,4 @@ rmSync(destination, { recursive: true, force: true });
 mkdirSync(destination, { recursive: true });
 for (const version of versions) build(version, sources.get(version));
 build('nightly', process.env.ROMP_DOCS_NIGHTLY === 'tag' ? 'refs/tags/nightly' : null);
-writeFileSync(join(destination, 'index.html'), `<!doctype html>
-<html lang="en"><meta charset="utf-8"><title>RomP Docs</title>
-<meta http-equiv="refresh" content="0;url=./${latest}/">
-<a href="./${latest}/">Read the RomP ${latest} guide</a></html>\n`);
+writeRedirects(destination, latest);
