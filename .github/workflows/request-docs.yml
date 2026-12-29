@@ -1,0 +1,31 @@
+name: Request documentation
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      actions: write
+      checks: read
+    steps:
+      # Pages can report success for a tag deployment while still serving the branch build.
+      - name: Publish from main and wait for the guides
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          release=""
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            release="$GITHUB_REF_NAME"
+          fi
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/publish-docs.yml/dispatches" \
+            -H "X-GitHub-Api-Version: 2026-03-10" -f ref=main -f "inputs[release]=$release" \
+            --jq '.workflow_run_id')
+          [[ "$run" =~ ^[0-9]+$ ]]
+          echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh run watch "$run" --repo "$GITHUB_REPOSITORY" --exit-status --interval 15

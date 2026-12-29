@@ -1,7 +1,11 @@
 name: Publish documentation
 
 on:
-  workflow_call:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Published tag to check before deploying (optional)
+        type: string
 
 permissions: {}
 
@@ -12,11 +16,13 @@ concurrency:
 
 jobs:
   docs:
+    if: github.ref == 'refs/heads/main' && github.event.repository.has_pages
     uses: ./.github/workflows/docs.yml
     permissions:
       contents: read
     with:
       upload: true
+      release: ${{ inputs.release }}
 
   deploy:
     needs: docs

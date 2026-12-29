@@ -6,6 +6,9 @@ on:
       upload:
         type: boolean
         default: false
+      release:
+        type: string
+        default: ''
 
 permissions: {}
 
@@ -33,13 +36,24 @@ jobs:
       - name: List published releases
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
         run: |
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
             --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' > "$RUNNER_TEMP/releases"
+          if [[ -n "$RELEASE" ]] && ! grep -Fxq -- "$RELEASE" "$RUNNER_TEMP/releases"; then
+            echo "::error::The published releases do not include $RELEASE"
+            exit 1
+          fi
       - name: Build and check every guide
+        env:
+          PUBLISH: ${{ inputs.upload }}
         run: |
           export ROMP_DOCS_TAGS
           ROMP_DOCS_TAGS=$(cat "$RUNNER_TEMP/releases")
+          if [[ "$PUBLISH" == true ]]; then
+            # main may already be ahead of the published nightly.
+            export ROMP_DOCS_NIGHTLY=tag
+          fi
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             if git cat-file -e refs/tags/nightly:docs/site/src/versions.mjs 2>/dev/null; then
               export ROMP_DOCS_NIGHTLY=tag
