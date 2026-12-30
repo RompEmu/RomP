@@ -5,8 +5,7 @@ use std::path::{Path, PathBuf};
 /// emulators' folder also holds the BIOS from RomM, so only the cache inside it is opened, and
 /// Mupen64Plus-Next writes its game settings to its folder at every start, and Vita3K its
 /// installed system software, shader cache and settings.
-const SYSTEM_CACHE_DIRS: [(&str, &str); 7] = [
-    ("scummvm", "scummvm_libretro"),
+const SYSTEM_CACHE_DIRS: [(&str, &str); 6] = [
     ("cemu", "Cemu"),
     ("vita3k", "vita3k"),
     ("swanstation", "swanstation"),
@@ -41,11 +40,6 @@ fn own_system_dir(core_path: &Path, system_dir: &Path) -> Option<PathBuf> {
 
 /// The folder a core is told is its system folder.
 pub fn core_system_dir(core_path: &Path, system_dir: &Path) -> PathBuf {
-    // ScummVM writes scummvm.ini next to its scummvm/ resources. Give it a
-    // private system root instead of allowing writes beside other cores' BIOSes.
-    if core_path.file_stem() == Some("scummvm_libretro".as_ref()) {
-        return system_dir.join("scummvm_libretro");
-    }
     own_system_dir(core_path, system_dir).unwrap_or_else(|| system_dir.to_path_buf())
 }
 
@@ -69,6 +63,9 @@ pub fn closed_system_dirs(p: &SandboxParams<'_>) -> Vec<PathBuf> {
         .map(|(_, folder)| p.system_dir.join(folder))
         .filter(|dir| Some(dir) != open.as_ref())
         .collect();
+    // Older versions gave ScummVM write access here. Revoke that label
+    // on Windows even though new runs keep settings with each game.
+    dirs.push(p.system_dir.join("scummvm_libretro"));
     dirs.sort();
     dirs.dedup();
     dirs
@@ -708,6 +705,13 @@ mod folder_tests {
         assert!(!ps2.contains(&Path::new("/s").join("pcsx2/cache")));
         assert!(ps2.contains(&Path::new("/s").join("Mupen64plus")));
         assert_eq!(ps2.len(), 6);
+    }
+
+    #[test]
+    fn scummvm_cannot_write_to_the_shared_resource_folder() {
+        let run = run_of("/c/scummvm/scummvm_libretro.dylib");
+        assert_eq!(writable_system_dir(&run), None);
+        assert!(closed_system_dirs(&run).contains(&PathBuf::from("/s/scummvm_libretro")));
     }
 
     #[test]
