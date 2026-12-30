@@ -4,6 +4,10 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed a black screen when playing ScummVM games on Linux.
+
 ## [0.26.0] - 2026-12-28
 
 ### Added

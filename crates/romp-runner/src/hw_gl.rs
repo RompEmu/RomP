@@ -132,6 +132,35 @@ impl GlVtable {
 }
 
 pub struct HwGlContext {
+    // Drop the framebuffer and context before terminating the EGL display.
+    context: std::cell::OnceCell<GlContext>,
+    #[cfg(target_os = "linux")]
+    display: platform_impl::Display,
+    #[cfg(target_os = "linux")]
+    size: (u32, u32),
+}
+
+impl HwGlContext {
+    #[cfg(target_os = "linux")]
+    pub fn create(width: u32, height: u32) -> anyhow::Result<Self> {
+        // Open the display before sandboxing. The core chooses its profile
+        // later, in SET_HW_RENDER.
+        Ok(Self {
+            context: std::cell::OnceCell::new(),
+            display: platform_impl::Display::open()?,
+            size: (width, height),
+        })
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    pub fn create(width: u32, height: u32) -> anyhow::Result<Self> {
+        Ok(Self {
+            context: GlContext::new(Platform::create()?, width, height)?.into(),
+        })
+    }
+}
+
+struct GlContext {
     platform: Platform,
     gl: GlVtable,
     fbo: u32,
@@ -147,9 +176,8 @@ pub struct HwGlContext {
     pbo_primed: std::cell::Cell<bool>,
 }
 
-impl HwGlContext {
-    pub fn create(width: u32, height: u32) -> anyhow::Result<Self> {
-        let platform = Platform::create()?;
+impl GlContext {
+    fn new(platform: Platform, width: u32, height: u32) -> anyhow::Result<Self> {
         platform.make_current();
         let gl = GlVtable::load(&|name| platform.get_proc_address(name))?;
         let mut ctx = Self {
@@ -245,13 +273,16 @@ impl HwGlContext {
 
 impl HwContextProvider for HwGlContext {
     fn get_proc_address(&self, sym: &str) -> *const c_void {
-        self.platform.get_proc_address(sym)
+        self.context
+            .get()
+            .map_or(std::ptr::null(), |ctx| ctx.platform.get_proc_address(sym))
     }
 
     fn get_current_framebuffer(&self) -> usize {
-        self.fbo as usize
+        self.context.get().map_or(0, |ctx| ctx.fbo as usize)
     }
 
+    #[cfg(not(target_os = "linux"))]
     fn request_context(&self, ctx_type: u32, _major: u32, _minor: u32) -> bool {
         matches!(
             ctx_type,
@@ -262,10 +293,43 @@ impl HwContextProvider for HwGlContext {
         )
     }
 
-    fn make_current(&self) {
-        self.platform.make_current();
+    #[cfg(target_os = "linux")]
+    fn request_context(&self, ctx_type: u32, major: u32, minor: u32) -> bool {
+        let Some(profile) = platform_impl::Profile::requested(ctx_type, major, minor) else {
+            return false;
+        };
+        if let Some(ctx) = self.context.get() {
+            // The core may already own objects in this context.
+            return ctx.platform.profile == profile;
+        }
+        let (width, height) = self.size;
+        match self
+            .display
+            .create_context(profile)
+            .and_then(|platform| GlContext::new(platform, width, height))
+        {
+            Ok(ctx) => self.context.set(ctx).is_ok(),
+            Err(error) => {
+                tracing::warn!(?profile, %error, "OpenGL context unavailable");
+                false
+            }
+        }
     }
 
+    fn make_current(&self) {
+        if let Some(ctx) = self.context.get() {
+            ctx.platform.make_current();
+        }
+    }
+
+    fn readback_bgra(&self, width: u32, height: u32) -> Vec<u8> {
+        self.context
+            .get()
+            .map_or_else(Vec::new, |ctx| ctx.readback_bgra(width, height))
+    }
+}
+
+impl GlContext {
     #[cfg(not(target_os = "linux"))]
     fn readback_bgra(&self, width: u32, height: u32) -> Vec<u8> {
         let w = width.min(self.fbo_width);
@@ -338,7 +402,7 @@ fn flip_rows(pixels: &mut [u8], stride: usize, rows: usize) {
     }
 }
 
-impl Drop for HwGlContext {
+impl Drop for GlContext {
     fn drop(&mut self) {
         self.platform.make_current();
         unsafe {
@@ -458,6 +522,11 @@ mod platform_impl {
 mod platform_impl {
     use std::ffi::{c_void, CString};
 
+    use super::{
+        RETRO_HW_CONTEXT_OPENGL, RETRO_HW_CONTEXT_OPENGLES2, RETRO_HW_CONTEXT_OPENGLES3,
+        RETRO_HW_CONTEXT_OPENGL_CORE,
+    };
+
     const EGL_DEFAULT_DISPLAY: *mut c_void = std::ptr::null_mut();
     const EGL_NO_CONTEXT: *mut c_void = std::ptr::null_mut();
     const EGL_NO_SURFACE: *mut c_void = std::ptr::null_mut();
@@ -510,16 +579,64 @@ mod platform_impl {
         fn eglTerminate(dpy: *mut c_void) -> u32;
     }
 
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum Profile {
+        Compatibility,
+        Core(i32, i32),
+    }
+
+    impl Profile {
+        pub fn requested(ctx_type: u32, major: u32, minor: u32) -> Option<Self> {
+            match ctx_type {
+                RETRO_HW_CONTEXT_OPENGL => Some(Self::Compatibility),
+                RETRO_HW_CONTEXT_OPENGL_CORE => {
+                    let (major, minor) = (major, minor).max((3, 1));
+                    Some(Self::Core(major.try_into().ok()?, minor.try_into().ok()?))
+                }
+                // Preserve the existing desktop GL path for ES cores.
+                RETRO_HW_CONTEXT_OPENGLES2 | RETRO_HW_CONTEXT_OPENGLES3 => Some(Self::Core(3, 1)),
+                _ => None,
+            }
+        }
+
+        fn attributes(self) -> [i32; 7] {
+            // EGL must keep legacy calls available for a 3.0 request, even
+            // when the driver returns a newer version. 3.1 loses that guarantee.
+            let (major, minor) = match self {
+                Self::Compatibility => (3, 0),
+                Self::Core(major, minor) => (major, minor),
+            };
+            let mut attrs = [
+                EGL_CONTEXT_MAJOR_VERSION,
+                major,
+                EGL_CONTEXT_MINOR_VERSION,
+                minor,
+                EGL_NONE,
+                EGL_NONE,
+                EGL_NONE,
+            ];
+            if (major, minor) >= (3, 2) {
+                attrs[4] = EGL_CONTEXT_OPENGL_PROFILE_MASK;
+                attrs[5] = EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT;
+            }
+            attrs
+        }
+    }
+
+    pub struct Display {
+        display: *mut c_void,
+        config: *mut c_void,
+    }
+
     pub struct Platform {
         display: *mut c_void,
         context: *mut c_void,
         surface: *mut c_void,
+        pub profile: Profile,
     }
 
-    unsafe impl Send for Platform {}
-
-    impl Platform {
-        pub fn create() -> anyhow::Result<Self> {
+    impl Display {
+        pub fn open() -> anyhow::Result<Self> {
             let display = unsafe { eglGetDisplay(EGL_DEFAULT_DISPLAY) };
             if display.is_null() {
                 anyhow::bail!("eglGetDisplay failed");
@@ -528,9 +645,10 @@ mod platform_impl {
             if unsafe { eglInitialize(display, &mut major, &mut minor) } != EGL_TRUE {
                 anyhow::bail!("eglInitialize failed");
             }
-            if unsafe { eglBindAPI(EGL_OPENGL_API) } != EGL_TRUE {
-                anyhow::bail!("eglBindAPI(EGL_OPENGL_API) failed");
-            }
+            let mut egl = Self {
+                display,
+                config: std::ptr::null_mut(),
+            };
             let cfg_attribs = [
                 EGL_SURFACE_TYPE,
                 EGL_PBUFFER_BIT,
@@ -538,13 +656,12 @@ mod platform_impl {
                 EGL_OPENGL_BIT,
                 EGL_NONE,
             ];
-            let mut config: *mut c_void = std::ptr::null_mut();
             let mut num_config = 0i32;
             if unsafe {
                 eglChooseConfig(
                     display,
                     cfg_attribs.as_ptr(),
-                    &mut config,
+                    &mut egl.config,
                     1,
                     &mut num_config,
                 )
@@ -553,15 +670,15 @@ mod platform_impl {
             {
                 anyhow::bail!("eglChooseConfig failed");
             }
-            let ctx_attribs = [
-                EGL_CONTEXT_MAJOR_VERSION,
-                3,
-                EGL_CONTEXT_MINOR_VERSION,
-                1,
-                EGL_CONTEXT_OPENGL_PROFILE_MASK,
-                EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT,
-                EGL_NONE,
-            ];
+            Ok(egl)
+        }
+
+        pub fn create_context(&self, profile: Profile) -> anyhow::Result<Platform> {
+            if unsafe { eglBindAPI(EGL_OPENGL_API) } != EGL_TRUE {
+                anyhow::bail!("eglBindAPI(EGL_OPENGL_API) failed");
+            }
+            let (display, config) = (self.display, self.config);
+            let ctx_attribs = profile.attributes();
             let context =
                 unsafe { eglCreateContext(display, config, EGL_NO_CONTEXT, ctx_attribs.as_ptr()) };
             if context == EGL_NO_CONTEXT {
@@ -573,16 +690,26 @@ mod platform_impl {
                 unsafe { eglDestroyContext(display, context) };
                 anyhow::bail!("eglCreatePbufferSurface failed");
             }
-            if unsafe { eglMakeCurrent(display, surface, surface, context) } != EGL_TRUE {
-                anyhow::bail!("initial eglMakeCurrent failed");
-            }
-            Ok(Self {
+            let platform = Platform {
                 display,
                 context,
                 surface,
-            })
+                profile,
+            };
+            if unsafe { eglMakeCurrent(display, surface, surface, context) } != EGL_TRUE {
+                anyhow::bail!("initial eglMakeCurrent failed");
+            }
+            Ok(platform)
         }
+    }
 
+    impl Drop for Display {
+        fn drop(&mut self) {
+            unsafe { eglTerminate(self.display) };
+        }
+    }
+
+    impl Platform {
         pub fn make_current(&self) {
             unsafe {
                 eglMakeCurrent(self.display, self.surface, self.surface, self.context);
@@ -603,7 +730,6 @@ mod platform_impl {
                 eglMakeCurrent(self.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
                 eglDestroyContext(self.display, self.context);
                 eglDestroySurface(self.display, self.surface);
-                eglTerminate(self.display);
             }
         }
     }
