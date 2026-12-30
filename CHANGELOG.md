@@ -8,6 +8,10 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 - Fixed a black screen when playing ScummVM games on Linux.
 
+### Security
+
+- Updated the D-Bus libraries on Linux to fix issues that could make RomP stop responding or run out of memory.
+
 ## [0.26.0] - 2026-12-28
 
 ### Added

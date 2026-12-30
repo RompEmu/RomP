@@ -2,9 +2,6 @@
 # Unmaintained crates are reported for the ones RomP depends on itself. One that comes in through
 # another crate is that crate's to replace.
 unmaintained = "workspace"
-ignore = [
-    { id = "RUSTSEC-2026-0724", reason = "Slint and the Linux keyring still require zbus 5. The D-Bus denial of service fix requires zbus 6.9.0 or later." },
-]
 
 [licenses]
 allow = [
