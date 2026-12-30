@@ -4,6 +4,10 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- ScummVM games no longer try to save in the previous game's folder when you switch games or versions.
+
 ## [0.26.1] - 2026-12-30
 
 ### Fixed
