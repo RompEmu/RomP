@@ -252,7 +252,7 @@ impl HwContextProvider for HwGlContext {
         self.fbo as usize
     }
 
-    fn supports_context_type(&self, ctx_type: u32) -> bool {
+    fn request_context(&self, ctx_type: u32, _major: u32, _minor: u32) -> bool {
         matches!(
             ctx_type,
             RETRO_HW_CONTEXT_OPENGL

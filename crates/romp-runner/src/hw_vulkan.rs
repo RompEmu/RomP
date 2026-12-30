@@ -1008,7 +1008,7 @@ impl HwContextProvider for HwVulkanContext {
         0
     }
 
-    fn supports_context_type(&self, ctx_type: u32) -> bool {
+    fn request_context(&self, ctx_type: u32, _major: u32, _minor: u32) -> bool {
         ctx_type == RETRO_HW_CONTEXT_VULKAN
     }
 
@@ -1667,7 +1667,7 @@ mod tests {
             Some(NEGOTIATION_VERSION)
         );
         assert_eq!(ctx.negotiation_version(7), None);
-        assert!(ctx.supports_context_type(RETRO_HW_CONTEXT_VULKAN));
-        assert!(!ctx.supports_context_type(romp_libretro::RETRO_HW_CONTEXT_OPENGL_CORE));
+        assert!(ctx.request_context(RETRO_HW_CONTEXT_VULKAN, 0, 0));
+        assert!(!ctx.request_context(romp_libretro::RETRO_HW_CONTEXT_OPENGL_CORE, 3, 2));
     }
 }

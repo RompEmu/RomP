@@ -45,7 +45,9 @@ pub use sys::{
 pub trait HwContextProvider {
     fn get_proc_address(&self, sym: &str) -> *const c_void;
     fn get_current_framebuffer(&self) -> usize;
-    fn supports_context_type(&self, ctx_type: u32) -> bool;
+    /// Accept a SET_HW_RENDER request before installing callbacks. Returning false
+    /// lets the core try another renderer if this context is unavailable.
+    fn request_context(&self, ctx_type: u32, major: u32, minor: u32) -> bool;
     fn make_current(&self);
     fn readback_bgra(&self, width: u32, height: u32) -> Vec<u8>;
 
@@ -1312,26 +1314,24 @@ unsafe extern "C" fn env_trampoline(cmd: c_uint, data: *mut c_void) -> bool {
             }
             let cb = unsafe { &mut *(data as *mut sys::retro_hw_render_callback) };
             log!("[env] SET_HW_RENDER context_type={}", cb.context_type);
-            let raw = HW_PROVIDER.lock().unwrap().as_ref().map(|r| r.0);
-            if let Some(p) = raw {
-                let provider = unsafe { &*p };
-                if provider.supports_context_type(cb.context_type) {
-                    cb.get_proc_address = Some(hw_get_proc_address);
-                    cb.get_current_framebuffer = Some(hw_get_current_framebuffer);
-                    *HW_CONTEXT_RESET.lock().unwrap() = cb.context_reset;
-                    *HW_CONTEXT_DESTROY.lock().unwrap() = cb.context_destroy;
-                    true
-                } else {
-                    log!(
-                        "[env] SET_HW_RENDER unsupported context_type={}",
-                        cb.context_type
-                    );
-                    false
-                }
-            } else {
+            let Some(accepted) = with_provider(|provider| {
+                provider.request_context(cb.context_type, cb.version_major, cb.version_minor)
+            }) else {
                 log!("[env] SET_HW_RENDER no HW provider");
-                false
+                return false;
+            };
+            if !accepted {
+                log!(
+                    "[env] SET_HW_RENDER unsupported context_type={}",
+                    cb.context_type
+                );
+                return false;
             }
+            cb.get_proc_address = Some(hw_get_proc_address);
+            cb.get_current_framebuffer = Some(hw_get_current_framebuffer);
+            *HW_CONTEXT_RESET.lock().unwrap() = cb.context_reset;
+            *HW_CONTEXT_DESTROY.lock().unwrap() = cb.context_destroy;
+            true
         }
         _ => {
             log!("[env] unhandled cmd={}", cmd);
