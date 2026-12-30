@@ -4,6 +4,9 @@ use romp_libretro::{
 };
 use std::ffi::c_void;
 
+#[cfg(all(test, target_os = "linux"))]
+mod mesa;
+
 #[allow(dead_code)]
 mod gl {
     pub const TEXTURE_2D: u32 = 0x0DE1;
