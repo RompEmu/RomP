@@ -2284,6 +2284,8 @@ mod tests {
         };
         assert_eq!(game.remote_sram_name(), "Atlantis.zip");
         put(dir.path(), "screenshots/scene.png", b"picture");
+        let config = "scummvm-config/scummvm.ini";
+        put(dir.path(), config, b"[scummvm]\nsubtitles=true\n");
         assert!(local_md5(&game).is_none());
         put(dir.path(), "scummvm/atlantis.s01", b"first");
         put(dir.path(), "scummvm/atlantis.s02", b"second");
@@ -2295,8 +2297,12 @@ mod tests {
                 .len(),
             2
         );
+        let preferences = b"[scummvm]\nsubtitles=false\n";
+        put(dir.path(), config, preferences);
+        assert_eq!(local_md5(&game), Some(content_hash(&archive)));
         put(dir.path(), "scummvm/atlantis.s03", b"newer");
         install_download(&game, &archive).unwrap();
+        assert_eq!(std::fs::read(dir.path().join(config)).unwrap(), preferences);
         assert!(!dir.path().join("scummvm/atlantis.s03").exists());
         assert_eq!(
             std::fs::read(dir.path().join("scummvm/atlantis.s02")).unwrap(),
