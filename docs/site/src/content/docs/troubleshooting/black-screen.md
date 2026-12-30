@@ -3,6 +3,10 @@ title: Sound but no picture
 description: Check a black screen when a game starts, resumes or loses its picture during play.
 ---
 
+## ScummVM games start with a black screen on Linux
+
+[Update RomP](../../getting-started/install/) to 0.26.1 or later. If you added `MESA_GL_VERSION_OVERRIDE` or `MESA_GLSL_VERSION_OVERRIDE` to the command you use to start RomP, you can remove them.
+
 ## The game only goes black when it resumes
 
 In **Settings**, open **General** and turn off **Resume where you left off**. Start the game again. If you reach the title screen, use the game's own load menu to open your last in-game save.
