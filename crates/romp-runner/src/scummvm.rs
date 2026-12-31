@@ -41,7 +41,7 @@ fn game_settings(previous: &str, shared: &Path, saves: &Path) -> io::Result<Stri
         ("savepath", saves.to_owned()),
         ("themepath", assets.join("theme")),
         ("extrapath", assets.join("extra")),
-        ("soundfont", assets.join("extra/Roland_SC-55.sf2")),
+        ("soundfont", assets.join("extra").join("Roland_SC-55.sf2")),
     ];
     let mut settings = String::new();
     let mut global = false;
@@ -151,7 +151,7 @@ mod tests {
     fn new_games_use_shared_resources_and_repair_a_moved_save_path() {
         let root = tempfile::tempdir().unwrap();
         let system = root.path().join("system");
-        let assets = system.join("scummvm_libretro/scummvm");
+        let assets = system.join("scummvm_libretro").join("scummvm");
         fs::create_dir_all(assets.join("theme")).unwrap();
         fs::create_dir_all(assets.join("extra")).unwrap();
         let game = root.path().join("game");
@@ -161,6 +161,8 @@ mod tests {
         assert!(settings.starts_with("[scummvm]\n"));
         assert!(settings.contains(&format!("extrapath={}\n", assets.join("extra").display())));
         assert!(settings.contains(&format!("themepath={}\n", assets.join("theme").display())));
+        let soundfont = assets.join("extra").join("Roland_SC-55.sf2");
+        assert!(settings.contains(&format!("soundfont={}\n", soundfont.display())));
         assert!(!config.join("scummvm").exists());
 
         let moved = root.path().join("new location");
