@@ -1142,7 +1142,12 @@ fn decision_for(
 
 /// Marks the channel adopted once a sync or answer on it has gone through.
 fn adopt(store: &Mutex<Store>, game: &GameSaves, record: &mut ChannelRecord, outcome: &Outcome) {
-    if record.adopted || matches!(outcome, Outcome::Conflict(_) | Outcome::OldConflict(_)) {
+    if record.adopted
+        || !matches!(
+            outcome,
+            Outcome::InSync | Outcome::Uploaded | Outcome::Downloaded
+        )
+    {
         return;
     }
     record.adopted = true;
@@ -2551,6 +2556,40 @@ mod sync_tests {
         put(dir.path(), SRAM_FILE, &[10; 512]);
         assert!(matches!(sync().await.unwrap(), Outcome::Conflict(_)));
         assert_eq!(load_record(&store, &game, "c1"), previous);
+    }
+
+    #[tokio::test]
+    async fn an_unreadable_gba_save_does_not_adopt_the_default_channel() {
+        let mut zipped = vec![8; 512];
+        zipped[..4].copy_from_slice(b"PK\x03\x04");
+        for bytes in [vec![8; 1024], zipped] {
+            let server = MockServer::start().await;
+            old_routes(&server, json!([])).await;
+            let current = argosy_gba(&bytes);
+            listed(&server, json!([channel("c1", "default", Some(current))])).await;
+            serves(&server, &bytes, 1).await;
+            holds(&server, 8, 0).await;
+            no_push(&server).await;
+            let dir = tempfile::tempdir().unwrap();
+            let game = GameSaves {
+                playthrough: None,
+                variant: None,
+                ..gba_game(dir.path())
+            };
+            let store = store();
+            assert_eq!(
+                sync_channel(&client(&server), &store, "dev", &game, Session::default())
+                    .await
+                    .unwrap(),
+                Outcome::Unreadable
+            );
+            assert!(read(dir.path(), SRAM_FILE).is_none());
+            assert!(store
+                .lock()
+                .unwrap()
+                .channel_record(5, "", "mgba")
+                .is_none());
+        }
     }
 
     #[tokio::test]
