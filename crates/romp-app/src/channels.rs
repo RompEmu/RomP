@@ -239,18 +239,10 @@ pub fn pick_channel<'a>(channels: &'a [Channel], label: &str) -> Option<&'a Chan
         })
 }
 
-/// Whether the save belongs to another emulator under the native and card rules.
-pub fn another_emulators(current: Option<&Snapshot>, save_emulator: &str, card_game: bool) -> bool {
-    let Some(save) = current.and_then(|s| s.save.as_ref()) else {
-        return false;
-    };
-    if is_neutral(save) && !card_game {
-        return true;
-    }
-    match save.emulator.as_deref().or(save.core.as_deref()) {
-        Some(tag) => !owns(save_emulator, Some(tag)),
-        None => false,
-    }
+enum SaveKind<'a> {
+    Native,
+    MemoryCard,
+    NeutralGba { hash: &'a str },
 }
 
 fn is_neutral(save: &SnapshotSave) -> bool {
@@ -259,42 +251,52 @@ fn is_neutral(save: &SnapshotSave) -> bool {
         .is_some_and(|f| f.eq_ignore_ascii_case("neutral"))
 }
 
-// Sigil's sync_gba.c stores SINGLE as the chip bytes, which libretro mGBA
-// reads directly. A save packaged with a clock is MULTI.
-fn neutral_gba_hash<'a>(save: &'a SnapshotSave, game: &GameSaves) -> Option<&'a str> {
-    let hash = save.content_hash.as_deref()?;
-    (game.platform_slug == "gba"
-        && game.emulator == "mgba"
-        && game.save_emulator == "mgba"
-        && game.save_file == crate::saves::SRAM_FILE
-        && !game.patched
-        && is_neutral(save)
-        && save.shape.as_deref() == Some("SINGLE")
-        && save.emulator.as_deref() == Some("libretro")
-        && save.core.as_deref() == Some("mgba")
-        && hash.len() == 32
-        && hash.bytes().all(|b| b.is_ascii_hexdigit()))
-    .then_some(hash)
+/// Decide from the stored save, since a state-only push can carry another client's save.
+fn save_kind<'a>(save: &'a SnapshotSave, game: &GameSaves, hardcore: bool) -> Option<SaveKind<'a>> {
+    let card = card_game(&game.platform_slug, &game.save_file);
+    if is_neutral(save) && !card {
+        // Sigil's sync_gba.c stores SINGLE as the chip bytes. A clock makes it MULTI.
+        let hash = save.content_hash.as_deref()?;
+        return (!hardcore
+            && game.platform_slug == "gba"
+            && game.emulator == "mgba"
+            && game.save_emulator == "mgba"
+            && game.save_file == crate::saves::SRAM_FILE
+            && !game.patched
+            && save.shape.as_deref() == Some("SINGLE")
+            && save.emulator.as_deref() == Some("libretro")
+            && save.core.as_deref() == Some("mgba")
+            && hash.len() == 32
+            && hash.bytes().all(|b| b.is_ascii_hexdigit()))
+        .then_some(SaveKind::NeutralGba { hash });
+    }
+    let tag = save.emulator.as_deref().or(save.core.as_deref());
+    if tag.is_some() && !owns(&game.save_emulator, tag) {
+        return None;
+    }
+    Some(if card {
+        SaveKind::MemoryCard
+    } else {
+        SaveKind::Native
+    })
+}
+
+fn can_read(snapshot: &Snapshot, game: &GameSaves, hardcore: bool) -> bool {
+    snapshot
+        .save
+        .as_ref()
+        .is_none_or(|save| save_kind(save, game, hardcore || snapshot.is_hardcore).is_some())
 }
 
 fn hardcore(channel: &Channel) -> bool {
     channel.is_hardcore || channel.current.as_ref().is_some_and(|s| s.is_hardcore)
 }
 
-fn shares_save(channel: &Channel, game: &GameSaves) -> bool {
-    let current = channel.current.as_ref();
-    // Automatic selection can follow a native hardcore save. Don't extend
-    // that to neutral saves from another client.
-    !another_emulators(current, &game.save_emulator, is_card_game(game))
-        || (!hardcore(channel)
-            && current
-                .and_then(|s| s.save.as_ref())
-                .and_then(|save| neutral_gba_hash(save, game))
-                .is_some())
-}
-
-fn is_card_game(game: &GameSaves) -> bool {
-    card_game(&game.platform_slug, &game.save_file)
+fn shares_save(channel: &Channel, game: &GameSaves, session_hardcore: bool) -> bool {
+    channel
+        .current
+        .as_ref()
+        .is_none_or(|s| can_read(s, game, channel.is_hardcore || session_hardcore))
 }
 
 pub fn content_of(snapshot: Option<&Snapshot>, core: &str) -> Content {
@@ -387,7 +389,7 @@ fn sync_label(channels: &[Channel], game: &GameSaves) -> String {
     let own_line = own_line_label(&first, &game.save_emulator);
     // Once RomP has its own line it stays there, even if the first channel's save is ours again.
     if pick_channel(channels, &own_line).is_some()
-        || pick_channel(channels, &first).is_some_and(|c| !shares_save(c, game))
+        || pick_channel(channels, &first).is_some_and(|c| !shares_save(c, game, false))
     {
         own_line
     } else {
@@ -396,7 +398,7 @@ fn sync_label(channels: &[Channel], game: &GameSaves) -> String {
 }
 
 pub fn compatible_channel(channel: &Channel, game: &GameSaves) -> bool {
-    channel.is_own && !hardcore(channel) && shares_save(channel, game)
+    channel.is_own && !hardcore(channel) && shares_save(channel, game, false)
 }
 
 pub fn selected_channel<'a>(listed: &'a [Channel], game: &GameSaves) -> Option<&'a Channel> {
@@ -420,13 +422,8 @@ async fn find_channel(
     let unavailable = || Error::Decode(tr!("This playthrough is no longer available on RomM."));
     Ok(match selected_channel(&channels, game) {
         Some(c) => {
-            // A dedicated line wins by label even if its save has since changed.
-            // Only share neutral GBA saves between ordinary sessions.
-            let save = c.current.as_ref().and_then(|s| s.save.as_ref());
-            if game.platform_slug == "gba"
-                && save.is_some_and(is_neutral)
-                && (session.hardcore || !compatible_channel(c, game))
-            {
+            // A dedicated line wins by label even if another emulator has since used it.
+            if !shares_save(c, game, session.hardcore) {
                 return Err(unavailable());
             }
             Target {
@@ -596,33 +593,32 @@ async fn take(
         match item {
             Item::Save => {
                 let Some(save) = &current.save else { continue };
-                let bytes = if is_card_game(game) {
-                    match card_from_romm(client, device_id, game, save).await? {
-                        Some(card) => card,
-                        None => {
+                let bytes = match save_kind(save, game, current.is_hardcore) {
+                    None => return Ok(Taken::Unreadable),
+                    Some(SaveKind::MemoryCard) => {
+                        let Some(card) = card_from_romm(client, device_id, game, save).await?
+                        else {
                             tracing::warn!(
                                 rom_id = game.rom_id,
                                 save = save.id,
-                                "RomM's save is not a memory card {} can read",
-                                game.emulator
+                                "Unreadable memory card"
                             );
                             return Ok(Taken::Unreadable);
+                        };
+                        card
+                    }
+                    Some(SaveKind::Native) => client.download_path(&save.download_path).await?,
+                    Some(SaveKind::NeutralGba { hash }) => {
+                        let bytes = client.download_path(&save.download_path).await?;
+                        if !matches!(bytes.len(), 512 | 8192 | 32768 | 65536 | 131072)
+                            || is_zip(&bytes)
+                            || !hash.eq_ignore_ascii_case(&crate::saves::md5_hex(&bytes))
+                        {
+                            tracing::warn!(save = save.id, "Unexpected neutral GBA save");
+                            return Ok(Taken::Unreadable);
                         }
+                        bytes
                     }
-                } else {
-                    let bytes = client.download_path(&save.download_path).await?;
-                    if game.platform_slug == "gba"
-                        && is_neutral(save)
-                        && !neutral_gba_hash(save, game).is_some_and(|hash| {
-                            matches!(bytes.len(), 512 | 8192 | 32768 | 65536 | 131072)
-                                && !is_zip(&bytes)
-                                && hash.eq_ignore_ascii_case(&crate::saves::md5_hex(&bytes))
-                        })
-                    {
-                        tracing::warn!(save = save.id, "Unexpected neutral GBA save");
-                        return Ok(Taken::Unreadable);
-                    }
-                    bytes
                 };
                 if !matches!(
                     crate::saves::install_download(game, &bytes)?,
@@ -2072,44 +2068,27 @@ mod tests {
     }
 
     #[test]
-    fn another_emulators_table() {
-        let rows = [
-            ("no current", None, false, false),
-            ("owned", Some(snap(Some("mgba"), None, None)), false, false),
-            (
-                "other emulator",
-                Some(snap(Some("snes9x"), None, None)),
-                false,
-                true,
-            ),
-            (
-                "falls back to core",
-                Some(snap(None, Some("snes9x"), None)),
-                false,
-                true,
-            ),
-            (
-                "no tags is ours",
-                Some(snap(None, None, None)),
-                false,
-                false,
-            ),
-            (
-                "neutral counts",
-                Some(snap(Some("mgba"), None, Some("neutral"))),
-                false,
-                true,
-            ),
-            (
-                "neutral on a card game",
-                Some(snap(Some("mgba"), None, Some("neutral"))),
-                true,
-                false,
-            ),
-        ];
-        for (name, s, card, want) in rows {
-            assert_eq!(another_emulators(s.as_ref(), "mgba", card), want, "{name}");
+    fn save_compatibility_uses_the_emulator_then_the_core() {
+        let game = super::sync_tests::game(std::path::Path::new("."));
+        for (emulator, core, format, readable) in [
+            (Some("nestopia"), None, None, true),
+            (Some("snes9x"), Some("nestopia"), None, false),
+            (None, Some("snes9x"), None, false),
+            (None, Some("nestopia"), None, true),
+            (None, None, None, true),
+            (Some("nestopia"), None, Some("neutral"), false),
+        ] {
+            let snapshot = snap(emulator, core, format);
+            assert_eq!(can_read(&snapshot, &game, false), readable, "{snapshot:?}");
         }
+        let card = GameSaves {
+            platform_slug: "psx".into(),
+            emulator: "swanstation".into(),
+            save_emulator: "swanstation".into(),
+            ..game
+        };
+        let snapshot = snap(Some("mednafen_psx_hw"), None, Some("neutral"));
+        assert!(can_read(&snapshot, &card, false));
     }
 
     #[test]
@@ -2157,7 +2136,7 @@ mod sync_tests {
     const CORE: &str = "nestopia";
     const AT: &str = "2026-12-07T10:00:00+00:00";
 
-    fn game(dir: &Path) -> GameSaves {
+    pub(super) fn game(dir: &Path) -> GameSaves {
         GameSaves {
             rom_id: 5,
             dir: dir.to_path_buf(),
@@ -3530,6 +3509,26 @@ mod sync_tests {
         let record = record(&store).unwrap();
         assert_eq!(record.channel_id, m["channel_id"].as_str().unwrap());
         assert_eq!(record.held_snapshot_id, Some(6));
+    }
+
+    #[tokio::test]
+    async fn a_dedicated_channel_cannot_bypass_save_compatibility() {
+        let server = MockServer::start().await;
+        let current = argosy_gba(&[8; 512]);
+        listed(
+            &server,
+            json!([channel("c2", "default (RomP nestopia)", Some(current))]),
+        )
+        .await;
+        let dir = tempfile::tempdir().unwrap();
+        let store = store();
+        held(&store, "c2", 7, None, &[]);
+        assert!(matches!(
+            sync(&server, &store, dir.path()).await,
+            Err(Error::Decode(_))
+        ));
+        assert_eq!(server.received_requests().await.unwrap().len(), 1);
+        assert_eq!(record(&store).unwrap().held_snapshot_id, Some(7));
     }
 
     #[tokio::test]
