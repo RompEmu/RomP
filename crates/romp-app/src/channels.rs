@@ -626,6 +626,10 @@ async fn take(
                 ) {
                     return Ok(Taken::Unreadable);
                 }
+                // Record this with the save, even if a later slot download fails.
+                if !current.is_hardcore && record.held_save_hash != save.content_hash {
+                    mark_carried_auto(store, game, current, record);
+                }
                 record.held_save_hash = save.content_hash.clone();
                 record.local_save_hash = crate::saves::read_save(game)
                     .ok()
@@ -968,6 +972,38 @@ fn auto_stamp(game: &GameSaves) -> Option<String> {
     Some(format!("{}:{}", time.as_nanos(), meta.len()))
 }
 
+// A save-only push carries the previous auto state forward. Skip it only
+// when the server and the local file still match the state we last held.
+fn mark_carried_auto(
+    store: &Mutex<Store>,
+    game: &GameSaves,
+    current: &Snapshot,
+    record: &ChannelRecord,
+) {
+    let Some(hash) = remote_state(current, &game.emulator, "auto")
+        .and_then(|state| state.content_hash.as_ref())
+        .filter(|hash| !hash.is_empty())
+    else {
+        return;
+    };
+    if record
+        .states
+        .get(&game.emulator)
+        .and_then(|bank| bank.get("auto"))
+        != Some(hash)
+    {
+        return;
+    }
+    let Some(stamp) = auto_stamp(game) else {
+        return;
+    };
+    if std::fs::read(game.states_dir().join(crate::saves::AUTO_STATE))
+        .is_ok_and(|bytes| romm_hash(&bytes) == *hash)
+    {
+        store.lock().unwrap().set(&stale_auto_key(game), &stamp);
+    }
+}
+
 pub fn can_resume(store: &Mutex<Store>, game: &GameSaves) -> bool {
     let Some(stamp) = auto_stamp(game) else {
         return false;
@@ -996,19 +1032,6 @@ async fn bring_down(
     record: &mut ChannelRecord,
 ) -> Result<Option<Local>, Error> {
     let theirs = theirs_of(Some(current), record, &game.emulator);
-    // A client can push just the in-game save. RomM carries the old state
-    // forward, so resuming it would put the player back before that save.
-    let carried_auto = decision.take.contains(&Item::Save)
-        && !current.is_hardcore
-        && record.held_save_hash != theirs.save
-        && theirs.states.get("auto").is_some_and(|hash| {
-            !hash.is_empty()
-                && record
-                    .states
-                    .get(&game.emulator)
-                    .and_then(|bank| bank.get("auto"))
-                    == Some(hash)
-        });
     let took = !decision.take.is_empty();
     if took
         && matches!(
@@ -1029,11 +1052,6 @@ async fn bring_down(
     }
     let local = Local::read(game)?;
     let here = local.content();
-    if carried_auto && here.states.get("auto") == theirs.states.get("auto") {
-        if let Some(stamp) = auto_stamp(game) {
-            store.lock().unwrap().set(&stale_auto_key(game), &stamp);
-        }
-    }
     let before = record.clone();
     settle(
         record,
@@ -2680,6 +2698,37 @@ mod sync_tests {
             put(dir.path(), "auto.state", b"next session");
             assert!(can_resume(&store, &game));
         }
+    }
+
+    #[tokio::test]
+    async fn a_failed_slot_download_keeps_the_old_auto_state_out_of_resume() {
+        let server = MockServer::start().await;
+        let dir = tempfile::tempdir().unwrap();
+        let game = gba_game(dir.path());
+        let store = store();
+        let mut record = held_gba(&store, &game, &[7; 512]);
+        put(dir.path(), "auto.state", b"old");
+        set_slot(&mut record, "mgba", "auto", Some(h(b"old")));
+        save_record(&store, &game, &record);
+
+        let mut current = argosy_gba(&[8; 512]);
+        current["states"] = json!({"mgba": {
+            "auto": {"id": 100, "content_hash": h(b"old"), "download_path": "/api/old"},
+            "0": {"id": 101, "content_hash": h(b"slot"), "download_path": format!("/api/dl/{}", h(b"slot"))}
+        }});
+        listed(&server, json!([channel("c1", "First run", Some(current))])).await;
+        serves(&server, &[8; 512], 1).await;
+        holds(&server, 8, 1).await;
+        no_push(&server).await;
+        let client = client(&server);
+        let sync = || sync_channel(&client, &store, "dev", &game, Session::default());
+        assert!(matches!(sync().await, Err(Error::Status(404))));
+        assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), [8; 512]);
+        assert!(!can_resume(&store, &game));
+        serves(&server, b"slot", 1).await;
+        assert_eq!(sync().await.unwrap(), Outcome::Downloaded);
+        assert_eq!(read(dir.path(), "auto.state").unwrap(), b"old");
+        assert!(!can_resume(&store, &game));
     }
 
     #[tokio::test]
