@@ -4,6 +4,10 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep Game Boy Advance playthroughs available in RomP after saving in Argosy with mGBA.
+
 ## [0.26.1] - 2026-12-30
 
 ### Fixed

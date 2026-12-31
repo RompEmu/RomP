@@ -239,7 +239,7 @@ pub fn pick_channel<'a>(channels: &'a [Channel], label: &str) -> Option<&'a Chan
         })
 }
 
-/// RomP syncs only its own emulator's saves, so a channel whose current is another's is left.
+/// Whether the save belongs to another emulator under the native and card rules.
 pub fn another_emulators(current: Option<&Snapshot>, save_emulator: &str, card_game: bool) -> bool {
     let Some(save) = current.and_then(|s| s.save.as_ref()) else {
         return false;
@@ -257,6 +257,40 @@ fn is_neutral(save: &SnapshotSave) -> bool {
     save.format
         .as_deref()
         .is_some_and(|f| f.eq_ignore_ascii_case("neutral"))
+}
+
+// Sigil's sync_gba.c stores SINGLE as the chip bytes, which libretro mGBA
+// reads directly. A save packaged with a clock is MULTI.
+fn neutral_gba_hash<'a>(save: &'a SnapshotSave, game: &GameSaves) -> Option<&'a str> {
+    let hash = save.content_hash.as_deref()?;
+    (game.platform_slug == "gba"
+        && game.emulator == "mgba"
+        && game.save_emulator == "mgba"
+        && game.save_file == crate::saves::SRAM_FILE
+        && !game.patched
+        && is_neutral(save)
+        && save.shape.as_deref() == Some("SINGLE")
+        && save.emulator.as_deref() == Some("libretro")
+        && save.core.as_deref() == Some("mgba")
+        && hash.len() == 32
+        && hash.bytes().all(|b| b.is_ascii_hexdigit()))
+    .then_some(hash)
+}
+
+fn hardcore(channel: &Channel) -> bool {
+    channel.is_hardcore || channel.current.as_ref().is_some_and(|s| s.is_hardcore)
+}
+
+fn shares_save(channel: &Channel, game: &GameSaves) -> bool {
+    let current = channel.current.as_ref();
+    // Automatic selection can follow a native hardcore save. Don't extend
+    // that to neutral saves from another client.
+    !another_emulators(current, &game.save_emulator, is_card_game(game))
+        || (!hardcore(channel)
+            && current
+                .and_then(|s| s.save.as_ref())
+                .and_then(|save| neutral_gba_hash(save, game))
+                .is_some())
 }
 
 fn is_card_game(game: &GameSaves) -> bool {
@@ -351,10 +385,9 @@ struct Target {
 fn sync_label(channels: &[Channel], game: &GameSaves) -> String {
     let first = channel_label(game.variant.as_deref());
     let own_line = own_line_label(&first, &game.save_emulator);
-    let first_current = pick_channel(channels, &first).and_then(|c| c.current.as_ref());
     // Once RomP has its own line it stays there, even if the first channel's save is ours again.
     if pick_channel(channels, &own_line).is_some()
-        || another_emulators(first_current, &game.save_emulator, is_card_game(game))
+        || pick_channel(channels, &first).is_some_and(|c| !shares_save(c, game))
     {
         own_line
     } else {
@@ -363,14 +396,7 @@ fn sync_label(channels: &[Channel], game: &GameSaves) -> String {
 }
 
 pub fn compatible_channel(channel: &Channel, game: &GameSaves) -> bool {
-    channel.is_own
-        && !channel.is_hardcore
-        && !channel.current.as_ref().is_some_and(|s| s.is_hardcore)
-        && !another_emulators(
-            channel.current.as_ref(),
-            &game.save_emulator,
-            is_card_game(game),
-        )
+    channel.is_own && !hardcore(channel) && shares_save(channel, game)
 }
 
 pub fn selected_channel<'a>(listed: &'a [Channel], game: &GameSaves) -> Option<&'a Channel> {
@@ -388,19 +414,28 @@ async fn find_channel(
     device_id: &str,
     game: &GameSaves,
     file_id: i64,
+    session: Session<'_>,
 ) -> Result<Target, Error> {
     let channels = client.channels(file_id, device_id).await?;
+    let unavailable = || Error::Decode(tr!("This playthrough is no longer available on RomM."));
     Ok(match selected_channel(&channels, game) {
-        Some(c) => Target {
-            id: c.id.clone(),
-            label: c.label.clone(),
-            current: c.current.clone(),
-        },
-        None if game.playthrough.is_some() => {
-            return Err(Error::Decode(tr!(
-                "This playthrough is no longer available on RomM."
-            )))
+        Some(c) => {
+            // A dedicated line wins by label even if its save has since changed.
+            // Only share neutral GBA saves between ordinary sessions.
+            let save = c.current.as_ref().and_then(|s| s.save.as_ref());
+            if game.platform_slug == "gba"
+                && save.is_some_and(is_neutral)
+                && (session.hardcore || !compatible_channel(c, game))
+            {
+                return Err(unavailable());
+            }
+            Target {
+                id: c.id.clone(),
+                label: c.label.clone(),
+                current: c.current.clone(),
+            }
         }
+        None if game.playthrough.is_some() => return Err(unavailable()),
         None => Target {
             id: unpushed_channel(store, game, &channels).unwrap_or_else(new_channel_id),
             label: sync_label(&channels, game),
@@ -575,7 +610,19 @@ async fn take(
                         }
                     }
                 } else {
-                    client.download_path(&save.download_path).await?
+                    let bytes = client.download_path(&save.download_path).await?;
+                    if game.platform_slug == "gba"
+                        && is_neutral(save)
+                        && !neutral_gba_hash(save, game).is_some_and(|hash| {
+                            matches!(bytes.len(), 512 | 8192 | 32768 | 65536 | 131072)
+                                && !is_zip(&bytes)
+                                && hash.eq_ignore_ascii_case(&crate::saves::md5_hex(&bytes))
+                        })
+                    {
+                        tracing::warn!(save = save.id, "Unexpected neutral GBA save");
+                        return Ok(Taken::Unreadable);
+                    }
+                    bytes
                 };
                 if !matches!(
                     crate::saves::install_download(game, &bytes)?,
@@ -1005,7 +1052,8 @@ pub async fn sync_channel(
     }
     let mut read_again = false;
     loop {
-        let target = match find_channel(client, store, device_id, game, run.file_id).await {
+        let target = match find_channel(client, store, device_id, game, run.file_id, session).await
+        {
             Err(e) if unknown_file(&e) => return Ok(Outcome::UnknownFile),
             found => found?,
         };
@@ -1246,7 +1294,7 @@ pub async fn resolve_channel(
         session,
         file_id: channel_file_id(game)?,
     };
-    let target = match find_channel(client, store, device_id, game, run.file_id).await {
+    let target = match find_channel(client, store, device_id, game, run.file_id, session).await {
         Err(e) if unknown_file(&e) => return Ok(Outcome::UnknownFile),
         found => found?,
     };
@@ -1501,7 +1549,7 @@ pub async fn restore(
         outcome => return Ok(outcome),
     }
     let file_id = channel_file_id(game)?;
-    let target = find_channel(client, store, device_id, game, file_id).await?;
+    let target = find_channel(client, store, device_id, game, file_id, session).await?;
     let mut record = load_record(store, game, &target.id);
     // RomM moved on since the sync, so going back now would pass over a save this device never saw.
     let Some(current) = target
@@ -2387,6 +2435,185 @@ mod sync_tests {
             sync_channel(&client(&server), &store(), "dev", &game, Session::default()).await;
         assert!(matches!(result, Err(Error::Decode(_))), "{result:?}");
         assert!(server.received_requests().await.unwrap().is_empty());
+    }
+
+    fn gba_game(dir: &Path) -> GameSaves {
+        GameSaves {
+            platform_slug: "gba".into(),
+            emulator: "mgba".into(),
+            save_emulator: "mgba".into(),
+            playthrough: Some("c1".into()),
+            variant: Some("channel-c1".into()),
+            ..game(dir)
+        }
+    }
+
+    fn argosy_gba(bytes: &[u8]) -> Value {
+        let mut current = snap(8, Some(bytes), &[]);
+        current["parent_snapshot_id"] = json!(7);
+        current["save"]["format"] = json!("neutral");
+        current["save"]["emulator"] = json!("libretro");
+        current["save"]["core"] = json!("mgba");
+        current
+    }
+
+    fn held_gba(store: &Mutex<Store>, game: &GameSaves, bytes: &[u8]) -> ChannelRecord {
+        put(&game.dir, SRAM_FILE, bytes);
+        let previous = ChannelRecord {
+            channel_id: "c1".into(),
+            held_snapshot_id: Some(7),
+            held_save_hash: Some(h(bytes)),
+            local_save_hash: Some(h(bytes)),
+            adopted: true,
+            ..ChannelRecord::default()
+        };
+        save_record(store, game, &previous);
+        previous
+    }
+
+    #[test]
+    fn argosy_gba_keeps_the_named_playthrough_available() {
+        let game = gba_game(Path::new("."));
+        let named =
+            |s| serde_json::from_value::<Channel>(channel("c1", "First run", Some(s))).unwrap();
+        let mut run = named(argosy_gba(&[8; 512]));
+        assert!(compatible_channel(&run, &game));
+        let mut other = game.clone();
+        for platform in ["gb", "gbc"] {
+            other.platform_slug = platform.into();
+            assert!(!compatible_channel(&run, &other));
+        }
+        other.platform_slug = "gba".into();
+        other.patched = true;
+        assert!(!compatible_channel(&run, &other));
+        for (field, value) in [
+            ("core", json!("vba_next")),
+            ("emulator", json!("mgba_standalone")),
+            ("shape", json!("MULTI")),
+            ("shape", Value::Null),
+            ("content_hash", Value::Null),
+        ] {
+            let mut other = argosy_gba(&[8; 512]);
+            other["save"][field] = value;
+            assert!(!compatible_channel(&named(other), &game), "{field}");
+        }
+        run.is_own = false;
+        assert!(!compatible_channel(&run, &game));
+    }
+
+    #[test]
+    fn argosy_gba_follows_the_default_unless_protected_or_already_separate() {
+        let mut game = gba_game(Path::new("."));
+        let mut first: Channel =
+            serde_json::from_value(channel("c1", "default", Some(argosy_gba(&[8; 512])))).unwrap();
+        let own: Channel =
+            serde_json::from_value(channel("own", "default (RomP mgba)", None)).unwrap();
+        game.variant = None;
+        game.playthrough = None;
+        assert_eq!(
+            selected_channel(std::slice::from_ref(&first), &game),
+            Some(&first)
+        );
+        for (channel, current) in [(false, false), (true, false), (false, true), (true, true)] {
+            first.is_hardcore = channel;
+            first.current.as_mut().unwrap().is_hardcore = current;
+            let both = [first.clone(), own.clone()];
+            assert_eq!(selected_channel(&both, &game), Some(&own));
+            if channel || current {
+                assert_eq!(selected_channel(&both[..1], &game), None);
+                assert!(!compatible_channel(&first, &game));
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn argosy_gba_retries_a_bad_download_without_advancing_or_pushing() {
+        let server = MockServer::start().await;
+        let mut current = argosy_gba(&[8; 512]);
+        current["save"]["content_hash"] = json!(h(&[9; 512]));
+        listed(&server, json!([channel("c1", "First run", Some(current))])).await;
+        serves(&server, &[8; 512], 2).await;
+        holds(&server, 8, 0).await;
+        no_push(&server).await;
+        let dir = tempfile::tempdir().unwrap();
+        let game = gba_game(dir.path());
+        let store = store();
+        let before = [7; 512];
+        let previous = held_gba(&store, &game, &before);
+        let client = client(&server);
+        let sync = || sync_channel(&client, &store, "dev", &game, Session::default());
+        for _ in 0..2 {
+            assert_eq!(sync().await.unwrap(), Outcome::Unreadable);
+            assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), before);
+            assert_eq!(load_record(&store, &game, "c1"), previous);
+            assert!(backups(dir.path()).is_empty());
+        }
+        put(dir.path(), SRAM_FILE, &[10; 512]);
+        assert!(matches!(sync().await.unwrap(), Outcome::Conflict(_)));
+        assert_eq!(load_record(&store, &game, "c1"), previous);
+    }
+
+    #[tokio::test]
+    async fn argosy_gba_syncs_progress_on_the_same_playthrough() {
+        let server = MockServer::start().await;
+        let before = vec![7; 131_072];
+        let after = vec![8; 131_072];
+        let edited = vec![9; 131_072];
+        let state = b"Argosy state";
+        let mut current = argosy_gba(&after);
+        current["states"] = json!({"mgba": {"0": {
+            "id": 100, "core_version": "0.10.4", "content_hash": h(state),
+            "download_path": format!("/api/dl/{}", h(state))
+        }}});
+        listed(
+            &server,
+            json!([channel("c1", "First run", Some(current.clone()))]),
+        )
+        .await;
+        serves(&server, &after, 1).await;
+        serves(&server, state, 1).await;
+        holds(&server, 8, 1).await;
+        let dir = tempfile::tempdir().unwrap();
+        let game = gba_game(dir.path());
+        let store = store();
+        held_gba(&store, &game, &before);
+        let client = client(&server);
+        let session = Session {
+            hardcore: false,
+            core_version: Some("0.10.5"),
+        };
+        let protected = Session {
+            hardcore: true,
+            ..session
+        };
+        assert!(sync_channel(&client, &store, "dev", &game, protected)
+            .await
+            .is_err());
+        assert_eq!(load_record(&store, &game, "c1").held_snapshot_id, Some(7));
+        let sync = || sync_channel(&client, &store, "dev", &game, session);
+        assert_eq!(sync().await.unwrap(), Outcome::Downloaded);
+        assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), after);
+        assert_eq!(read(&game.states_dir(), "slot-1.state").unwrap(), state);
+        assert_eq!(backups(dir.path()), [(SRAM_FILE.into(), before)]);
+        assert_eq!(load_record(&store, &game, "c1").held_snapshot_id, Some(8));
+        assert_eq!(sync().await.unwrap(), Outcome::InSync);
+        assert!(pushes(&server).await.is_empty());
+
+        put(dir.path(), SRAM_FILE, &edited);
+        let mut next = snap(9, Some(&edited), &[]);
+        next["parent_snapshot_id"] = json!(8);
+        next["save"]["emulator"] = json!("mgba");
+        next["save"]["core"] = json!("mgba");
+        next["states"] = current["states"].clone();
+        push_answers(&server, 201, next).await;
+        assert_eq!(sync().await.unwrap(), Outcome::Uploaded);
+        let sent = pushes(&server).await;
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].parts, ["save"]);
+        assert_eq!(sent[0].manifest["channel_id"], "c1");
+        assert_eq!(sent[0].manifest["expected_current_id"], 8);
+        assert_eq!(sent[0].manifest["save"]["hash"], h(&edited));
+        assert_eq!(sent[0].manifest["states"]["mgba"]["0"], h(state));
     }
 
     #[tokio::test]
@@ -4000,9 +4227,16 @@ mod sync_tests {
                 ..ChannelRecord::default()
             },
         );
-        let target = find_channel(&client(&server), &store, "dev", &game(dir.path()), 7)
-            .await
-            .unwrap();
+        let target = find_channel(
+            &client(&server),
+            &store,
+            "dev",
+            &game(dir.path()),
+            7,
+            Session::default(),
+        )
+        .await
+        .unwrap();
         assert_ne!(target.id, "c1");
         assert!(is_uuid(&target.id), "{}", target.id);
     }
