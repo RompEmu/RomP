@@ -699,7 +699,7 @@ fn system_file_set(core: &CoreInfo) -> Option<(&'static str, &'static str)> {
 }
 
 fn resource_root(core: &CoreInfo, system_dir: &std::path::Path) -> PathBuf {
-    // Match the runner's private system directory for ScummVM's writable ini.
+    // ScummVM shares its theme, fonts and engine data across games.
     if core.id == "scummvm" {
         system_dir.join(core.lib)
     } else {
@@ -1375,7 +1375,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn scummvm_installs_resources_once_beside_its_private_config() {
+    async fn scummvm_installs_shared_resources_once() {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/ScummVM.zip"))

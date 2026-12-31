@@ -29,3 +29,5 @@ On a controller, move with the D-pad or left stick. Hold **R2** for small moveme
 ## Save your game
 
 Use the game's save menu before you quit. RomP sends all the save slots to RomM in one ZIP. ScummVM doesn't support save states or automatic resume.
+
+Each version of a game has its own ScummVM settings. These stay on this computer. If you choose **Delete download**, RomP keeps both your settings and your saves.
