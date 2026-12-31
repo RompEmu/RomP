@@ -7,6 +7,7 @@ All notable changes to Romp are listed here. The format follows [Keep a Changelo
 ### Fixed
 
 - ScummVM games no longer try to save in the previous game's folder when you switch games or versions.
+- Game Boy Advance playthroughs stay available in RomP when Argosy's built-in mGBA emulator saves your progress in a single file. Thanks to @wjyoumans for the fix in [#104](https://github.com/RompEmu/RomP/pull/104).
 
 ## [0.26.1] - 2026-12-30
 
