@@ -1470,11 +1470,16 @@ pub struct HistoryRow {
     pub restorable: bool,
 }
 
+fn can_restore(snapshot: &Snapshot, game: &GameSaves) -> bool {
+    !snapshot.is_hardcore && can_read(snapshot, game, false)
+}
+
 /// A game's save history, in RomM's order, which is newest first. A restore is never a hardcore
 /// push and never approves a downgrade, so a hardcore snapshot is not offered (it holds no
 /// states, and brought back without hardcore it would clear every state here), nor is anything
 /// while the current is hardcore (RomM refuses the downgrade).
 pub fn history_rows(
+    game: &GameSaves,
     snapshots: &[Snapshot],
     current: Option<&Snapshot>,
     channel_id: &str,
@@ -1496,7 +1501,7 @@ pub fn history_rows(
             current: Some(s.id) == current_id,
             pinned: s.is_pinned,
             unused: s.kind == "branch",
-            restorable: Some(s.id) != current_id && !s.is_hardcore && !hardcore_current,
+            restorable: Some(s.id) != current_id && !hardcore_current && can_restore(s, game),
         })
         .collect()
 }
@@ -1562,6 +1567,18 @@ pub async fn restore(
     };
     if target.id != channel_id {
         return Err(RestoreError::Refused(Refusal::OtherChannel));
+    }
+    // A restore changes the server first. Check the chosen save against the
+    // emulator in use now, without telling RomM that we hold the snapshot.
+    let chosen = client.snapshot(snapshot_id).await?;
+    if chosen.id != snapshot_id || chosen.channel_id.as_deref() != Some(channel_id) {
+        return Err(RestoreError::Refused(Refusal::OtherChannel));
+    }
+    if current.is_hardcore {
+        return Err(RestoreError::Refused(Refusal::HardcoreCurrent));
+    }
+    if !can_restore(&chosen, game) {
+        return Ok(Outcome::Unreadable);
     }
     let manifest = Manifest {
         rom_file_id: file_id,
@@ -1994,6 +2011,7 @@ mod tests {
 
     #[test]
     fn history_rows_table() {
+        let game = super::sync_tests::game(std::path::Path::new("."));
         let mut hardcore = listed_snap(1, "channel", None, false);
         hardcore.is_hardcore = true;
         let snapshots = [
@@ -2003,7 +2021,7 @@ mod tests {
             listed_snap(2, "branch", None, false),
             hardcore,
         ];
-        let rows = history_rows(&snapshots, Some(&snapshots[0]), "c1", "dev");
+        let rows = history_rows(&game, &snapshots, Some(&snapshots[0]), "c1", "dev");
         assert_eq!(
             rows,
             [
@@ -2029,17 +2047,18 @@ mod tests {
                 },
             ]
         );
-        let none = history_rows(&snapshots, None, "c1", "dev");
+        let none = history_rows(&game, &snapshots, None, "c1", "dev");
         assert!(none.iter().all(|r| !r.current));
         assert_eq!(none.iter().filter(|r| r.restorable).count(), 4);
     }
 
     #[test]
     fn nothing_is_restorable_under_a_hardcore_current() {
+        let game = super::sync_tests::game(std::path::Path::new("."));
         let mut current = listed_snap(5, "channel", None, false);
         current.is_hardcore = true;
         let snapshots = [current.clone(), listed_snap(4, "channel", None, false)];
-        let rows = history_rows(&snapshots, Some(&current), "c1", "dev");
+        let rows = history_rows(&game, &snapshots, Some(&current), "c1", "dev");
         assert!(rows.iter().all(|r| !r.restorable), "{rows:?}");
         assert!(rows[0].current);
     }
@@ -4463,8 +4482,65 @@ mod sync_tests {
         .await
     }
 
+    async fn preview(server: &MockServer, snapshot: Value) {
+        Mock::given(method("GET"))
+            .and(path("/api/snapshots/3"))
+            .and(wiremock::matchers::query_param_is_missing("hold"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(snapshot))
+            .mount(server)
+            .await;
+    }
+
+    #[tokio::test]
+    async fn incompatible_history_stays_visible_but_cannot_replace_the_current_save() {
+        let server = MockServer::start().await;
+        let dir = tempfile::tempdir().unwrap();
+        let game = gba_game(dir.path());
+        let store = store();
+        let before = held_gba(&store, &game, &[7; 512]);
+        let mut current = argosy_gba(&[7; 512]);
+        current["id"] = json!(7);
+        current["parent_snapshot_id"] = json!(6);
+        listed(
+            &server,
+            json!([channel("c1", "First run", Some(current.clone()))]),
+        )
+        .await;
+        let mut old = argosy_gba(&[3; 512]);
+        old["id"] = json!(3);
+        old["save"]["emulator"] = json!("retroarch");
+        preview(&server, old.clone()).await;
+        no_push(&server).await;
+        let mut compatible = argosy_gba(&[5; 512]);
+        compatible["id"] = json!(5);
+        let snapshots: Vec<Snapshot> =
+            serde_json::from_value(json!([current, compatible, old])).unwrap();
+        let rows = history_rows(&game, &snapshots, Some(&snapshots[0]), "c1", "dev");
+        assert_eq!(rows.len(), 3);
+        assert!(rows[1].restorable);
+        assert!(!rows[2].restorable);
+
+        // A stale dialog or a different core must not get past the same check.
+        let result = restore(
+            &client(&server),
+            &store,
+            "dev",
+            &game,
+            Session::default(),
+            "c1",
+            3,
+        )
+        .await
+        .unwrap();
+        assert_eq!(result, Outcome::Unreadable);
+        assert_eq!(load_record(&store, &game, "c1"), before);
+        assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), [7; 512]);
+        assert!(backups(dir.path()).is_empty());
+    }
+
     /// A device in sync with current 5: save S1 and auto A1 here and on RomM.
     async fn in_sync_at_five(server: &MockServer) -> (tempfile::TempDir, Mutex<Store>) {
+        preview(server, snap(3, Some(b"S0"), &[])).await;
         let current = snap(5, Some(b"S1"), &[("auto", b"A1")]);
         listed(server, json!([channel("c1", "default", Some(current))])).await;
         let dir = tempfile::tempdir().unwrap();

@@ -96,7 +96,7 @@ async fn listed_rows(
         snapshots.push(current.clone());
     }
     snapshots.sort_by_key(|s| (current.is_none_or(|c| c.id != s.id), !s.is_pinned));
-    let rows = channels::history_rows(&snapshots, current, &channel.id, device_id);
+    let rows = channels::history_rows(&game, &snapshots, current, &channel.id, device_id);
     Ok(History::Rows(
         rows,
         current.is_some_and(|c| c.is_hardcore),

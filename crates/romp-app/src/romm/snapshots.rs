@@ -171,6 +171,11 @@ impl Client {
         .await
     }
 
+    /// Inspect a save before restoring it, leaving the device's held snapshot alone.
+    pub async fn snapshot(&self, id: i64) -> Result<Snapshot, Error> {
+        self.get_json(&format!("/api/snapshots/{id}"), &[]).await
+    }
+
     /// Fetches a snapshot and records it as the one this device holds.
     pub async fn hold_snapshot(&self, id: i64, device_id: &str) -> Result<Snapshot, Error> {
         self.get_json(
