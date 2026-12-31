@@ -946,6 +946,44 @@ fn theirs_of(current: Option<&Snapshot>, record: &ChannelRecord, core: &str) -> 
     theirs
 }
 
+fn stale_auto_key(game: &GameSaves) -> String {
+    format!(
+        "stale_auto:{}:{}:{}",
+        game.rom_id,
+        game.emulator,
+        game.record_variant()
+    )
+}
+
+// Identify this copy without reading a potentially large state on the UI thread.
+// A new automatic state written at shutdown can be resumed again, even offline.
+fn auto_stamp(game: &GameSaves) -> Option<String> {
+    let path = game.states_dir().join(crate::saves::AUTO_STATE);
+    let meta = std::fs::metadata(path).ok()?;
+    let time = meta
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?;
+    Some(format!("{}:{}", time.as_nanos(), meta.len()))
+}
+
+pub fn can_resume(store: &Mutex<Store>, game: &GameSaves) -> bool {
+    let Some(stamp) = auto_stamp(game) else {
+        return false;
+    };
+    let key = stale_auto_key(game);
+    let store = store.lock().unwrap();
+    match store.get(&key) {
+        Some(stale) if stale == stamp => false,
+        Some(_) => {
+            store.remove(&key);
+            true
+        }
+        None => true,
+    }
+}
+
 /// Takes `decision.take` from `current`, then holds it and records what is now held, leaving
 /// `decision.push` for the push to record. None when RomM's save is not one RomP can use.
 async fn bring_down(
@@ -958,6 +996,19 @@ async fn bring_down(
     record: &mut ChannelRecord,
 ) -> Result<Option<Local>, Error> {
     let theirs = theirs_of(Some(current), record, &game.emulator);
+    // A client can push just the in-game save. RomM carries the old state
+    // forward, so resuming it would put the player back before that save.
+    let carried_auto = decision.take.contains(&Item::Save)
+        && !current.is_hardcore
+        && record.held_save_hash != theirs.save
+        && theirs.states.get("auto").is_some_and(|hash| {
+            !hash.is_empty()
+                && record
+                    .states
+                    .get(&game.emulator)
+                    .and_then(|bank| bank.get("auto"))
+                    == Some(hash)
+        });
     let took = !decision.take.is_empty();
     if took
         && matches!(
@@ -977,12 +1028,18 @@ async fn bring_down(
         return Ok(None);
     }
     let local = Local::read(game)?;
+    let here = local.content();
+    if carried_auto && here.states.get("auto") == theirs.states.get("auto") {
+        if let Some(stamp) = auto_stamp(game) {
+            store.lock().unwrap().set(&stale_auto_key(game), &stamp);
+        }
+    }
     let before = record.clone();
     settle(
         record,
         game,
         &theirs,
-        &local.content(),
+        &here,
         &decision.push,
         current.is_hardcore,
     );
@@ -2587,6 +2644,41 @@ mod sync_tests {
                 .unwrap()
                 .channel_record(5, "", "mgba")
                 .is_none());
+        }
+    }
+
+    #[tokio::test]
+    async fn only_an_auto_state_carried_over_from_before_a_new_save_skips_resume() {
+        for carried in [true, false] {
+            let server = MockServer::start().await;
+            let dir = tempfile::tempdir().unwrap();
+            let game = gba_game(dir.path());
+            let store = store();
+            let mut record = held_gba(&store, &game, &[7; 512]);
+            put(dir.path(), "auto.state", b"old");
+            set_slot(&mut record, "mgba", "auto", Some(h(b"old")));
+            save_record(&store, &game, &record);
+            assert!(can_resume(&store, &game));
+
+            let auto = if carried { b"old" } else { b"new" };
+            let mut current = argosy_gba(&[8; 512]);
+            current["states"] = json!({"mgba": {"auto": {
+                "id": 100, "content_hash": h(auto), "download_path": format!("/api/dl/{}", h(auto))
+            }}});
+            listed(&server, json!([channel("c1", "First run", Some(current))])).await;
+            serves(&server, &[8; 512], 1).await;
+            serves(&server, auto, u64::from(!carried)).await;
+            holds(&server, 8, 1).await;
+            no_push(&server).await;
+            let client = client(&server);
+            let sync = || sync_channel(&client, &store, "dev", &game, Session::default());
+            assert_eq!(sync().await.unwrap(), Outcome::Downloaded);
+            assert_eq!(sync().await.unwrap(), Outcome::InSync);
+            assert_eq!(read(dir.path(), SRAM_FILE).unwrap(), [8; 512]);
+            assert_eq!(read(dir.path(), "auto.state").unwrap(), auto);
+            assert_eq!(can_resume(&store, &game), !carried);
+            put(dir.path(), "auto.state", b"next session");
+            assert!(can_resume(&store, &game));
         }
     }
 

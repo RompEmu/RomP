@@ -1581,7 +1581,6 @@ impl Controller {
             tracing::warn!("making {}'s save folder: {e}", detail.title);
         }
         let states_dir = saves.states_dir();
-        let save_dir = saves.dir;
         let prefs = self.prefs.get();
         let states = crate::cores::saves_states(core.id);
         let reliable = states && crate::cores::resumes_reliably(core.id);
@@ -1593,9 +1592,10 @@ impl Controller {
             (reliable
                 && prefs.resume
                 && !hardcore
-                && states_dir.join(crate::saves::AUTO_STATE).exists())
+                && crate::channels::can_resume(&self.shared.store, &saves))
             .then_some(0)
         });
+        let save_dir = saves.dir;
         let game_mappings = Rc::new(RefCell::new(
             self.mappings.borrow().for_console(&detail.platform_slug),
         ));
