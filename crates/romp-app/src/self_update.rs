@@ -384,7 +384,12 @@ mod tests {
 
     #[test]
     fn packages_do_not() {
-        for platform in [Platform::Deb, Platform::Rpm, Platform::Linux] {
+        for platform in [
+            Platform::Deb,
+            Platform::Rpm,
+            Platform::Flatpak,
+            Platform::Linux,
+        ] {
             assert_eq!(
                 install_for(platform, Path::new("/usr/bin/romp"), None, false),
                 None

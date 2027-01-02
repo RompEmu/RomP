@@ -1,10 +1,14 @@
-name: Test the AppImage
+name: Test Linux packages
 
 on:
   pull_request:
     paths:
       - Makefile
+      - Cargo.lock
       - packaging/linux/**
+      - packaging/flatpak/**
+      - crates/romp-app/src/updates.rs
+      - crates/romp-app/src/self_update.rs
       - .github/smoke/**
       - .github/workflows/build.yml
       - .github/workflows/smoke*.yml
@@ -34,6 +38,16 @@ jobs:
       os: ubuntu-latest
       container: ubuntu:22.04
       package: appimage
+      cores: linux/x86_64
+      library: so
+      one_game: true
+  smoke-flatpak:
+    needs: build
+    uses: ./.github/workflows/smoke-package.yml
+    with:
+      name: Linux Flatpak
+      os: ubuntu-latest
+      package: flatpak
       cores: linux/x86_64
       library: so
       one_game: true

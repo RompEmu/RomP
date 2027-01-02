@@ -14,6 +14,7 @@ pub enum Platform {
     AppImage,
     Deb,
     Rpm,
+    Flatpak,
     Linux,
 }
 
@@ -38,6 +39,7 @@ impl Platform {
         match marker?.trim() {
             "deb" => Some(Self::Deb),
             "rpm" => Some(Self::Rpm),
+            "flatpak" => Some(Self::Flatpak),
             _ => None,
         }
     }
@@ -49,6 +51,7 @@ impl Platform {
             Self::AppImage => format!("RomP-{version}-x86_64.AppImage"),
             Self::Deb => format!("RomP-{version}-x86_64.deb"),
             Self::Rpm => format!("RomP-{version}-x86_64.rpm"),
+            Self::Flatpak => format!("RomP-{version}-x86_64.flatpak"),
             Self::Linux => format!("RomP-{version}-linux-x86_64.tar.gz"),
         }
     }
@@ -222,7 +225,7 @@ mod tests {
         }
     }
 
-    const ALL_FILES: [&str; 12] = [
+    const ALL_FILES: [&str; 14] = [
         "RomP-0.13.1-linux-x86_64.tar.gz",
         "RomP-0.13.1-linux-x86_64.tar.gz.sha512",
         "RomP-0.13.1-macos-arm64.zip",
@@ -235,6 +238,8 @@ mod tests {
         "RomP-0.13.1-x86_64.deb.sha512",
         "RomP-0.13.1-x86_64.rpm",
         "RomP-0.13.1-x86_64.rpm.sha512",
+        "RomP-0.13.1-x86_64.flatpak",
+        "RomP-0.13.1-x86_64.flatpak.sha512",
     ];
 
     fn release(version: &str) -> Release {
@@ -280,6 +285,7 @@ mod tests {
         assert!(pick(Platform::Linux).ends_with("/RomP-0.13.1-linux-x86_64.tar.gz"));
         assert!(pick(Platform::Deb).ends_with("/RomP-0.13.1-x86_64.deb"));
         assert!(pick(Platform::Rpm).ends_with("/RomP-0.13.1-x86_64.rpm"));
+        assert!(pick(Platform::Flatpak).ends_with("/RomP-0.13.1-x86_64.flatpak"));
     }
 
     #[test]
@@ -363,6 +369,10 @@ mod tests {
     fn a_package_says_which_kind_it_is() {
         assert_eq!(Platform::installed_by(Some("deb\n")), Some(Platform::Deb));
         assert_eq!(Platform::installed_by(Some("rpm\n")), Some(Platform::Rpm));
+        assert_eq!(
+            Platform::installed_by(Some("flatpak\n")),
+            Some(Platform::Flatpak)
+        );
         assert_eq!(Platform::installed_by(Some("snap\n")), None);
         assert_eq!(Platform::installed_by(None), None);
     }
